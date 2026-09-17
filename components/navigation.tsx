@@ -109,12 +109,12 @@ export function Navigation() {
         
         {/* LOGO (Esquerda) */}
         <Link href="/" className="flex items-center gap-4 group shrink-0" onClick={() => setIsMenuOpen(false)}>
-          <div className="relative w-16 h-16 shrink-0">
+          <div className="relative w-20 h-20 shrink-0">
             <Image 
               src="/logo-clube-leitoras.png" 
               alt="Logo Clube das Leitoras" 
-              width={64}
-              height={64}
+              width={80}
+              height={80}
               style={{ width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
               className="object-contain transition-transform group-hover:scale-105"
               priority

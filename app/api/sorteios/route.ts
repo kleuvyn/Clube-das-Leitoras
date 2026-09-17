@@ -128,7 +128,7 @@ export async function POST(req: Request) {
     await ensureTableExists();
     const { action, payload } = await req.json();
 
-    if (['salvarHistorico', 'addPremio', 'updatePremio', 'setUrnaStatus', 'removePremio', 'setSorteioFoto', 'updatePremioFoto', 'resetUrna'].includes(action)) {
+    if (['salvarHistorico', 'addPremio', 'updatePremio', 'setUrnaStatus', 'removePremio', 'removeParticipante', 'setSorteioFoto', 'updatePremioFoto', 'resetUrna'].includes(action)) {
       await requireAdmin();
     }
 

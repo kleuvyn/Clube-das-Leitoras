@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Gift, Loader2, PartyPopper, Quote, Shuffle, Trash2, Trophy } from "lucide-react";
+import { Gift, Loader2, PartyPopper, Quote, Shuffle, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { normalizeDateValue, getCurrentMonthReference } from '@/lib/utils';
 
@@ -127,25 +127,6 @@ export default function SorteiosPage() {
     } catch (err: any) {
       toast.error(err?.message || "Erro ao salvar participante na urna.");
       await carregarDados();
-    }
-  }
-
-  async function removerParticipante(id: string | undefined, nome: string) {
-    setParticipantes((prev) => prev.filter((p) => p.id !== id || (id === undefined && p.nome !== nome)));
-
-    if (vencedora === nome) {
-      setVencedora(null);
-      setPremioAtual(null);
-    }
-
-    try {
-      await fetch("/api/sorteios", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "removeParticipante", payload: id ? { id } : { nome } }),
-      });
-    } catch {
-      toast.error("Erro ao retirar da urna.");
     }
   }
 
@@ -378,15 +359,6 @@ export default function SorteiosPage() {
                         style={{ borderColor: `${corDestaque}15` }}
                       >
                         <span className="font-alice text-[17px] truncate opacity-90 min-w-0">{p.nome}</span>
-                        <button
-                          type="button"
-                          onClick={() => removerParticipante(p.id, p.nome)}
-                          className="shrink-0 transition-colors p-2 hover:bg-black/5 rounded-sm opacity-50 hover:opacity-100"
-                          title={`Remover ${p.nome}`}
-                          aria-label={`Remover ${p.nome}`}
-                        >
-                          <Trash2 size={15} />
-                        </button>
                       </li>
                     ))}
                   </ul>
