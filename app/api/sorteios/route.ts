@@ -3,7 +3,7 @@ import { db, dbWrite, client } from '@/lib/db';
 import { sorteiosParticipantes, sorteiosHistorico, sorteiosPremios, sorteiosConfig } from '@/lib/db/schema';
 import { desc, eq, sql, and } from 'drizzle-orm';
 import { getCurrentMonthReference } from '@/lib/utils';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdmin, requireMember } from '@/lib/auth';
 
 async function ensureTableExists() {
   try {
@@ -11,6 +11,7 @@ async function ensureTableExists() {
       CREATE TABLE IF NOT EXISTS sorteios_participantes (
         id text PRIMARY KEY NOT NULL,
         nome text NOT NULL,
+        participante_email text,
         mes_base text NOT NULL,
         created_at integer DEFAULT (cast(strftime('%s', 'now') as int)) NOT NULL
       )
@@ -49,6 +50,13 @@ async function ensureTableExists() {
     if (!hasFotoUrl) {
       await client.execute('ALTER TABLE sorteios_config ADD COLUMN foto_url text');
     }
+
+    const participantesColumns = await client.execute("PRAGMA table_info('sorteios_participantes')");
+    const hasParticipanteEmail = participantesColumns.rows.some((row: any) => row?.name === 'participante_email' || row?.[0] === 'participante_email');
+    if (!hasParticipanteEmail) {
+      await client.execute('ALTER TABLE sorteios_participantes ADD COLUMN participante_email text');
+    }
+    await client.execute('CREATE UNIQUE INDEX IF NOT EXISTS sorteios_participantes_email_mes_base_unique ON sorteios_participantes (participante_email, mes_base)');
 
     const historicoColumns = await client.execute("PRAGMA table_info('sorteios_historico')");
     const hasHistoricoFotoUrl = historicoColumns.rows.some((row: any) => row?.name === 'foto_url' || row?.[0] === 'foto_url');
@@ -135,6 +143,7 @@ export async function POST(req: Request) {
     const { mesBase: activeMesBase } = await getActiveSorteioMonthRef();
 
     if (action === 'addParticipante') {
+      const user = await requireMember(req);
       const configRows = await db
         .select()
         .from(sorteiosConfig)
@@ -147,26 +156,35 @@ export async function POST(req: Request) {
       }
 
       const nomeNormalizado = normalizeParticipantName(payload.nome);
+      const participanteEmail = user.email.trim().toLocaleLowerCase('pt-BR');
       const duplicate = await db
         .select()
         .from(sorteiosParticipantes)
         .where(
           and(
             eq(sorteiosParticipantes.mesBase, activeMesBase),
-            sql`LOWER(${sorteiosParticipantes.nome}) = ${nomeNormalizado}`
+            sql`(LOWER(${sorteiosParticipantes.nome}) = ${nomeNormalizado} OR LOWER(${sorteiosParticipantes.participanteEmail}) = ${participanteEmail})`
           )
         )
         .limit(1);
 
       if (duplicate.length > 0) {
-        return NextResponse.json({ error: 'Esse nome já está na urna deste mês.' }, { status: 409 });
+        return NextResponse.json({ error: 'Você já está na urna deste mês.' }, { status: 409 });
       }
 
-      const result = await dbWrite.insert(sorteiosParticipantes).values({
-        nome: payload.nome,
-        mesBase: activeMesBase,
-      }).returning();
-      return NextResponse.json(result[0]);
+      try {
+        const result = await dbWrite.insert(sorteiosParticipantes).values({
+          nome: payload.nome,
+          participanteEmail,
+          mesBase: activeMesBase,
+        }).returning();
+        return NextResponse.json(result[0]);
+      } catch (error: any) {
+        if (String(error?.message || '').toLowerCase().includes('unique')) {
+          return NextResponse.json({ error: 'Você já está na urna deste mês.' }, { status: 409 });
+        }
+        throw error;
+      }
     }
 
     if (action === 'removeParticipante') {
@@ -306,6 +324,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Ação não reconhecida' }, { status: 400 });
   } catch (error: any) {
     console.error('Erro interno POST sorteios:', error);
-    return NextResponse.json({ error: 'Erro ao salvar', details: error?.message }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || 'Erro ao salvar' },
+      { status: error?.status || 500 }
+    );
   }
 }

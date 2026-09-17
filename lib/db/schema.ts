@@ -210,6 +210,7 @@ export const resenhas = sqliteTable('resenhas', {
 export const sorteiosParticipantes = sqliteTable('sorteios_participantes', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
   nome: text('nome').notNull(),
+  participanteEmail: text('participante_email'),
   mesBase: text('mes_base').notNull(), // ex: "2026-04"
   createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
 });

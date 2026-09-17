@@ -36,6 +36,7 @@ export const CONVIDADA_PROTECTED_ROUTES = [
   '/cronograma',
   '/podcast',
   '/eventos',
+  '/sorteios',
 ];
 
 export const ADMIN_ROUTE_PREFIX = '/admin';
