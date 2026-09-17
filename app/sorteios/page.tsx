@@ -99,15 +99,6 @@ export default function SorteiosPage() {
       return;
     }
 
-    const existe = participantes.some(
-      (p) => p.nome.toLocaleLowerCase("pt-BR") === limpo.toLocaleLowerCase("pt-BR"),
-    );
-
-    if (existe) {
-      toast.error("Esse nome já encabeça na urna deste mês.");
-      return;
-    }
-
     try {
       const res = await fetch("/api/sorteios", {
         method: "POST",

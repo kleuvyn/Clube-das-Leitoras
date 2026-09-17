@@ -74,10 +74,6 @@ async function ensureTableExists() {
   }
 }
 
-function normalizeParticipantName(name: string) {
-  return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
-}
-
 async function getActiveSorteioMonthRef() {
   const currentMonthRef = getCurrentMonthReference();
   const currentConfigRows = await db
@@ -155,7 +151,6 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'A urna está fechada para novos nomes.' }, { status: 403 });
       }
 
-      const nomeNormalizado = normalizeParticipantName(payload.nome);
       const participanteEmail = user.email.trim().toLocaleLowerCase('pt-BR');
       const duplicate = await db
         .select()
@@ -163,7 +158,7 @@ export async function POST(req: Request) {
         .where(
           and(
             eq(sorteiosParticipantes.mesBase, activeMesBase),
-            sql`(LOWER(${sorteiosParticipantes.nome}) = ${nomeNormalizado} OR LOWER(${sorteiosParticipantes.participanteEmail}) = ${participanteEmail})`
+            sql`LOWER(${sorteiosParticipantes.participanteEmail}) = ${participanteEmail}`
           )
         )
         .limit(1);
