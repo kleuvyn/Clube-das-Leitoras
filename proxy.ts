@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { ADMIN_ROUTE_PREFIX, CONVIDADA_PROTECTED_ROUTES } from '@/lib/access-config';
+import { MAINTENANCE_MODE, buildMaintenanceHtml } from '@/lib/maintenance';
 
 function matchesRoute(pathname: string, route: string) {
   return pathname === route || pathname.startsWith(`${route}/`);
@@ -7,6 +8,17 @@ function matchesRoute(pathname: string, route: string) {
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (MAINTENANCE_MODE && !matchesRoute(pathname, ADMIN_ROUTE_PREFIX)) {
+    return new NextResponse(buildMaintenanceHtml(), {
+      status: 503,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Retry-After': '86400',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
 
   if (pathname === '/admin/login') {
     return NextResponse.redirect(new URL('/login', request.url));
