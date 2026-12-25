@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
-import { Alice, Inter } from "next/font/google";
+import { Plus_Jakarta_Sans, DM_Sans } from "next/font/google";
 import "./globals.css";
 import RootClient from "./RootClient";
 
-const alice = Alice({
-  weight: "400",
+const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: '--font-alice',
+  variable: "--font-jakarta",
 });
 
-const inter = Inter({ subsets: ["latin"], variable: '--font-inter' });
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+});
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://clubedasleitoras.com.br";
 
@@ -21,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s | Clube das Leitoras",
   },
   description:
-    "Clube das Leitoras: leituras compartilhadas, encontros em Brasília, resenhas e atividades culturais.",
+    "Clube das Leitoras em Brasília: leituras compartilhadas, livro do mês, encontros, rodas e Folhas Literárias.",
   metadataBase: new URL(siteUrl),
   applicationName: "Clube das Leitoras",
   robots: {
@@ -43,7 +45,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Clube das Leitoras",
     description:
-      "Clube de leitura em Brasília com encontros, dicas e livro do mês.",
+      "Onde a última página é apenas o convite para um café e uma boa conversa. Livro do mês, encontros em Brasília e rodas de leitura.",
     url: siteUrl,
     siteName: "Clube das Leitoras",
     type: "website",
@@ -61,7 +63,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Clube das Leitoras",
     description:
-      "Clube de leitura em Brasília com encontros, dicas e livro do mês.",
+      "Onde a última página é apenas o convite para um café e uma boa conversa. Livro do mês, encontros em Brasília e rodas de leitura.",
     images: ["/og-image.png"],
   },
 };
@@ -72,7 +74,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className={`${alice.variable} ${inter.variable}`}>
+    <html lang="pt-BR" className={`${jakarta.variable} ${dmSans.variable}`}>
       <body>
         <RootClient>{children}</RootClient>
       </body>

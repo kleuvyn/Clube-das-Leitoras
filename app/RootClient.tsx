@@ -8,6 +8,8 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Navigation } from "@/components/navigation";
 import { Footer } from "@/components/footer";
+import { ConchinhasWidget } from "@/components/ConchinhasWidget";
+import { AppSplash } from "@/components/AppSplash";
 import { CartProvider } from "@/hooks/use-cart";
 
 type BeforeInstallPromptEvent = Event & {
@@ -15,24 +17,24 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 
-const laranjaFolha = "#B06543";
+const laranjaFolha = "#397F82";
 
 const routeColors: Record<string, string> = {
   "/admin/lojinha": "#5B7C99",
-  "/admin": "#B04D4A",
-  "/": "#B04D4A",
+  "/admin": "#397F82",
+  "/": "#77C4C3",
   "/cronograma": "#967BB6",
   "/dicas": "#5B7C99",
   "/empreendedoras": "#967BB6",
   "/eventos": "#CC7222",
-  "/livro-do-mes": "#8C7A66",
-  "/lojinha": "#5B7C99",
-  "/login": "#F4F1EE",
-  "/parcerias": "#B04D4A",
+  "/livro-do-mes": "#397F82",
+  "/lojinha": "#397F82",
+  "/login": "#EFF7F5",
+  "/parcerias": "#77C4C3",
   "/podcast": "#C08081",
   "/resenhas": "#E9C46A",
   "/rodaonline": "#4F5E46",
-  "/votacao": "#B06543",
+  "/votacao": "#397F82",
 };
 
 function getPageColor(pathname?: string | null) {
@@ -146,9 +148,9 @@ export default function RootClient({
         ["--page-color-40" as any]: hexToRgba(pageColor, 0.40),
         ["--page-color-60" as any]: hexToRgba(pageColor, 0.60),
         background: pathname === "/lojinha"
-          ? "#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')"
-          : '#F7F2EE',
-        color: '#3D2B1F',
+          ? "#F2FAF9"
+          : '#F2FAF9',
+        color: '#122D34',
       }}
     >
       <div className={`fixed inset-0 z-[-1] pointer-events-none flex items-center justify-center scale-125 ${pathname === "/lojinha" ? "opacity-[0.02]" : "opacity-[0.06]"}`}>
@@ -164,6 +166,8 @@ export default function RootClient({
         />
       </div>
 
+      {!isAuthPage && <AppSplash />}
+
       {!isAuthPage && <Navigation />}
 
       <main className="min-h-screen relative w-full">
@@ -172,8 +176,10 @@ export default function RootClient({
 
       {!isAuthPage && <Footer />}
 
+      {!isAuthPage && <ConchinhasWidget />}
+
       {showInstallButton && !isAuthPage && !isLojinhaPage && (
-        <div className="fixed bottom-5 right-5 z-50">
+        <div className="fixed bottom-24 right-5 z-50">
           <button
             onClick={onInstallClick}
             style={{ backgroundColor: pageColor }}

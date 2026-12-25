@@ -1,6 +1,3 @@
-import fs from 'fs';
-import path from 'path';
-
 /**
  * Utilitário para evitar Injeção de Código nos e-mails
  */
@@ -13,20 +10,9 @@ function escapeHtml(s: string) {
     .replace(/'/g, '&#39;');
 }
 
-// Configurações de Identidade Visual
-const CORES = {
-  rosaGabi: "#B04D4A",
-  marromPapel: "#8C7A66",
-  papelFundo: "#F4ECE2",
-  papelCard: "#FDFCFB",
-  textoEscuro: "#2C3E50"
-};
-
 const LOGO_FILENAME = 'logo-clube-leitoras.png';
 
 function getLogoSrc(siteUrl: string) {
-  // Use a URL pública em vez de base64 embutido para evitar que emails ultrapassem o tamanho limite do Gmail
-  // e apareçam como “[Mensagem cortada]” em vez do conteúdo completo.
   const normalizedUrl = (siteUrl || 'https://clubedasleitoras.com.br').trim().replace(/\/+$/, '');
   try {
     return new URL(LOGO_FILENAME, normalizedUrl).toString();
@@ -35,136 +21,115 @@ function getLogoSrc(siteUrl: string) {
   }
 }
 
-/**
- * CSS Base - Estilo Lacre de Cera e Carta Acadêmica
- */
-const baseStyles = `
-  /* Avoid remote font import in email clients that block external CSS.
-     Keep simple fallback font stack for better compatibility. */
+function renderEditorialEmail(params: {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  bodyHtml: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  siteUrl: string;
+}) {
+  const { eyebrow, title, subtitle, bodyHtml, ctaLabel, ctaUrl, siteUrl } = params;
+  const logoSrc = getLogoSrc(siteUrl);
 
-  body { 
-    font-family: Georgia, serif; 
-    background-color: ${CORES.papelFundo}; 
-    margin: 0; 
-    padding: 30px 10px !important; 
-    -webkit-font-smoothing: antialiased; 
-  }
-  .card { 
-    max-width: 580px; 
-    margin: 0 auto; 
-    background-color: ${CORES.papelCard}; 
-    border-radius: 4px; /* Bordas mais retas para parecer papel de carta */
-    overflow: hidden; 
-    border: 1px solid rgba(0,0,0,0.06); 
-    box-shadow: 0 15px 35px rgba(0,0,0,0.05); 
-  }
-  .mast { 
-    padding: 50px 30px 20px; 
-    text-align: center; 
-  }
-  
-  /* O Lacre de Cera (Brasão) */
-  .lacre-container {
-    display: inline-block;
-    background-color: ${CORES.rosaGabi};
-    width: 70px;
-    height: 70px;
-    border-radius: 50%;
-    margin-bottom: 20px;
-    box-shadow: 0 4px 10px rgba(176, 77, 74, 0.4), inset 0 0 15px rgba(0,0,0,0.1);
-    border: 2px solid rgba(255,255,255,0.1);
-    text-align: center;
-    vertical-align: middle;
-  }
-  .lacre-img {
-    width: 35px;
-    height: 35px;
-    margin-top: 17px;
-    filter: brightness(0) invert(1); /* Deixa a logo branca para contrastar com o lacre */
-    display: inline-block;
-  }
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+</head>
+<body style="margin:0;padding:24px 12px;background-color:#F2FAF9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#122D34;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:0 auto;background-color:#FFFFFF;border-radius:24px;overflow:hidden;border:1px solid #CBE4E2;box-shadow:0 20px 50px rgba(18,45,52,0.08);">
+    <!-- Micro-barra superior -->
+    <tr>
+      <td style="background-color:#122D34;padding:12px 28px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+          <tr>
+            <td style="font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#86C7C6;">
+              BRASÍLIA · DF
+            </td>
+            <td align="right" style="font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#FFFFFF;">
+              CLUBE DAS LEITORAS
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
 
-  h1 { 
-    margin: 0; 
-    font-weight: normal; 
-    font-style: italic; 
-    color: ${CORES.textoEscuro} !important; 
-    font-size: 28px; 
-    letter-spacing: -0.5px;
-  }
-  .tagline { 
-    font-size: 10px; 
-    font-weight: bold; 
-    text-transform: uppercase; 
-    letter-spacing: 5px; 
-    color: ${CORES.marromPapel}; 
-    margin-top: 10px; 
-    opacity: 0.7;
-  }
-  .divider { 
-    width: 60px; 
-    height: 1px; 
-    background-color: ${CORES.rosaGabi}; 
-    margin: 25px auto; 
-    opacity: 0.4;
-  }
-  .body { 
-    padding: 0 50px 50px; 
-    color: ${CORES.textoEscuro}; 
-    line-height: 1.8; 
-    font-size: 16px; 
-    text-align: center;
-  }
-  .creds-box { 
-    background-color: #F9F4EE; 
-    padding: 30px; 
-    border-radius: 12px; 
-    margin: 30px 0; 
-    border: 1px dashed ${CORES.marromPapel};
-  }
-  .footer { 
-    background-color: #FBF8F6; 
-    padding: 30px; 
-    text-align: center; 
-    color: ${CORES.marromPapel} !important; 
-    font-size: 9px; 
-    font-weight: bold; 
-    text-transform: uppercase; 
-    letter-spacing: 4px; 
-  }
-  .cta-button { 
-    display: inline-block; 
-    margin-top: 25px; 
-    padding: 18px 36px; 
-    background-color: ${CORES.rosaGabi}; 
-    color: #ffffff !important; 
-    border-radius: 2px; /* Botão mais clássico/quadrado */
-    text-decoration: none !important; 
-    font-size: 11px; 
-    font-weight: bold; 
-    text-transform: uppercase; 
-    letter-spacing: 2px; 
-  }
-  .quote-box {
-    font-style: italic;
-    border-left: 2px solid ${CORES.rosaGabi};
-    padding: 15px 25px;
-    margin: 25px 0;
-    text-align: left;
-    background-color: rgba(176, 77, 74, 0.03);
-    color: ${CORES.marromPapel};
-  }
-`;
+    <!-- Hero Editorial Aqua Splash -->
+    <tr>
+      <td style="background-color:#86C7C6;padding:30px 28px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+          <tr>
+            <td width="76" valign="middle" style="padding-right:18px;">
+              <div style="width:68px;height:68px;background-color:#FFFFFF;border-radius:18px;border:3px solid #D5EFED;text-align:center;line-height:68px;">
+                <img src="${logoSrc}" alt="Clube das Leitoras" width="46" style="display:inline-block;vertical-align:middle;width:46px;height:auto;" />
+              </div>
+            </td>
+            <td valign="middle">
+              <span style="display:inline-block;background-color:#FFFFFF;color:#2E6F73;font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;padding:5px 12px;border-radius:999px;margin-bottom:10px;">
+                ${escapeHtml(eyebrow)}
+              </span>
+              <h1 style="margin:0;font-size:26px;line-height:1.1;font-weight:800;color:#122D34;letter-spacing:-0.4px;">
+                ${escapeHtml(title)}
+              </h1>
+              <p style="margin:6px 0 0;font-size:13px;font-weight:600;color:#122D34;opacity:0.8;">
+                ${escapeHtml(subtitle)}
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
 
-/**
- * Renderiza o Lacre (Brasão)
- */
-function renderLacre(siteUrl: string) {
-  const src = getLogoSrc(siteUrl);
-  return `
-    <div class="lacre-container">
-      <img src="${src}" alt="Selo" class="lacre-img" />
-    </div>`;
+    <!-- Faixa geométrica bicolor (Espuma + Areia) -->
+    <tr>
+      <td>
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+          <tr>
+            <td width="65%" style="height:6px;background-color:#D5EFED;font-size:0;line-height:0;">&nbsp;</td>
+            <td width="35%" style="height:6px;background-color:#F7F1E6;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- Corpo editorial -->
+    <tr>
+      <td style="padding:34px 32px 28px;font-size:15px;line-height:1.75;color:#122D34;text-align:left;">
+        ${bodyHtml}
+        ${
+          ctaLabel && ctaUrl
+            ? `<div style="margin-top:26px;">
+                <a href="${ctaUrl}" style="display:inline-block;background-color:#122D34;color:#FFFFFF !important;text-decoration:none;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:2.2px;padding:15px 30px;border-radius:999px;">
+                  ${escapeHtml(ctaLabel)} &rarr;
+                </a>
+              </div>`
+            : ''
+        }
+      </td>
+    </tr>
+
+    <!-- Rodapé Editorial -->
+    <tr>
+      <td style="background-color:#F2FAF9;padding:22px 32px;border-top:1px solid #D5EFED;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+          <tr>
+            <td style="font-size:12px;color:#2E6F73;font-weight:700;">
+              Com carinho, <strong style="color:#122D34;">Gabi Artemis</strong>
+            </td>
+            <td align="right" style="font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#2E6F73;">
+              Onde a última página é o começo
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 /**
@@ -172,32 +137,28 @@ function renderLacre(siteUrl: string) {
  */
 export function cartaInscricaoEmAnalise(params: { nome: string; tipo: string; data: string; resumoHtml?: string; siteUrl?: string }) {
   const { nome, tipo, data, resumoHtml = '', siteUrl = 'https://clubedasleitoras.com.br' } = params;
-  return `<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <style>${baseStyles}</style>
-</head>
-<body>
-  <div class="card">
-    <div class="mast">
-      ${renderLacre(siteUrl)}
-      <h1>Clube das Leitoras</h1>
-      <div class="tagline">Correspondência Oficial</div>
-      <div class="divider"></div>
-    </div>
-    <div class="body">
-      <p>Estimada, <strong>${escapeHtml(nome)}</strong>.</p>
-      <p>Acusamos o recebimento de sua solicitação para <strong>${escapeHtml(tipo)}</strong> enviada em ${escapeHtml(data)}.</p>
-      <p>Sua mensagem já repousa em nossa curadoria para uma leitura atenta e afetuosa.</p>
-      ${resumoHtml ? `<div class="quote-box">${resumoHtml}</div>` : ''}
-      <p>Em breve, uma nova carta chegará com a nossa resposta.</p>
-      <a class="cta-button" href="${siteUrl}">Visitar a Biblioteca</a>
-    </div>
-    <div class="footer">Brasília • Curadoria de Afeto</div>
-  </div>
-</body>
-</html>`;
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Olá, <strong>${escapeHtml(nome)}</strong>!</p>
+    <p style="margin:0 0 14px;">Recebemos a sua solicitação para <strong>${escapeHtml(tipo)}</strong> enviada em <strong>${escapeHtml(data)}</strong>.</p>
+    <p style="margin:0 0 18px;">Ela já está com a nossa curadoria para uma leitura atenta e carinhosa.</p>
+    ${
+      resumoHtml
+        ? `<div style="background-color:#F7F1E6;border-left:4px solid #2E6F73;border-radius:0 14px 14px 0;padding:16px 20px;margin:20px 0;font-size:13px;line-height:1.65;color:#122D34;">
+            ${resumoHtml}
+          </div>`
+        : ''
+    }
+    <p style="margin:0;">Em breve enviaremos um novo e-mail com a confirmação.</p>
+  `;
+  return renderEditorialEmail({
+    eyebrow: 'Correspondência Oficial',
+    title: 'Inscrição Recebida',
+    subtitle: 'Sua solicitação está em análise na curadoria.',
+    bodyHtml,
+    ctaLabel: 'Visitar o Clube',
+    ctaUrl: siteUrl,
+    siteUrl,
+  });
 }
 
 /**
@@ -205,129 +166,107 @@ export function cartaInscricaoEmAnalise(params: { nome: string; tipo: string; da
  */
 export function cartaAprovacaoComSenha(params: { nome: string; email: string; senha: string; siteUrl?: string }) {
   const { nome, email, senha, siteUrl = 'https://clubedasleitoras.com.br' } = params;
-  return `<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <style>${baseStyles}</style>
-</head>
-<body>
-  <div class="card">
-    <div class="mast">
-      ${renderLacre(siteUrl)}
-      <h1>Seja bem-vinda</h1>
-      <div class="tagline">O portal está aberto</div>
-      <div class="divider"></div>
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Olá, <strong>${escapeHtml(nome)}</strong>! É uma alegria confirmar sua entrada no <strong>Clube das Leitoras</strong>.</p>
+    <p style="margin:0 0 18px;">Suas credenciais de acesso foram geradas abaixo:</p>
+    <div style="background-color:#F2FAF9;border:1px solid #86C7C6;border-radius:16px;padding:20px 22px;margin:18px 0;">
+      <p style="margin:0 0 10px;font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#2E6F73;">
+        E-mail de Acesso
+      </p>
+      <p style="margin:0 0 16px;font-size:15px;font-weight:800;color:#122D34;">
+        ${escapeHtml(email)}
+      </p>
+      <p style="margin:0 0 8px;font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#2E6F73;">
+        Senha Temporária
+      </p>
+      <p style="margin:0;font-family:monospace;font-size:18px;font-weight:800;color:#122D34;background-color:#FFFFFF;display:inline-block;padding:8px 16px;border-radius:10px;border:1px solid #CBE4E2;">
+        ${escapeHtml(senha)}
+      </p>
     </div>
-    <div class="body">
-      <p>Olá, <strong>${escapeHtml(nome)}</strong>. É com alegria que confirmamos sua entrada em nosso círculo.</p>
-      <p>Suas credenciais de acesso foram geradas e devem ser mantidas em segurança:</p>
-      <div class="creds-box">
-        <div style="font-size: 10px; color: ${CORES.marromPapel}; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 5px;">Identificação</div>
-        <div style="font-weight: bold; margin-bottom: 20px; font-size: 18px;">${escapeHtml(email)}</div>
-        <div style="font-size: 10px; color: ${CORES.marromPapel}; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 5px;">Chave de Acesso</div>
-        <div style="color: ${CORES.rosaGabi}; font-weight: bold; font-size: 26px; font-family: monospace;">${escapeHtml(senha)}</div>
-      </div>
-      <p style="font-size: 13px;"><em>Esta senha expira em 24 horas e deve ser trocada no primeiro acesso.</em></p>
-      <a class="cta-button" href="${siteUrl}/login">Entrar no Clube</a>
-    </div>
-    <div class="footer">Brasília • Curadoria de Afeto</div>
-  </div>
-</body>
-</html>`;
+    <p style="margin:0;font-size:13px;color:#2E6F73;">
+      Por segurança, o sistema solicitará a definição da sua senha definitiva no primeiro acesso.
+    </p>
+  `;
+  return renderEditorialEmail({
+    eyebrow: 'Acesso Liberado',
+    title: 'Seja Bem-vinda',
+    subtitle: 'O portal do clube já está aberto para você.',
+    bodyHtml,
+    ctaLabel: 'Entrar no Clube',
+    ctaUrl: `${siteUrl}/login`,
+    siteUrl,
+  });
 }
 
 /**
- * 3. CARTA: APROVAÇÃO SIMPLES
+ * 3. CARTA: APROVAÇÃO SIMPLES (Parceiros/Empreendedoras/Escritoras)
  */
 export function cartaAprovacaoSimples(params: { nome: string; tipo: string; siteUrl?: string }) {
   const { nome, tipo, siteUrl = 'https://clubedasleitoras.com.br' } = params;
-  return `<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <style>${baseStyles}</style>
-</head>
-<body>
-  <div class="card">
-    <div class="mast">
-      ${renderLacre(siteUrl)}
-      <h1>Solicitação Aprovada</h1>
-      <div class="tagline">Novas páginas esperam</div>
-      <div class="divider"></div>
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Olá, <strong>${escapeHtml(nome)}</strong>!</p>
+    <p style="margin:0 0 18px;">Temos uma ótima notícia: sua solicitação como <strong>${escapeHtml(tipo)}</strong> foi aprovada e já faz parte da nossa vitrine oficial.</p>
+    <div style="background-color:#F7F1E6;border-left:4px solid #2E6F73;border-radius:0 14px 14px 0;padding:16px 20px;margin:18px 0;font-size:14px;font-weight:700;color:#122D34;">
+      “Obrigada por florescer conosco e fortalecer nossa comunidade literária em Brasília.”
     </div>
-    <div class="body">
-      <p>Olá, <strong>${escapeHtml(nome)}</strong>.</p>
-      <p>Temos o prazer de informar que sua solicitação de <strong>${escapeHtml(tipo)}</strong> foi deferida.</p>
-      <p>Logo sua carteirinha chegará.</p>
-      <a class="cta-button" href="${siteUrl}">Ir para o Clube</a>
-    </div>
-    <div class="footer">Brasília • Curadoria de Afeto</div>
-  </div>
-</body>
-</html>`;
-}
-
-export function cartaCarteirinhaDisponivel(params: { nome: string; cartaUrl: string; siteUrl?: string }) {
-  const { nome, cartaUrl, siteUrl = 'https://clubedasleitoras.com.br' } = params;
-  return `<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <style>${baseStyles}</style>
-</head>
-<body>
-  <div class="card">
-    <div class="mast">
-      ${renderLacre(siteUrl)}
-      <h1>Sua carteirinha chegou</h1>
-      <div class="tagline">Apresente com carinho</div>
-      <div class="divider"></div>
-    </div>
-    <div class="body">
-      <p>Olá, <strong>${escapeHtml(nome)}</strong>.</p>
-      <p>Sua carteirinha já está disponível no Clube das Leitoras. Ela ficou guardada para você apresentar sempre que precisar.</p>
-      <p style="margin-top: 20px;"><strong>Link da carteirinha:</strong></p>
-      <p><a class="cta-button" href="${cartaUrl}" target="_blank" rel="noopener noreferrer">Ver minha carteirinha</a></p>
-      <p style="margin-top: 18px;">Também poderá acessar sua carteirinha diretamente pelo seu perfil no site.</p>
-      <a class="cta-button" href="${siteUrl}/usuario">Ir para meu perfil</a>
-    </div>
-    <div class="footer">Brasília • Curadoria de Afeto</div>
-  </div>
-</body>
-</html>`;
+  `;
+  return renderEditorialEmail({
+    eyebrow: 'Solicitação Aprovada',
+    title: 'Tudo Pronto!',
+    subtitle: 'Sua participação já está ativa no site.',
+    bodyHtml,
+    ctaLabel: 'Ver no Site',
+    ctaUrl: siteUrl,
+    siteUrl,
+  });
 }
 
 /**
- * 4. CARTA: NOTIFICAÇÃO ADMIN
+ * 4. CARTA: CARTEIRINHA DISPONÍVEL
+ */
+export function cartaCarteirinhaDisponivel(params: { nome: string; cartaUrl: string; siteUrl?: string }) {
+  const { nome, cartaUrl, siteUrl = 'https://clubedasleitoras.com.br' } = params;
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Olá, <strong>${escapeHtml(nome)}</strong>!</p>
+    <p style="margin:0 0 18px;">Sua <strong>Carteirinha Digital Oficial</strong> do Clube das Leitoras foi gerada com a nova arte e já está disponível no site.</p>
+    <div style="background-color:#F2FAF9;border:1px solid #86C7C6;border-radius:16px;padding:18px 20px;margin:18px 0;">
+      <p style="margin:0 0 6px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.8px;color:#2E6F73;">
+        Validade 2027 · 100% Virtual
+      </p>
+      <p style="margin:0;font-size:13px;color:#122D34;">
+        Você pode abrir em tela cheia (frente e verso) na aba <strong>Carteirinha</strong> ou em <strong>Meu Perfil</strong> sempre que precisar apresentar na biblioteca.
+      </p>
+    </div>
+  `;
+  return renderEditorialEmail({
+    eyebrow: 'Identificação Oficial',
+    title: 'Carteirinha Pronta',
+    subtitle: 'Seu cartão digital já pode ser apresentado.',
+    bodyHtml,
+    ctaLabel: 'Abrir Minha Carteirinha',
+    ctaUrl: cartaUrl || `${siteUrl}/carteirinha`,
+    siteUrl,
+  });
+}
+
+/**
+ * 5. CARTA PARA ADMIN (NOTIFICAÇÃO DE NOVO CADASTRO)
  */
 export function cartaNotificacaoAdmin(params: { tipo: string; nome: string; data: string; detalhesHtml: string; siteUrl?: string }) {
   const { tipo, nome, data, detalhesHtml, siteUrl = 'https://clubedasleitoras.com.br' } = params;
-  return `<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <style>${baseStyles}</style>
-</head>
-<body>
-  <div class="card">
-    <div class="mast">
-      ${renderLacre(siteUrl)}
-      <h1>Nova Curadoria</h1>
-      <div class="tagline">Urgente</div>
-      <div class="divider"></div>
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Uma nova solicitação de <strong>${escapeHtml(tipo)}</strong> foi enviada por <strong>${escapeHtml(nome)}</strong> em ${escapeHtml(data)}.</p>
+    <div style="background-color:#F2FAF9;border-left:4px solid #2E6F73;border-radius:0 14px 14px 0;padding:16px 20px;margin:18px 0;font-size:13px;line-height:1.65;color:#122D34;">
+      ${detalhesHtml}
     </div>
-    <div class="body">
-      <p style="font-size: 12px; color: ${CORES.marromPapel};">Data de Registro: ${escapeHtml(data)}</p>
-      <h2 style="margin: 10px 0; font-weight: normal;">${escapeHtml(nome)}</h2>
-      <p>Enviou uma nova solicitação de <strong>${escapeHtml(tipo)}</strong>.</p>
-      <div class="creds-box" style="text-align: left; font-size: 14px;">
-        ${detalhesHtml}
-      </div>
-      <a class="cta-button" href="${siteUrl}/admin">Abrir Painel</a>
-    </div>
-    <div class="footer">Sistema de Gestão • Clube das Leitoras</div>
-  </div>
-</body>
-</html>`;
+  `;
+  return renderEditorialEmail({
+    eyebrow: 'Painel da Curadoria',
+    title: 'Nova Solicitação',
+    subtitle: `Tipo: ${tipo}`,
+    bodyHtml,
+    ctaLabel: 'Revisar no Admin',
+    ctaUrl: `${siteUrl}/admin`,
+    siteUrl,
+  });
 }

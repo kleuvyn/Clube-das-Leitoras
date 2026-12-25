@@ -4,9 +4,11 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Image from 'next/image';
 import {
   MapPin, Clock, Camera,
-  DollarSign, Phone, ExternalLink, CheckCircle2, XCircle, Users, Calendar,
-  Star, ArrowLeft,
+  DollarSign, Phone, ExternalLink, CheckCircle2, XCircle, Users,
+  ArrowLeft, Calendar, ArrowRight,
 } from "lucide-react";
+import { toast } from 'sonner';
+import { AquaHeader } from '@/components/AquaHeader';
 
 const ocreDestaque = "var(--page-color)";
 
@@ -177,93 +179,115 @@ export default function EventosPage() {
       return updated;
     }));
     try {
-      if (novoStatus === null) {
-        await fetch(`/api/eventos/confirmar?eventoId=${eventoId}&email=${encodeURIComponent(userEmail)}`, { method: 'DELETE' });
-      } else {
-        await fetch('/api/eventos/confirmar', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ eventoId, email: userEmail, status: novoStatus }),
-        });
+      const res = novoStatus === null
+        ? await fetch(`/api/eventos/confirmar?eventoId=${eventoId}&email=${encodeURIComponent(userEmail)}`, { method: 'DELETE' })
+        : await fetch('/api/eventos/confirmar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ eventoId, email: userEmail, status: novoStatus }),
+          });
+      if (!res.ok) {
+        throw new Error('Falha ao salvar presença');
       }
-    } catch {}
+      toast.success(
+        novoStatus === 'vou'
+          ? 'Presença confirmada!'
+          : novoStatus === 'nao_vou'
+            ? 'Resposta registrada.'
+            : 'Confirmação removida.'
+      );
+    } catch {
+      // Reverte estado otimista em caso de erro
+      setRsvp(p => ({ ...p, [eventoId]: anterior }));
+      setEventos(prev => prev.map(ev => {
+        if (ev.id !== eventoId) return ev;
+        let vou = ev.totalVou;
+        let nao = ev.totalNaoVou;
+        if (novoStatus === 'vou') vou--;
+        if (novoStatus === 'nao_vou') nao--;
+        if (anterior === 'vou') vou++;
+        if (anterior === 'nao_vou') nao++;
+        const reverted = { ...ev, totalVou: Math.max(0, vou), totalNaoVou: Math.max(0, nao) };
+        if (ativo?.id === eventoId) setAtivo(reverted);
+        return reverted;
+      }));
+      toast.error('Não foi possível salvar sua confirmação. Tente novamente.');
+    }
     finally { setRsvpLoading(p => ({ ...p, [eventoId]: false })); }
   }, [userEmail, rsvp, ativo]);
 
   const abrirDetalhe = (ev: Evento) => setAtivo(ev);
   const fecharDetalhe = () => setAtivo(null);
 
-  /* ─── VISTA DETALHE — estilo Livro do Mês ─── */
+  /* ─── VISTA DETALHE — AQUA SPLASH ─── */
   if (ativo) {
     return (
-      <div className="min-h-screen font-alice pb-40 relative overflow-hidden" style={{ background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')` }}>
-        <header className="max-w-7xl mx-auto pt-32 pb-8 px-6 border-b border-black/5">
+      <div className="min-h-screen pb-24 pt-20 lg:pt-24 relative overflow-hidden" style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}>
+        <div className="w-full px-5 md:px-10 lg:px-14 pb-6">
           <button
             onClick={fecharDetalhe}
-            className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.3em] opacity-40 hover:opacity-80 transition-opacity"
+            className="inline-flex items-center gap-2 rounded-full bg-white border border-[#2E6F73]/20 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#2E6F73] hover:bg-[#D5EFED] transition-colors"
           >
             <ArrowLeft size={13} /> Voltar aos eventos
           </button>
-        </header>
+        </div>
 
-        <main className="max-w-7xl mx-auto px-6 pt-16">
-          <div className="grid lg:grid-cols-12 gap-16 items-start">
+        <main className="w-full px-5 md:px-10 lg:px-14">
+          <div className="grid lg:grid-cols-12 gap-8 items-start">
 
             {/* Sidebar esquerda — lista */}
-            <aside className="lg:col-span-3 border-r border-black/5 pr-8 space-y-2">
-              <p className="text-[9px] font-bold uppercase tracking-[0.3em] opacity-30 text-black mb-6">
+            <aside className="lg:col-span-3 bg-white rounded-3xl border border-[#2E6F73]/15 p-5 space-y-2 shadow-sm lg:sticky lg:top-24">
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73] border-b border-[#122D34]/10 pb-2.5 mb-2">
                 Próximos Encontros
               </p>
-              {eventos.map(ev => {
-                const isAtivo = ativo.id === ev.id;
-                return (
-                  <button
-                    key={ev.id}
-                    onClick={() => setAtivo(ev)}
-                    className={`w-full text-left transition-all duration-300 py-4 border-b border-black/5 ${
-                      isAtivo ? 'opacity-100 translate-x-1' : 'opacity-40 hover:opacity-70'
-                    }`}
-                  >
-                    <span className="text-[8px] font-bold uppercase tracking-widest text-black block mb-1 opacity-60">
-                      {ev.dataFormatada}
-                    </span>
-                    <span
-                      className="text-base italic block leading-tight"
-                      style={{ color: isAtivo ? 'var(--page-color)' : 'black' }}
+              <div className="space-y-1.5 max-h-[65vh] overflow-y-auto pr-1">
+                {eventos.map(ev => {
+                  const isAtivo = ativo.id === ev.id;
+                  return (
+                    <button
+                      key={ev.id}
+                      onClick={() => setAtivo(ev)}
+                      className={`w-full text-left transition-all px-3.5 py-2.5 rounded-xl border ${
+                        isAtivo
+                          ? 'bg-[#86C7C6]/45 border-[#2E6F73]/25'
+                          : 'hover:bg-[#F2FAF9] border-transparent'
+                      }`}
                     >
-                      {ev.titulo}
-                    </span>
-                    {ev.horario && (
-                      <span className="text-[8px] opacity-40 flex items-center gap-1 mt-1">
-                        <Clock size={9} /> {ev.horario}
+                      <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#2E6F73] block mb-0.5">
+                        {ev.dataFormatada}
                       </span>
-                    )}
-                  </button>
-                );
-              })}
+                      <span className="text-sm font-extrabold block leading-snug text-[#122D34]">
+                        {ev.titulo}
+                      </span>
+                      {ev.horario && (
+                        <span className="text-[10px] text-[#122D34]/60 flex items-center gap-1 mt-0.5">
+                          <Clock size={10} /> {ev.horario}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </aside>
 
             {/* Centro — detalhe */}
-            <article className="lg:col-span-6 space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span
-                    className="text-[9px] font-bold uppercase tracking-[0.4em] px-3 py-1 border border-black/10 rounded-full"
-                    style={{ color: ocreDestaque }}
-                  >
+            <article className="lg:col-span-6 bg-white rounded-3xl border border-[#2E6F73]/15 p-6 md:p-10 shadow-sm space-y-8 animate-in fade-in duration-500">
+              <div className="space-y-3 border-b border-[#122D34]/10 pb-6">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.22em] px-3.5 py-1 rounded-full bg-[#86C7C6] text-[#122D34]">
                     Encontro
                   </span>
-                  <span className="text-[9px] font-bold uppercase tracking-[0.4em] px-3 py-1 border border-black/20 rounded-full text-slate-500">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.22em] px-3.5 py-1 rounded-full bg-[#F2FAF9] border border-[#2E6F73]/15 text-[#2E6F73]">
                     {ativo.dataFormatada}
                   </span>
                 </div>
-                <h2 className="text-6xl md:text-7xl text-[#2C3E50] tracking-tighter leading-[0.9]">
+                <h2 className="text-3xl md:text-4xl lg:text-5xl font-extrabold text-[#122D34] tracking-tight leading-tight">
                   {ativo.titulo}
                 </h2>
               </div>
 
-              <div className="relative group max-w-lg">
-                <div className="bg-white p-4 shadow-xl border border-black/5 -rotate-1 group-hover:rotate-0 transition-transform duration-700">
+              <div className="p-3.5 bg-[#E2F3F1] rounded-3xl max-w-lg">
+                <div className="rounded-2xl overflow-hidden bg-white">
                   {ativo.imagemPadrao ? (
                     <Image
                       src={ativo.imagemPadrao}
@@ -274,39 +298,35 @@ export default function EventosPage() {
                       style={{ width: '100%', height: 'auto' }}
                     />
                   ) : (
-                    <div className="w-full aspect-video flex flex-col items-center justify-center bg-[#FDFCFB] border border-dashed border-black/10 gap-4">
-                      <Camera size={32} className="opacity-10" />
-                      <span className="text-[9px] uppercase font-bold tracking-widest opacity-20">Foto em breve</span>
+                    <div className="w-full aspect-video flex flex-col items-center justify-center bg-[#F2FAF9] gap-3">
+                      <Camera size={32} className="text-[#2E6F73]/30" />
+                      <span className="text-[10px] uppercase font-bold tracking-widest text-[#2E6F73]/50">Foto em breve</span>
                     </div>
                   )}
-                  <div className="mt-3 pt-3 border-t border-black/5">
-                    <span className="text-[8px] font-bold uppercase tracking-[0.3em] opacity-25 block text-center italic">
-                      Clube das Leitoras · {new Date().getFullYear()}
-                    </span>
-                  </div>
                 </div>
               </div>
 
               {ativo.descricao && (
-                <div className="pt-4 border-t border-black/5">
-                  <p className="text-xl italic leading-relaxed opacity-60 text-black">
-                    &ldquo;{ativo.descricao}&rdquo;
+                <div className="rounded-2xl bg-[#F7F1E6]/85 border border-[#2E6F73]/15 p-5 md:p-6">
+                  <p className="text-sm md:text-base leading-relaxed text-[#122D34]/90">
+                    {ativo.descricao}
                   </p>
                 </div>
               )}
 
-              <div className="pt-6 border-t border-black/5 space-y-4">
+              <div className="pt-4 border-t border-[#122D34]/10 space-y-3">
                 {userEmail ? (
                   <>
-                    <p className="text-[9px] font-bold uppercase tracking-[0.3em] opacity-40">Confirmar presença</p>
-                    <div className="flex items-center gap-3">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">Confirmar presença</p>
+                    <div className="flex flex-wrap items-center gap-3">
                       <button
                         onClick={() => handleRsvp(ativo.id, 'vou')}
                         disabled={rsvpLoading[ativo.id]}
-                        className={`flex items-center gap-2 px-7 py-3 rounded-full text-[10px] font-bold uppercase tracking-widest border transition-all ${
-                          rsvp[ativo.id] === 'vou' ? 'border-transparent text-white' : 'border-current opacity-50 hover:opacity-80 text-black'
+                        className={`flex items-center gap-2 px-6 py-3 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border transition-all ${
+                          rsvp[ativo.id] === 'vou'
+                            ? 'bg-[#2E6F73] border-[#2E6F73] text-white'
+                            : 'bg-[#F2FAF9] border-[#2E6F73]/20 text-[#122D34] hover:bg-[#D5EFED]'
                         }`}
-                        style={rsvp[ativo.id] === 'vou' ? { backgroundColor: ocreDestaque, borderColor: ocreDestaque } : {}}
                       >
                         <CheckCircle2 size={14} /> Vou!
                       </button>
@@ -405,194 +425,258 @@ export default function EventosPage() {
     );
   }
 
-  /* ─── VISTA LISTA — layout original de cards ─── */
+  /* ─── VISTA LISTA — AGENDA EDITORIAL COM DESTAQUE + INGRESSOS ─── */
+  const destaque = page === 1 && eventos.length > 0 ? eventos[0] : null;
+  const demaisEventos = destaque ? eventos.slice(1) : eventos;
+
   return (
-    <div className="min-h-screen font-alice pb-40 relative overflow-hidden" style={{ background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')` }}>
+    <div className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden" style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}>
+      <AquaHeader
+        eyebrow="PAUSAS NECESSÁRIAS & ENCONTROS"
+        badge={`Agenda do Clube · ${new Date().getFullYear()}`}
+        title="Afeto &"
+        highlight="Experiências"
+        description="Momentos desenhados para pausar o mundo, silenciar o ruído externo e mergulhar profundamente em novas histórias."
+        meta={`${eventos.length} ${eventos.length === 1 ? 'encontro programado' : 'encontros programados'}`}
+      />
 
-      <header className="max-w-5xl mx-auto pt-32 pb-24 px-6 relative z-10 text-center">
-        <div className="flex items-center justify-center gap-4 mb-8">
-          <div className="h-px w-10" style={{ backgroundColor: 'var(--page-color-40)' }} />
-          <span style={{ color: 'var(--page-color)' }} className="text-[10px] font-bold uppercase tracking-[0.6em]">
-            Pausas Necessárias & Encontros
-          </span>
-          <div className="h-px w-10" style={{ backgroundColor: 'var(--page-color-40)' }} />
-        </div>
-
-        <h1 className="text-7xl md:text-[100px] text-[#2C3E50] tracking-tighter italic font-light mb-10 leading-[0.8]">
-          Afeto & <span style={{ color: ocreDestaque }} className="not-italic">Experiências</span>
-        </h1>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left max-w-3xl mx-auto border-t pt-10"
-             style={{ borderColor: 'var(--page-color-30)' }}>
-          <p style={{ color: 'var(--page-color)' }} className="italic text-base leading-relaxed">
-            &ldquo;Momentos desenhados para pausar o mundo, silenciar o ruído externo e mergulhar profundamente em novas histórias.&rdquo;
-          </p>
-          <div className="flex flex-col justify-end items-start md:items-end">
-            <div className="flex items-center gap-4 text-[10px] uppercase tracking-[0.3em] font-sans font-bold opacity-80"
-                 style={{ color: ocreDestaque }}>
-              <Star size={14} /> Curadoria de Momentos • 2026
-            </div>
+      <main className="w-full px-5 md:px-10 lg:px-14 space-y-10 relative z-10">
+        {loading ? (
+          <div className="py-20 text-center text-sm font-medium opacity-55">Buscando encontros...</div>
+        ) : eventos.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-[#2E6F73]/15 p-12 text-center text-sm text-[#122D34]/60">
+            Nenhum evento agendado por enquanto.
           </div>
-        </div>
-      </header>
+        ) : (
+          <>
+            {/* EVENTO EM DESTAQUE (PRÓXIMO ENCONTRO) */}
+            {destaque && (
+              <section className="rounded-[2rem] bg-white border border-[#2E6F73]/20 overflow-hidden shadow-[0_18px_50px_rgba(46,111,115,0.09)]">
+                <div className="bg-[#86C7C6] px-6 md:px-10 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-[#122D34]/10">
+                  <span className="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.24em] text-[#122D34]">
+                    <Calendar size={13} /> Próximo Encontro em Destaque
+                  </span>
+                  <span className="px-3.5 py-1 rounded-full bg-white text-[10px] font-bold uppercase tracking-[0.18em] text-[#2E6F73]">
+                    {destaque.dataFormatada} {destaque.horario ? `· ${destaque.horario}` : ''}
+                  </span>
+                </div>
 
-      <main className="max-w-5xl mx-auto px-6 space-y-32">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 p-6 md:p-10 items-center">
+                  <div
+                    onClick={() => abrirDetalhe(destaque)}
+                    className="lg:col-span-5 cursor-pointer p-3 bg-[#E2F3F1] rounded-3xl"
+                  >
+                    <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-white">
+                      <Image
+                        src={destaque.imagemPadrao || fotosClubeDoLivro[0]}
+                        alt={destaque.titulo}
+                        fill
+                        className="object-cover hover:scale-105 transition-transform duration-500"
+                      />
+                    </div>
+                  </div>
 
-        <section className="space-y-24">
-          {loading ? (
-            <p className="text-center italic opacity-40 animate-pulse">Buscando encontros...</p>
-          ) : eventos.length === 0 ? (
-            <p className="text-center italic opacity-30">Nenhum evento agendado por enquanto.</p>
-          ) : eventos.map((evento) => (
-            <div key={evento.id}
-                 className="group grid grid-cols-1 md:grid-cols-12 gap-12 items-start border-b border-black/5 pb-20">
+                  <div className="lg:col-span-7 space-y-5">
+                    <h2
+                      onClick={() => abrirDetalhe(destaque)}
+                      className="text-3xl md:text-4xl font-extrabold text-[#122D34] tracking-tight leading-tight cursor-pointer hover:text-[#2E6F73] transition-colors"
+                    >
+                      {destaque.titulo}
+                    </h2>
 
-              <div className="md:col-span-8 space-y-6">
-                <div className="flex items-center gap-4 text-[11px] font-bold uppercase tracking-[0.3em]"
-                     style={{ color: ocreDestaque }}>
-                  <span>{evento.dataFormatada}</span>
-                  {evento.horario && (
-                    <>
-                      <span className="opacity-20 text-black">|</span>
-                      <div className="flex items-center gap-1.5 opacity-60">
-                        <Clock size={12} />
-                        <span>{evento.horario}</span>
-                      </div>
-                    </>
-                  )}
+                    {destaque.descricao && (
+                      <p className="text-sm md:text-base leading-relaxed text-[#122D34]/80 line-clamp-3">
+                        {destaque.descricao}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2.5">
+                      {destaque.local && (
+                        <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F2FAF9] text-xs font-bold text-[#2E6F73]">
+                          <MapPin size={13} /> {destaque.local}
+                        </span>
+                      )}
+                      {destaque.valor && (
+                        <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F7F1E6] text-xs font-bold text-[#122D34]">
+                          <DollarSign size={13} /> {destaque.valor}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#D5EFED] text-xs font-bold text-[#2E6F73]">
+                        <Users size={13} /> {destaque.totalVou} {destaque.totalVou === 1 ? 'confirmada' : 'confirmadas'}
+                      </span>
+                    </div>
+
+                    <div className="pt-3 border-t border-[#122D34]/10 flex flex-wrap items-center gap-3">
+                      {userEmail ? (
+                        <>
+                          <button
+                            onClick={() => handleRsvp(destaque.id, 'vou')}
+                            disabled={rsvpLoading[destaque.id]}
+                            className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border transition-all ${
+                              rsvp[destaque.id] === 'vou'
+                                ? 'bg-[#2E6F73] border-[#2E6F73] text-white'
+                                : 'bg-[#F2FAF9] border-[#2E6F73]/25 text-[#122D34] hover:bg-[#D5EFED]'
+                            }`}
+                          >
+                            <CheckCircle2 size={14} /> Vou!
+                          </button>
+                          <button
+                            onClick={() => handleRsvp(destaque.id, 'nao_vou')}
+                            disabled={rsvpLoading[destaque.id]}
+                            className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border transition-all ${
+                              rsvp[destaque.id] === 'nao_vou'
+                                ? 'border-rose-400 bg-rose-50 text-rose-600'
+                                : 'bg-white border-[#122D34]/15 text-[#122D34]/65 hover:border-rose-300'
+                            }`}
+                          >
+                            <XCircle size={14} /> Não vou
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#122D34]/55">
+                          Entre para confirmar presença
+                        </span>
+                      )}
+
+                      <button
+                        onClick={() => abrirDetalhe(destaque)}
+                        className="ml-auto inline-flex items-center gap-2 rounded-full bg-[#122D34] hover:bg-[#2E6F73] text-white px-5 py-2.5 text-[10px] font-bold uppercase tracking-[0.2em] transition-colors"
+                      >
+                        Ver detalhes <ArrowRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* AGENDA DE ENCONTROS EM CARDS HORIZONTAIS (ESTILO INGRESSO) */}
+            {demaisEventos.length > 0 && (
+              <section className="space-y-4">
+                <div className="flex items-center justify-between border-b border-[#122D34]/12 pb-3">
+                  <h2 className="text-xl md:text-2xl font-extrabold text-[#122D34]">
+                    Outros Encontros na Agenda
+                  </h2>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">
+                    {demaisEventos.length} {demaisEventos.length === 1 ? 'evento' : 'eventos'}
+                  </span>
                 </div>
 
                 <div className="space-y-4">
-                  <h3
-                    className="text-4xl md:text-5xl text-[#2C3E50] tracking-tight group-hover:italic transition-all duration-500 cursor-pointer hover:underline underline-offset-4"
-                    onClick={() => abrirDetalhe(evento)}
-                  >
-                    {evento.titulo}
-                  </h3>
-                  <p className="text-lg italic opacity-50 text-black leading-relaxed line-clamp-2 max-w-2xl">
-                    {evento.descricao}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-5 text-[9px] uppercase font-bold tracking-widest opacity-40 text-black">
-                  {evento.local && (
-                    <span className="flex items-center gap-1.5"><MapPin size={11} /> {evento.local}</span>
-                  )}
-                  {evento.valor && (
-                    <span className="flex items-center gap-1.5"><DollarSign size={11} /> {evento.valor}</span>
-                  )}
-                  {evento.telefone && (
-                    <a
-                      href={`https://wa.me/55${evento.telefone.replace(/\D/g, '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 opacity-100 hover:opacity-70 transition-opacity"
-                      style={{ color: ocreDestaque }}
+                  {demaisEventos.map((evento) => (
+                    <article
+                      key={evento.id}
+                      className="group bg-white rounded-3xl border border-[#2E6F73]/15 overflow-hidden shadow-xs hover:shadow-[0_12px_32px_rgba(46,111,115,0.09)] transition-all grid grid-cols-1 md:grid-cols-[200px_220px_1fr]"
                     >
-                      <Phone size={11} /> {evento.telefone}
-                    </a>
-                  )}
-                  {evento.linkInscricao && (
-                    <a
-                      href={evento.linkInscricao}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 opacity-100 hover:opacity-70 transition-opacity"
-                      style={{ color: ocreDestaque }}
-                    >
-                      <ExternalLink size={11} /> Inscrições
-                    </a>
-                  )}
-                </div>
-
-                <div className="pt-2 space-y-3">
-                  <div className="flex items-center gap-4 text-[10px] text-black/30 font-bold uppercase tracking-widest">
-                    <span className="flex items-center gap-1.5">
-                      <Users size={11} />
-                      {evento.totalVou} {evento.totalVou === 1 ? 'confirmada' : 'confirmadas'}
-                    </span>
-                    {evento.totalNaoVou > 0 && (
-                      <span>{evento.totalNaoVou} não {evento.totalNaoVou === 1 ? 'vai' : 'vão'}</span>
-                    )}
-                  </div>
-
-                  {userEmail ? (
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => handleRsvp(evento.id, 'vou')}
-                        disabled={rsvpLoading[evento.id]}
-                        className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-widest border transition-all ${
-                          rsvp[evento.id] === 'vou'
-                            ? 'border-transparent text-white'
-                            : 'border-current opacity-40 hover:opacity-80 text-black'
-                        }`}
-                        style={rsvp[evento.id] === 'vou' ? { backgroundColor: ocreDestaque, borderColor: ocreDestaque } : {}}
-                      >
-                        <CheckCircle2 size={13} /> Vou!
-                      </button>
-                      <button
-                        onClick={() => handleRsvp(evento.id, 'nao_vou')}
-                        disabled={rsvpLoading[evento.id]}
-                        className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-widest border transition-all ${
-                          rsvp[evento.id] === 'nao_vou'
-                            ? 'border-rose-400 bg-rose-50 text-rose-400'
-                            : 'border-current opacity-30 hover:opacity-60 text-black'
-                        }`}
-                      >
-                        <XCircle size={13} /> Não vou
-                      </button>
-                      {rsvp[evento.id] && (
-                        <span className="text-[9px] italic opacity-30">
-                          {rsvp[evento.id] === 'vou' ? 'Sua presença está confirmada ✓' : 'Você sinalizou que não irá'}
+                      {/* Bloco Data estilo Bilhete */}
+                      <div className="bg-[#E2F3F1] p-5 flex flex-col justify-center items-start md:items-center md:text-center border-b md:border-b-0 md:border-r border-dashed border-[#2E6F73]/30 gap-1.5">
+                        <span className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#2E6F73]">
+                          Data
                         </span>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-[9px] italic opacity-30 uppercase tracking-widest">
-                      Faça login para confirmar presença
-                    </p>
-                  )}
+                        <p className="text-lg font-extrabold text-[#122D34] leading-tight">
+                          {evento.dataFormatada}
+                        </p>
+                        {evento.horario && (
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#2E6F73]">
+                            <Clock size={12} /> {evento.horario}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Foto */}
+                      <div
+                        onClick={() => abrirDetalhe(evento)}
+                        className="cursor-pointer relative min-h-44 bg-[#F2FAF9] overflow-hidden"
+                      >
+                        <Image
+                          src={evento.imagemPadrao || fotosClubeDoLivro[0]}
+                          alt={evento.titulo}
+                          fill
+                          className="object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      </div>
+
+                      {/* Conteúdo + RSVP */}
+                      <div className="p-5 md:p-6 flex flex-col justify-between gap-4">
+                        <div className="space-y-2">
+                          <h3
+                            onClick={() => abrirDetalhe(evento)}
+                            className="text-xl font-extrabold text-[#122D34] leading-snug cursor-pointer hover:text-[#2E6F73] transition-colors"
+                          >
+                            {evento.titulo}
+                          </h3>
+                          {evento.descricao && (
+                            <p className="text-sm text-[#122D34]/75 line-clamp-2">
+                              {evento.descricao}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {evento.local && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F2FAF9] text-[10px] font-bold text-[#2E6F73]">
+                                <MapPin size={11} /> {evento.local}
+                              </span>
+                            )}
+                            {evento.valor && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F7F1E6] text-[10px] font-bold text-[#122D34]">
+                                <DollarSign size={11} /> {evento.valor}
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#D5EFED]/70 text-[10px] font-bold text-[#2E6F73]">
+                              <Users size={11} /> {evento.totalVou} {evento.totalVou === 1 ? 'confirmada' : 'confirmadas'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-[#122D34]/10 flex flex-wrap items-center gap-2">
+                          {userEmail ? (
+                            <>
+                              <button
+                                onClick={() => handleRsvp(evento.id, 'vou')}
+                                disabled={rsvpLoading[evento.id]}
+                                className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-[0.18em] border transition-all ${
+                                  rsvp[evento.id] === 'vou'
+                                    ? 'bg-[#2E6F73] border-[#2E6F73] text-white'
+                                    : 'bg-[#F2FAF9] border-[#2E6F73]/20 text-[#122D34] hover:bg-[#D5EFED]'
+                                }`}
+                              >
+                                <CheckCircle2 size={13} /> Vou!
+                              </button>
+                              <button
+                                onClick={() => handleRsvp(evento.id, 'nao_vou')}
+                                disabled={rsvpLoading[evento.id]}
+                                className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-[0.18em] border transition-all ${
+                                  rsvp[evento.id] === 'nao_vou'
+                                    ? 'border-rose-400 bg-rose-50 text-rose-600'
+                                    : 'bg-white border-[#122D34]/15 text-[#122D34]/65 hover:border-rose-300'
+                                }`}
+                              >
+                                <XCircle size={13} /> Não vou
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#122D34]/50">
+                              Entre para confirmar presença
+                            </span>
+                          )}
+
+                          <button
+                            onClick={() => abrirDetalhe(evento)}
+                            className="ml-auto text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73] hover:underline"
+                          >
+                            Ver detalhes →
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
                 </div>
-
-                <button
-                  onClick={() => abrirDetalhe(evento)}
-                  className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.25em] transition-opacity hover:opacity-60"
-                  style={{ color: ocreDestaque }}
-                >
-                  Ver detalhes →
-                </button>
-              </div>
-
-              <div className="md:col-span-4 flex justify-end">
-                <div
-                  className="p-3 bg-white shadow-xl -rotate-2 group-hover:rotate-0 transition-all duration-700 border border-black/5 w-full max-w-xs cursor-pointer"
-                  onClick={() => abrirDetalhe(evento)}
-                >
-                  <div className="overflow-hidden transition-all duration-1000">
-                    <Image
-                      src={evento.imagemPadrao || fotosClubeDoLivro[0]}
-                      alt={evento.titulo}
-                      width={0}
-                      height={0}
-                      sizes="100vw"
-                      style={{ width: '100%', height: 'auto' }}
-                      className="scale-110 group-hover:scale-100 transition-transform duration-1000"
-                    />
-                  </div>
-                  <div className="mt-3 py-2 border-t border-black/5">
-                    <span className="text-[8px] font-bold uppercase tracking-[0.3em] opacity-30 block text-center italic">
-                      Encontro {new Date().getFullYear()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          ))}
-        </section>
+              </section>
+            )}
+          </>
+        )}
 
         {!loading && pagination.pages > 1 && (
-          <div className="flex items-center justify-center gap-6 -mt-12">
+          <div className="flex items-center justify-center gap-6">
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}

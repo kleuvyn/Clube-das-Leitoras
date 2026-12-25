@@ -1,19 +1,14 @@
 "use client";
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { 
-  Heart, Sparkles, Loader2, Coffee, BookOpen, PenTool, Music, ArrowRight
+import Image from 'next/image';
+import {
+  Sparkles, Loader2, BookOpen, PenTool, Music, ArrowRight, UserPlus, KeyRound, ArrowLeft
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const rosaGabi = "#B04D4A"; 
-const marromPapel = "#8C7A66"; 
-const papelCor = "#FDFCFB";
-
 export default function LoginCafeFuncional() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [aceitouTermos, setAceitouTermos] = useState(false);
@@ -33,7 +28,13 @@ export default function LoginCafeFuncional() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password: senha, consentimento: aceitouTermos ? true : false, consentimentoVersao: '1.0', consentimentoFinalidade: 'Acesso e uso de serviços do Clube das Leitoras'}),
+        body: JSON.stringify({
+          email,
+          password: senha,
+          consentimento: aceitouTermos,
+          consentimentoVersao: '1.0',
+          consentimentoFinalidade: 'Acesso e uso de serviços do Clube das Leitoras',
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Credenciais incorretas.');
@@ -41,7 +42,7 @@ export default function LoginCafeFuncional() {
       const role = data?.user?.role;
       if (data?.user?.mustChangePassword) window.location.href = '/nova-senha';
       else if (role === 'admin' || role === 'colaboradora') window.location.href = '/admin';
-      else window.location.href = '/cronograma';
+      else window.location.href = '/livro-do-mes';
     } catch (err: any) {
       setErro(err.message ?? 'Credenciais incorretas.');
     } finally {
@@ -50,167 +51,187 @@ export default function LoginCafeFuncional() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4ECE2] font-serif flex items-center justify-center p-4 md:p-10 relative overflow-hidden selection:bg-[#B04D4A20]">
-      
-      {/* Textura de Fundo Sutil */}
-      <div className="absolute inset-0 opacity-[0.06] pointer-events-none bg-[url('https://www.transparenttextures.com/patterns/cream-paper.png')]" />
+    <div className="min-h-screen bg-[#F2FAF9] text-[#122D34] flex items-center justify-center p-4 md:p-10 relative overflow-hidden">
+      {/* Ondas e formas suaves Aqua Splash */}
+      <svg
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-60"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M0,180 C280,60 560,280 860,150 C1120,40 1300,200 1440,120 L1440,0 L0,0 Z"
+          fill="#D5EFED"
+        />
+        <path
+          d="M0,740 C300,620 620,840 960,710 C1200,620 1340,760 1440,700 L1440,900 L0,900 Z"
+          fill="#E2F3F1"
+        />
+      </svg>
 
-      <div className="max-w-6xl w-full mx-auto grid lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)] lg:gap-16 xl:gap-24 items-center justify-items-center relative z-10">
-        {/* LADO ESQUERDO: TEXTOS E ÍCONES ANIMADOS */}
-        <div className="space-y-12 text-center lg:text-left p-4 md:p-8 w-full max-w-xl lg:justify-self-end">
-          <header className="space-y-6">
-            <div className="flex items-center justify-center lg:justify-start gap-4 opacity-40">
-              <Coffee size={18} style={{ color: marromPapel }} className="animate-bounce" />
-              <div className="h-px w-12 bg-[#8C7A66]" />
-              <span className="text-[10px] font-bold uppercase tracking-[0.5em] text-[#8C7A66]">Sintonize o Afeto</span>
-            </div>
-            
-            <h1 className="text-6xl md:text-[90px] text-[#2C3E50] tracking-tighter leading-[0.8] drop-shadow-sm">
-              Pausa para <br/> 
-              <span style={{ color: rosaGabi }} className="italic font-light">o Amanhã</span>
-            </h1>
-          </header>
+      <div className="max-w-6xl w-full mx-auto grid lg:grid-cols-12 gap-10 lg:gap-12 items-center relative z-10">
+        {/* LADO ESQUERDO: APRESENTAÇÃO EDITORIAL */}
+        <div className="lg:col-span-6 space-y-8 text-center lg:text-left p-2 md:p-6">
+          <div className="inline-flex items-center gap-3 rounded-full bg-white px-4 py-1.5 border border-[#2E6F73]/15 shadow-xs">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#86C7C6]" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#2E6F73]">
+              Brasília · DF · Clube das Leitoras
+            </span>
+          </div>
 
-          <div className="space-y-10 max-w-md mx-auto lg:mx-0">
-            <p className="text-2xl md:text-3xl font-light italic text-[#8C7A66] leading-relaxed">
-              "Um lugar onde o café não esfria e as histórias nunca terminam."
-            </p>
-            
-            {/* Ícones com Efeito Hover Mágico */}
-            <div className="flex justify-center lg:justify-start gap-10 text-[#8C7A66]">
-                {[
-                  { icon: BookOpen, label: 'Leituras' },
-                  { icon: Music, label: 'Encontros' },
-                  { icon: PenTool, label: 'Memórias' }
-                ].map((item, idx) => (
-                  <div key={idx} className="group/icon flex flex-col items-center gap-3 cursor-default">
-                    <div className="relative">
-                      <item.icon size={22} className="opacity-40 group-hover/icon:opacity-100 group-hover/icon:-translate-y-2 group-hover/icon:scale-125 transition-all duration-500 ease-out" />
-                      <Sparkles size={10} className="absolute -top-2 -right-2 opacity-0 group-hover/icon:opacity-100 group-hover/icon:animate-pulse transition-opacity" style={{ color: rosaGabi }} />
-                    </div>
-                    <span className="text-[8px] font-bold uppercase tracking-widest opacity-30 group-hover/icon:opacity-100 transition-opacity">
-                      {item.label}
-                    </span>
-                  </div>
-                ))}
-            </div>
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold uppercase tracking-[-0.04em] leading-[0.92] text-[#122D34]">
+            Pausa para
+            <span className="block text-[#2E6F73] mt-1">o Amanhã</span>
+          </h1>
+
+          <p className="text-lg md:text-xl font-medium text-[#122D34]/80 leading-relaxed max-w-md mx-auto lg:mx-0">
+            &ldquo;Um lugar onde o café não esfria e as histórias nunca terminam.&rdquo;
+          </p>
+
+          <div className="grid grid-cols-3 gap-3 max-w-md mx-auto lg:mx-0">
+            {[
+              { icon: BookOpen, label: 'Leituras' },
+              { icon: Music, label: 'Encontros' },
+              { icon: PenTool, label: 'Memórias' },
+            ].map((item, idx) => (
+              <div
+                key={idx}
+                className="rounded-2xl bg-white border border-[#2E6F73]/15 p-4 flex flex-col items-center gap-2 shadow-xs"
+              >
+                <span className="w-9 h-9 rounded-full bg-[#D5EFED] text-[#2E6F73] flex items-center justify-center">
+                  <item.icon size={17} />
+                </span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#122D34]">
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-2 flex justify-center lg:justify-start">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#2E6F73] hover:text-[#122D34] transition-colors"
+            >
+              <ArrowLeft size={14} /> Voltar ao início
+            </Link>
           </div>
         </div>
 
-        {/* LADO DIREITO: CARD DE LOGIN (O ENVELOPE) */}
-        <main className="w-full max-w-md mx-auto lg:justify-self-start">
-          <div className="bg-[#FDFBF9]/90 backdrop-blur-sm p-8 md:p-14 rounded-[4rem] relative border border-black/5 group transition-all duration-700 hover:shadow-[0_30px_60px_rgba(0,0,0,0.1)]">
-            
-            {/* O Coração que Gira e Pulsa no Hover do Card */}
-            <div className="absolute -top-8 left-1/2 -translate-x-1/2 w-16 h-16 rounded-full shadow-2xl flex items-center justify-center border-[6px] border-[#FDFBF9] z-20 
-                            group-hover:rotate-360 group-hover:scale-110 transition-all duration-1000 ease-in-out" 
-                 style={{ background: rosaGabi }}>
-               <Heart className="text-white fill-current w-6 h-6 animate-pulse" />
+        {/* LADO DIREITO: CARD DE LOGIN AQUA SPLASH */}
+        <main className="lg:col-span-6 w-full max-w-md mx-auto">
+          <div className="bg-white rounded-3xl border border-[#2E6F73]/20 shadow-[0_24px_60px_rgba(46,111,115,0.12)] overflow-hidden">
+            {/* Faixa superior Aqua Splash */}
+            <div className="bg-[#86C7C6] px-6 py-5 flex items-center justify-between border-b border-[#122D34]/10">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center">
+                  <Image
+                    src="/logo-clube-leitoras.png"
+                    alt="Clube das Leitoras"
+                    width={32}
+                    height={32}
+                    className="object-contain"
+                  />
+                </div>
+                <div>
+                  <h2 className="text-lg font-extrabold text-[#122D34] leading-tight">
+                    Seja bem-vinda
+                  </h2>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#122D34]/75">
+                    A próxima página espera
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="space-y-10 pt-4">
-              <div className="text-center space-y-3">
-                <h2 className="text-3xl text-[#2C3E50] italic font-light tracking-tight">Seja bem-vinda</h2>
-                <div className="h-px w-12 bg-rosa-gabi mx-auto opacity-20 group-hover:w-20 transition-all duration-700" />
-                <p className="text-[9px] font-bold uppercase tracking-[0.4em] text-[#8C7A66]/60">A Próxima Página espera</p>
-              </div>
-
-              <form onSubmit={handleLogin} className="space-y-8">
-                <div className="space-y-1">
-                  <input 
-                    type="email" 
+            <div className="p-6 md:p-8 space-y-6">
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">
+                    Seu e-mail de leitora
+                  </label>
+                  <input
+                    type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="w-full bg-[#F4ECE2]/40 border-b border-black/5 rounded-t-3xl py-6 px-8 outline-none text-sm italic text-[#2C3E50] focus:border-rosa-gabi focus:bg-white transition-all placeholder:text-[#8C7A66]/30"
-                    placeholder="Seu e-mail de leitora"
+                    className="w-full bg-[#F2FAF9] border border-[#2E6F73]/20 rounded-2xl py-3.5 px-4 outline-none text-sm text-[#122D34] focus:border-[#2E6F73] focus:bg-white transition-all"
+                    placeholder="exemplo@clube.com"
                   />
-                  <input 
-                    type="password" 
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">
+                    Sua senha
+                  </label>
+                  <input
+                    type="password"
                     value={senha}
                     onChange={(e) => setSenha(e.target.value)}
                     required
-                    className="w-full bg-[#F4ECE2]/40 border-b border-black/5 rounded-b-3xl py-6 px-8 outline-none text-sm text-[#2C3E50] focus:border-rosa-gabi focus:bg-white transition-all placeholder:text-[#8C7A66]/30"
-                    placeholder="Sua senha secreta"
+                    className="w-full bg-[#F2FAF9] border border-[#2E6F73]/20 rounded-2xl py-3.5 px-4 outline-none text-sm text-[#122D34] focus:border-[#2E6F73] focus:bg-white transition-all"
+                    placeholder="••••••••"
                   />
                 </div>
 
                 {erro && (
-                  <p className="text-[10px] text-center italic text-rosa-gabi animate-pulse font-bold uppercase tracking-wider">
+                  <p className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-bold text-rose-700 text-center">
                     {erro}
                   </p>
                 )}
 
-                <div 
+                <button
+                  type="button"
                   onClick={() => setAceitouTermos(!aceitouTermos)}
-                  className="flex items-center gap-4 cursor-pointer group/check px-2"
+                  className="flex items-center gap-3 cursor-pointer w-full text-left py-1"
                 >
-                  <div className={`w-6 h-6 rounded-full border border-black/10 flex items-center justify-center transition-all duration-500 ${aceitouTermos ? 'scale-110 shadow-lg' : 'group-hover/check:border-rosa-gabi'}`} 
-                       style={{ background: aceitouTermos ? rosaGabi : 'transparent' }}>
-                    {aceitouTermos && <Sparkles className="w-3 h-3 text-white" />}
+                  <div
+                    className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all shrink-0 ${
+                      aceitouTermos
+                        ? 'bg-[#2E6F73] border-[#2E6F73] text-white'
+                        : 'border-[#2E6F73]/35 bg-[#F2FAF9]'
+                    }`}
+                  >
+                    {aceitouTermos && <Sparkles className="w-3 h-3" />}
                   </div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest opacity-40 text-[#8C7A66] select-none italic group-hover/check:opacity-100 transition-opacity">
-                    Aceito florescer nesta roda
+                  <span className="text-xs font-medium text-[#122D34]/80 select-none">
+                    Aceito florescer nesta roda e concordo com o acesso ao clube
                   </span>
-                </div>
+                </button>
 
-                <Button 
+                <Button
                   type="submit"
                   disabled={carregando}
-                  className="w-full rounded-[2.5rem] h-20 text-[10px] font-bold uppercase tracking-[0.4em] transition-all shadow-xl text-white hover:brightness-110 active:scale-95 disabled:opacity-50 relative overflow-hidden group/btn"
-                  style={{ backgroundColor: rosaGabi }}
+                  className="w-full rounded-full h-13 text-[11px] font-bold uppercase tracking-[0.22em] transition-all bg-[#122D34] hover:bg-[#2E6F73] text-white disabled:opacity-50"
                 >
                   {carregando ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
-                    <span className="flex items-center gap-3">
-                      Abrir a Próxima Página <ArrowRight size={14} className="group-hover/btn:translate-x-2 transition-transform" />
+                    <span className="flex items-center justify-center gap-2.5">
+                      Entrar no Clube <ArrowRight size={15} />
                     </span>
                   )}
                 </Button>
-
-                <div className="text-center space-y-2">
-                  <Link href="/recuperar-senha" className="block text-[10px] font-bold uppercase tracking-[0.35em] text-[#8C7A66] hover:text-rosa-gabi transition-colors">
-                    Esqueci minha senha
-                  </Link>
-                  <p className="text-[8px] font-bold uppercase tracking-[0.5em] opacity-30 text-[#8C7A66]">
-                    Brasília • Curadoria de Afeto
-                  </p>
-                </div>
               </form>
-            </div>
-          </div>
-          
-          <div className="mt-10 flex flex-col items-center justify-center gap-6">
-            <div className="flex flex-col items-center gap-2">
-              <p className="text-[10px] tracking-[0.3em] uppercase text-[#8C7A66]/60 font-bold">
-                Ainda não lê conosco?
-              </p>
-              <Link 
-                href="/cadastro" 
-                className="group flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.4em] text-rosa-gabi transition-all hover:opacity-80"
-              >
-                Solicitar Cadastro
-                <Sparkles size={10} className="opacity-0 group-hover:opacity-100 transition-opacity" />
-              </Link>
-            </div>
 
-            <div className="h-px w-8 bg-[#8C7A66]/20" />
-
-            <Link 
-              href="/" 
-              className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#8C7A66] hover:text-rosa-gabi transition-colors"
-            >
-              Voltar para a Home
-            </Link>
+              {/* Links claros para Esqueci minha senha e Cadastro */}
+              <div className="pt-5 border-t border-[#122D34]/10 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Link
+                  href="/recuperar-senha"
+                  className="flex items-center justify-center gap-2 rounded-full bg-[#F2FAF9] hover:bg-[#D5EFED] border border-[#2E6F73]/20 py-2.5 px-4 text-[10px] font-bold uppercase tracking-[0.16em] text-[#2E6F73] transition-colors"
+                >
+                  <KeyRound size={13} /> Esqueci minha senha
+                </Link>
+                <Link
+                  href="/cadastro"
+                  className="flex items-center justify-center gap-2 rounded-full bg-[#D5EFED]/70 hover:bg-[#86C7C6] border border-[#2E6F73]/25 py-2.5 px-4 text-[10px] font-bold uppercase tracking-[0.16em] text-[#122D34] transition-colors"
+                >
+                  <UserPlus size={13} /> Solicitar Cadastro
+                </Link>
+              </div>
+            </div>
           </div>
         </main>
-      </div>
-
-      {/* Detalhe de Rodapé */}
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 opacity-20 pointer-events-none">
-         <div className="h-px w-12 bg-[#8C7A66]" />
-         <p className="text-[8px] font-bold uppercase tracking-[0.8em] text-[#8C7A66]">Espaço Protegido</p>
       </div>
     </div>
   );

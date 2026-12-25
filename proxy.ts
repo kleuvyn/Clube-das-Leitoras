@@ -1,23 +1,81 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { ADMIN_ROUTE_PREFIX, CONVIDADA_PROTECTED_ROUTES } from '@/lib/access-config';
-import { MAINTENANCE_MODE, buildMaintenanceHtml } from '@/lib/maintenance';
+import { buildMaintenanceHtml, isSiteLockedForPublic } from '@/lib/maintenance';
 
 function matchesRoute(pathname: string, route: string) {
   return pathname === route || pathname.startsWith(`${route}/`);
 }
 
+function isAdminAuthenticated(request: NextRequest): boolean {
+  const adminToken = request.cookies.get('clube-admin-token')?.value;
+  if (!adminToken) return false;
+  try {
+    const parsed = JSON.parse(adminToken);
+    return parsed?.role === 'admin' && parsed?.active !== false;
+  } catch {
+    return false;
+  }
+}
+
+const PRE_LAUNCH_ALLOWED_ROUTES = [
+  '/login',
+  '/admin/login',
+  '/recuperar-senha',
+  '/nova-senha',
+  '/api/auth',
+];
+
+const PRE_LAUNCH_ALLOWED_ASSETS = [
+  '/manutencao.png',
+  '/og-image.png',
+  '/manifest.webmanifest',
+  '/favicon.ico',
+];
+
+const RETIRED_PUBLIC_ROUTES = ['/cronograma', '/resenhas'];
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (MAINTENANCE_MODE && !matchesRoute(pathname, ADMIN_ROUTE_PREFIX)) {
-    return new NextResponse(buildMaintenanceHtml(), {
-      status: 503,
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Retry-After': '86400',
-        'Cache-Control': 'no-store',
-      },
-    });
+  if (isSiteLockedForPublic()) {
+    const isAdmin = isAdminAuthenticated(request);
+    const isAllowedRoute = PRE_LAUNCH_ALLOWED_ROUTES.some((route) =>
+      matchesRoute(pathname, route)
+    );
+    const isAllowedAsset =
+      PRE_LAUNCH_ALLOWED_ASSETS.includes(pathname) ||
+      pathname.startsWith('/_next/') ||
+      pathname.startsWith('/icon-') ||
+      pathname.startsWith('/logo');
+
+    if (!isAdmin && !isAllowedRoute && !isAllowedAsset) {
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'Site em pré-estreia. Liberação em 01/01 às 00h.' },
+          { status: 503 }
+        );
+      }
+      return new NextResponse(buildMaintenanceHtml(), {
+        status: 503,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Retry-After': '3600',
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+  }
+
+  if (RETIRED_PUBLIC_ROUTES.some((route) => matchesRoute(pathname, route))) {
+    return NextResponse.redirect(new URL('/', request.url));
+  }
+
+  if (matchesRoute(pathname, '/conchinhas')) {
+    return NextResponse.redirect(new URL('/folhasliterarias', request.url));
+  }
+
+  if (matchesRoute(pathname, '/lojinha')) {
+    return NextResponse.redirect('https://umapenca.com/clubedasleitoras/');
   }
 
   if (pathname === '/admin/login') {

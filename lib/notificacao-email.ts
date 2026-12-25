@@ -26,72 +26,72 @@ const CONFIG: Record<SecaoNotificacao, {
   path: string;
 }> = {
   'dicas': {
-    cor: '#5B7C99',
-    emoji: '💡',
-    titulo: 'Uma dica especial da Gabi chegou!',
-    intro: 'Trouxe uma dica que eu estava ansiosa para compartilhar com você. É daquelas que ficam no coração e nos fazem querer mais — de livros, de vida, de afeto.',
-    subject: '💡 Dica especial da Gabi para você!',
+    cor: '#2E6F73',
+    emoji: '',
+    titulo: 'Novidade em A gente falou na roda!',
+    intro: 'Tem resenha e conversa nova esperando por você no blog do clube. Venha ler e deixar o seu comentário!',
+    subject: 'Novidade em A gente falou na roda — Clube das Leitoras',
     path: '/dicas',
   },
   'livro-do-mes': {
-    cor: '#967BB6',
-    emoji: '📚',
+    cor: '#2E6F73',
+    emoji: '',
     titulo: 'O Livro do Mês chegou!',
-    intro: 'Estou tão animada para contar — escolhemos a nossa próxima leitura! Mal posso esperar para mergulharmos juntas nessa história e compartilhar cada sentimento dela.',
-    subject: '📚 O Livro do Mês chegou, leitora!',
+    intro: 'Escolhemos a nossa próxima leitura! Mal podemos esperar para mergulharmos juntas nessa história.',
+    subject: 'O Livro do Mês chegou — Clube das Leitoras',
     path: '/livro-do-mes',
   },
   'cronograma': {
-    cor: '#CC7222',
-    emoji: '📅',
-    titulo: 'Novidade no nosso Cronograma!',
-    intro: 'Nossa agenda ganhou uma novidade especial! Marquei um momento lindo que quero muito compartilhar com você. Anota aí e reserva esse tempo só nosso.',
-    subject: '📅 Novidade na agenda do Clube!',
-    path: '/cronograma',
+    cor: '#2E6F73',
+    emoji: '',
+    titulo: 'Novidade no Clube!',
+    intro: 'Tem novidade especial esperando por você no portal do Clube das Leitoras.',
+    subject: 'Novidade no Clube das Leitoras',
+    path: '/livro-do-mes',
   },
   'rodaonline': {
-    cor: '#4F5E46',
-    emoji: '🌿',
-    titulo: 'Nova Roda Online criada!',
-    intro: 'Uma nova Roda Online foi criada e você está convidada! Venha conversar, refletir e se encantar conosco. Esses encontros são minha parte favorita do clube.',
-    subject: '🌿 Nova Roda Online — vem com a gente!',
+    cor: '#2E6F73',
+    emoji: '',
+    titulo: 'Nova Roda On-line criada!',
+    intro: 'Uma nova Roda On-line foi criada e você está convidada para conversar e refletir conosco.',
+    subject: 'Nova Roda On-line — Clube das Leitoras',
     path: '/rodaonline',
   },
   'leitura': {
-    cor: '#B04D4A',
-    emoji: '📖',
+    cor: '#2E6F73',
+    emoji: '',
     titulo: 'Novidade no Caderno de Leitura!',
-    intro: 'Tem novidade no nosso Caderno de Leitura! Um novo espaço de reflexões e anotações esperando por você. Venha habitar essas páginas conosco.',
-    subject: '📖 Novidade no Caderno de Leitura!',
+    intro: 'Um novo espaço de reflexões e anotações está esperando por você no clube.',
+    subject: 'Novidade no Caderno de Leitura — Clube das Leitoras',
     path: '/leitura',
   },
   'podcast': {
-    cor: '#7B5EA7',
-    emoji: '🎙️',
-    titulo: 'Novo episódio do podcast chegou!',
-    intro: 'Gravei um episódio novo e mal consigo esperar para que você ouça! Coloca o fone, abre o coração e vem comigo nessa conversa.',
-    subject: '🎙️ Novo episódio do podcast — ouça agora!',
+    cor: '#2E6F73',
+    emoji: '',
+    titulo: 'Novo episódio no Clube!',
+    intro: 'Tem novidade no ar! Coloque o fone e venha ouvir com a gente.',
+    subject: 'Novo episódio — Clube das Leitoras',
     path: '/podcast',
   },
   'eventos': {
-    cor: '#C17B3F',
-    emoji: '🌸',
+    cor: '#2E6F73',
+    emoji: '',
     titulo: 'Novo encontro na agenda!',
-    intro: 'Tenho uma novidade que vai aquecer o seu coração: um novo encontro foi criado! Guarda esse momento — vai ser lindo estar juntas.',
-    subject: '🌸 Novo encontro no Clube das Leitoras!',
+    intro: 'Um novo encontro foi criado no Clube das Leitoras! Confirme sua presença na página de Eventos.',
+    subject: 'Novo encontro — Clube das Leitoras',
     path: '/eventos',
   },
   'votacao': {
-    cor: '#A0522D',
-    emoji: '🗳️',
-    titulo: 'A votação está aberta!',
-    intro: 'Chegou a hora de escolher juntas! A votação para o próximo livro do clube está aberta e o seu voto faz toda a diferença. Corre lá e escolhe o favorito do seu coração.',
-    subject: '🗳️ Vote agora — escolha o próximo livro do Clube!',
+    cor: '#2E6F73',
+    emoji: '',
+    titulo: 'O livro deste mês será: votação aberta!',
+    intro: 'Chegou a hora de escolher juntas! Vote na sua opção favorita (1 voto por perfil).',
+    subject: 'O livro deste mês será: vote agora!',
     path: '/votacao',
   },
 };
 
-function gerarHtml(params: {
+export function gerarHtmlNotificacao(params: {
   nomeDestinataria: string;
   cor: string;
   tituloSecao: string;
@@ -101,101 +101,100 @@ function gerarHtml(params: {
   urlDestino: string;
   siteUrl: string;
 }): string {
-  const { nomeDestinataria, cor, tituloSecao, intro, tituloConteudo, descricaoConteudo, urlDestino, siteUrl } = params;
-
-  // Versão clara da cor para fundos (hex + 18 = ~9% opacidade)
-  const corClara = cor + '18';
-  const corSombra = cor + '40';
+  const { nomeDestinataria, tituloSecao, intro, tituloConteudo, descricaoConteudo, urlDestino, siteUrl } = params;
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <link href="https://fonts.googleapis.com/css2?family=Alice&display=swap" rel="stylesheet"/>
   <title>${tituloSecao}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#F4ECE2;font-family:'Alice',Georgia,'Times New Roman',serif;">
+<body style="margin:0;padding:24px 12px;background-color:#F2FAF9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#122D34;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:0 auto;background-color:#FFFFFF;border-radius:24px;overflow:hidden;border:1px solid #CBE4E2;box-shadow:0 20px 50px rgba(18,45,52,0.08);">
+    <tr>
+      <td style="background-color:#122D34;padding:12px 28px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+          <tr>
+            <td style="font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#86C7C6;">
+              BRASÍLIA · DF
+            </td>
+            <td align="right" style="font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#FFFFFF;">
+              NOVIDADE NO CLUBE
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
 
-  <div style="max-width:580px;margin:40px auto;padding:20px 16px;">
+    <tr>
+      <td style="background-color:#86C7C6;padding:30px 28px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+          <tr>
+            <td width="76" valign="middle" style="padding-right:18px;">
+              <div style="width:68px;height:68px;background-color:#FFFFFF;border-radius:18px;border:3px solid #D5EFED;text-align:center;line-height:68px;">
+                <img src="${siteUrl}/logo-clube-leitoras.png" alt="Clube das Leitoras" width="46" style="display:inline-block;vertical-align:middle;width:46px;height:auto;" />
+              </div>
+            </td>
+            <td valign="middle">
+              <span style="display:inline-block;background-color:#FFFFFF;color:#2E6F73;font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;padding:5px 12px;border-radius:999px;margin-bottom:10px;">
+                Informativo do Clube
+              </span>
+              <h1 style="margin:0;font-size:24px;line-height:1.15;font-weight:800;color:#122D34;letter-spacing:-0.4px;">
+                ${tituloSecao}
+              </h1>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
 
-    <!-- Logo -->
-    <div style="text-align:center;margin-bottom:32px;">
-      <img
-        src="${siteUrl}/logo-clube-leitoras.png"
-        alt="Clube das Leitoras"
-        width="140"
-        style="display:inline-block;max-width:140px;height:auto;opacity:0.9;"
-      />
-    </div>
+    <tr>
+      <td>
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+          <tr>
+            <td width="65%" style="height:6px;background-color:#D5EFED;font-size:0;line-height:0;">&nbsp;</td>
+            <td width="35%" style="height:6px;background-color:#F7F1E6;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
 
-    <!-- Card principal (estilo carta) -->
-    <div style="background:#FDFBF9;border-radius:48px;border:1px solid rgba(0,0,0,0.05);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.08);">
+    <tr>
+      <td style="padding:34px 32px 28px;font-size:15px;line-height:1.75;color:#122D34;text-align:left;">
+        <p style="margin:0 0 12px;font-weight:700;color:#2E6F73;">Querida ${nomeDestinataria},</p>
+        <p style="margin:0 0 22px;">${intro}</p>
 
-      <!-- Coração topo -->
-      <div style="text-align:center;padding:40px 0 0;">
-        <div style="display:inline-block;width:60px;height:60px;border-radius:50%;background:${cor};box-shadow:0 8px 24px ${corSombra};line-height:60px;text-align:center;">
-          <span style="font-size:26px;line-height:60px;display:inline-block;">♥</span>
-        </div>
-      </div>
-
-      <!-- Corpo da carta -->
-      <div style="padding:32px 48px 56px;">
-
-        <!-- Título da seção -->
-        <h1 style="font-family:'Alice',Georgia,serif;font-size:26px;font-weight:400;font-style:italic;color:#2C3E50;text-align:center;margin:24px 0 8px;">
-          ${tituloSecao}
-        </h1>
-        <div style="width:40px;height:1px;background:${cor};margin:0 auto 36px;opacity:0.35;"></div>
-
-        <!-- Saudação -->
-        <p style="font-family:'Alice',Georgia,serif;font-size:17px;font-style:italic;color:#8C7A66;margin:0 0 18px;line-height:1.7;">
-          Querida ${nomeDestinataria},
-        </p>
-
-        <!-- Texto introdutório -->
-        <p style="font-family:'Alice',Georgia,serif;font-size:15px;color:#555;line-height:1.9;margin:0 0 28px;">
-          ${intro}
-        </p>
-
-        <!-- Card do conteúdo -->
-        <div style="background:${corClara};border-left:3px solid ${cor};border-radius:0 20px 20px 0;padding:20px 24px;margin:0 0 36px;">
-          <p style="font-family:'Alice',Georgia,serif;font-size:18px;font-style:italic;color:#2C3E50;margin:0 0 10px;font-weight:400;line-height:1.4;">
+        <div style="background-color:#F7F1E6;border-left:4px solid #2E6F73;border-radius:0 16px 16px 0;padding:18px 22px;margin:0 0 26px;">
+          <p style="font-size:17px;font-weight:800;color:#122D34;margin:0 0 6px;line-height:1.35;">
             ${tituloConteudo}
           </p>
-          ${descricaoConteudo ? `<p style="font-size:13px;color:#666;margin:0;line-height:1.75;font-family:'Alice',Georgia,serif;">${descricaoConteudo}</p>` : ''}
+          ${descricaoConteudo ? `<p style="font-size:13px;color:#2E6F73;margin:0;line-height:1.65;">${descricaoConteudo}</p>` : ''}
         </div>
 
-        <!-- Botão CTA -->
-        <div style="text-align:center;margin:0 0 48px;">
-          <a
-            href="${urlDestino}"
-            style="background:${cor};color:#ffffff;padding:16px 52px;border-radius:40px;text-decoration:none;font-family:'Alice',Georgia,serif;font-size:14px;font-style:italic;display:inline-block;box-shadow:0 6px 20px ${corSombra};letter-spacing:0.02em;"
-          >
-            Ver no Clube →
+        <div>
+          <a href="${urlDestino}" style="display:inline-block;background-color:#122D34;color:#FFFFFF !important;text-decoration:none;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:2.2px;padding:15px 30px;border-radius:999px;">
+            Ver no Clube &rarr;
           </a>
         </div>
+      </td>
+    </tr>
 
-        <!-- Assinatura -->
-        <div style="border-top:1px solid #f0ebe5;padding-top:32px;text-align:center;">
-          <p style="font-family:'Alice',Georgia,serif;font-size:16px;font-style:italic;color:#8C7A66;margin:0 0 2px;">Com todo o meu carinho,</p>
-          <p style="font-family:'Alice',Georgia,serif;font-size:26px;font-style:italic;font-weight:400;color:${cor};margin:6px 0 4px;">Gabi Artemis</p>
-          <div style="width:30px;height:1px;background:${cor};margin:10px auto;opacity:0.3;"></div>
-          <p style="font-size:10px;letter-spacing:0.35em;text-transform:uppercase;color:#8C7A66;margin:0;opacity:0.55;font-family:Georgia,serif;">
-            Clube das Leitoras · Brasília
-          </p>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- Rodapé discreto -->
-    <p style="text-align:center;font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:#8C7A66;margin:28px 0 0;opacity:0.35;font-family:Georgia,serif;">
-      Você recebe este e-mail por ser membro do Clube das Leitoras
-    </p>
-
-  </div>
-
+    <tr>
+      <td style="background-color:#F2FAF9;padding:22px 32px;border-top:1px solid #D5EFED;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+          <tr>
+            <td style="font-size:12px;color:#2E6F73;font-weight:700;">
+              Com carinho, <strong style="color:#122D34;">Gabi Artemis</strong>
+            </td>
+            <td align="right" style="font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#2E6F73;">
+              Clube das Leitoras · Brasília
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 }
@@ -237,7 +236,7 @@ export async function notificarLeitoras(params: {
       from: effectiveFrom,
       to: l.email,
       subject: cfg.subject,
-      html: gerarHtml({
+      html: gerarHtmlNotificacao({
         nomeDestinataria: (l.name ?? 'Leitora').split(' ')[0],
         cor: cfg.cor,
         tituloSecao: cfg.titulo,

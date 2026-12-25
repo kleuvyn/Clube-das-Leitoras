@@ -4,18 +4,15 @@ export default function PrivacidadePage() {
   return (
     /* pt-32 para descer o conteúdo da Navbar. mesmo estilo de fundo que a home. */
     <main
-      className="min-h-screen font-sans pt-32 pb-20 px-6"
-      style={{ background: "#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')" }}
+      className="min-h-screen pt-20 pb-20"
+      style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}
     >
-      
-      <div className="max-w-4xl mx-auto prose prose-slate prose-quoteless">
-        
-        {/* Header com estilo de papel antigo/editorial */}
-        <header className="border-b border-amber-200 pb-8 mb-12">
-          <h1 className="text-4xl font-serif text-amber-950 mb-2">
+      <div className="w-full px-5 md:px-10 lg:px-14 max-w-5xl mx-auto prose prose-slate prose-quoteless">
+        <header className="border-b border-[#2E6F73]/20 pb-6 mb-10">
+          <h1 className="text-3xl md:text-4xl font-extrabold text-[#122D34] mb-2">
             Política de Privacidade
           </h1>
-          <p className="text-sm font-medium text-amber-800/70 italic uppercase tracking-wider">
+          <p className="text-xs font-bold text-[#2E6F73] uppercase tracking-wider">
             Atualizado em 31 de Março de 2026
           </p>
         </header>

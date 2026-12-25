@@ -3,11 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { 
-  UserPlus, Mail, User, Trash2, Edit3, Search, Loader2, Send, X, Save, ShieldCheck, ShieldOff
+  UserPlus, Mail, User, Trash2, Edit3, Search, Loader2, Send, X, Save, ShieldCheck, ShieldOff, MessageCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-const corLeitora = "#8B5CF6";
+const corLeitora = "#2E6F73";
 
 const ROLES = [
   { value: 'convidada', label: 'Leitora' },
@@ -26,6 +26,8 @@ export default function LeitorasAdmin() {
   const [editing, setEditing] = useState<any | null>(null);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, pages: 0, hasMore: false });
+  const [whatsPhones, setWhatsPhones] = useState('');
+  const [syncingWhats, setSyncingWhats] = useState(false);
   const limit = 15;
 
   const load = async (pageNum = 1) => {
@@ -208,13 +210,49 @@ export default function LeitorasAdmin() {
     }
   };
 
+  const handleSyncWhatsapp = async () => {
+    const phones = whatsPhones
+      .split(/[\n,;]+/)
+      .map((p) => p.trim())
+      .filter((p) => p.replace(/\D/g, '').length >= 8);
+
+    if (phones.length === 0) {
+      return toast.error('Cole pelo menos um telefone válido (um por linha ou separados por vírgula).');
+    }
+
+    if (!confirm(`Confirmar sincronização? Leitoras ativas com telefone que NÃO estiverem entre os ${phones.length} números serão marcadas como "Saiu do WhatsApp" e perderão acesso ao site.`)) {
+      return;
+    }
+
+    setSyncingWhats(true);
+    try {
+      const res = await fetch('/api/whatsapp/sync', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'sync', phones }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Erro ao sincronizar WhatsApp');
+      toast.success(
+        `Sincronizado! ${data.removed ?? 0} removida(s) do acesso por saída do grupo.`
+      );
+      setWhatsPhones('');
+      await load(1);
+    } catch (err: any) {
+      toast.error(err.message || 'Erro ao sincronizar grupo do WhatsApp.');
+    } finally {
+      setSyncingWhats(false);
+    }
+  };
+
   return (
-    <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500 pb-20 font-alice">
+    <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500 pb-20 text-[#122D34]">
       
-      <header className="flex justify-between items-center">
+      <header className="flex justify-between items-center bg-white p-7 rounded-3xl border-2 border-[#D5EFED] shadow-sm">
         <div>
-          <h1 className="font-serif text-3xl italic text-slate-900">Comunidade de Leitoras</h1>
-          <p className="text-slate-500 mt-1 font-medium italic">Gerencie os acessos e convide novas participantes.</p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-[#122D34]">Leitoras &amp; WhatsApp</h1>
+          <p className="text-[#2E6F73] mt-1 text-sm font-medium">Gerencie acessos, convites e sincronize quem saiu do grupo do WhatsApp.</p>
         </div>
       </header>
 
@@ -225,34 +263,34 @@ export default function LeitorasAdmin() {
 
           
           {editing && (
-            <div className="bg-violet-50 p-8 rounded-[2.5rem] border border-violet-200 shadow-sm space-y-5">
+            <div className="bg-[#F2FAF9] p-7 rounded-3xl border-2 border-[#86C7C6] shadow-sm space-y-5">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-violet-500 flex items-center gap-2">
+                <h3 className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-[#2E6F73] flex items-center gap-2">
                   <Edit3 size={14} /> Editando
                 </h3>
-                <button onClick={() => setEditing(null)} className="text-slate-300 hover:text-slate-600 transition-all">
+                <button onClick={() => setEditing(null)} className="text-[#122D34]/40 hover:text-[#122D34] transition-all">
                   <X size={16} />
                 </button>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase ml-2 tracking-widest">Nome</label>
+                <label className="text-[10px] font-bold text-[#2E6F73] uppercase ml-2 tracking-widest">Nome</label>
                 <div className="relative">
-                  <User className="absolute left-4 top-3.5 text-slate-300" size={16} />
+                  <User className="absolute left-4 top-3.5 text-[#2E6F73]/50" size={16} />
                   <input 
                     value={editing.name}
                     onChange={e => setEditing({ ...editing, name: e.target.value })}
-                    className="w-full pl-11 p-3.5 bg-white rounded-2xl text-sm outline-none border border-violet-100"
+                    className="w-full pl-11 p-3.5 bg-white rounded-2xl text-sm outline-none border border-[#D5EFED]"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase ml-2 tracking-widest">Nível de Acesso</label>
+                <label className="text-[10px] font-bold text-[#2E6F73] uppercase ml-2 tracking-widest">Nível de Acesso</label>
                 <select
                   value={editing.role}
                   onChange={e => setEditing({ ...editing, role: e.target.value })}
-                  className="w-full p-3.5 bg-white rounded-2xl text-sm outline-none border border-violet-100"
+                  className="w-full p-3.5 bg-white rounded-2xl text-sm outline-none border border-[#D5EFED]"
                 >
                   {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
@@ -265,7 +303,7 @@ export default function LeitorasAdmin() {
                 >
                   {editing.active ? <><ShieldCheck size={12} /> Ativa</> : <><ShieldOff size={12} /> Inativa</>}
                 </button>
-                <span className="text-[9px] text-slate-400 italic">Clique para alternar</span>
+                <span className="text-[10px] text-[#122D34]/60">Clique para alternar</span>
               </div>
 
               <Button
@@ -280,69 +318,92 @@ export default function LeitorasAdmin() {
           )}
 
           
-          <div className="bg-white p-8 rounded-[2.5rem] border border-slate-200 shadow-sm sticky top-8">
-            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400 mb-6 flex items-center gap-2">
-              <UserPlus size={14} style={{ color: corLeitora }} /> Convidar para o Clube
+          <div className="bg-white p-7 rounded-3xl border-2 border-[#D5EFED] shadow-sm">
+            <h3 className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-[#2E6F73] mb-5 flex items-center gap-2">
+              <UserPlus size={14} /> Convidar para o Clube
             </h3>
             
-            <div className="space-y-5">
+            <div className="space-y-4">
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase ml-2 tracking-widest">Nome Completo</label>
+                <label className="text-[10px] font-bold text-[#2E6F73]/80 uppercase ml-2 tracking-widest">Nome Completo</label>
                 <div className="relative">
-                  <User className="absolute left-4 top-3.5 text-slate-300" size={16} />
+                  <User className="absolute left-4 top-3.5 text-[#2E6F73]/40" size={16} />
                   <input 
                     value={name} 
                     onChange={(e) => setName(e.target.value)} 
                     placeholder="Ex: Maria Silva" 
-                    className="w-full pl-11 p-3.5 bg-slate-50 rounded-2xl text-sm outline-none focus:bg-white transition-all" 
+                    className="w-full pl-11 p-3.5 bg-[#F2FAF9] border border-[#D5EFED] rounded-2xl text-sm outline-none focus:bg-white transition-all" 
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase ml-2 tracking-widest">E-mail de Acesso</label>
+                <label className="text-[10px] font-bold text-[#2E6F73]/80 uppercase ml-2 tracking-widest">E-mail de Acesso</label>
                 <div className="relative">
-                  <Mail className="absolute left-4 top-3.5 text-slate-300" size={16} />
+                  <Mail className="absolute left-4 top-3.5 text-[#2E6F73]/40" size={16} />
                   <input 
                     value={email} 
                     onChange={(e) => setEmail(e.target.value)} 
                     placeholder="leitora@email.com" 
-                    className="w-full pl-11 p-3.5 bg-slate-50 rounded-2xl text-sm outline-none focus:bg-white transition-all" 
+                    className="w-full pl-11 p-3.5 bg-[#F2FAF9] border border-[#D5EFED] rounded-2xl text-sm outline-none focus:bg-white transition-all" 
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase ml-2 tracking-widest">Nível de Acesso</label>
+                <label className="text-[10px] font-bold text-[#2E6F73]/80 uppercase ml-2 tracking-widest">Nível de Acesso</label>
                 <select
                   value={inviteRole}
                   onChange={e => setInviteRole(e.target.value)}
-                  className="w-full p-3.5 bg-slate-50 rounded-2xl text-sm outline-none focus:bg-white transition-all"
+                  className="w-full p-3.5 bg-[#F2FAF9] border border-[#D5EFED] rounded-2xl text-sm outline-none focus:bg-white transition-all"
                 >
                   {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
               </div>
 
-              <div className="pt-4">
+              <div className="pt-2">
                 <Button 
                   onClick={handleInvite} 
                   disabled={loading} 
-                  className="w-full h-14 rounded-2xl text-white font-bold uppercase text-[10px] tracking-widest shadow-lg border-none"
+                  className="w-full h-12 rounded-2xl text-white font-bold uppercase text-[10px] tracking-widest shadow-md border-none hover:bg-[#122D34]"
                   style={{ backgroundColor: corLeitora }}
                 >
                   {loading ? <Loader2 className="animate-spin" /> : <><Send size={14} className="mr-2" /> Enviar Convite com Senha</>}
                 </Button>
-                <p className="text-[9px] text-center text-slate-400 mt-4 italic">
+                <p className="text-[10px] text-center text-[#122D34]/60 mt-3">
                   A leitora receberá os dados de login por e-mail.
                 </p>
               </div>
             </div>
           </div>
+
+          <div className="bg-white p-7 rounded-3xl border-2 border-[#D5EFED] shadow-sm space-y-4">
+            <h3 className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#2E6F73] flex items-center gap-2">
+              <MessageCircle size={14} /> Sincronizar Grupo WhatsApp
+            </h3>
+            <p className="text-xs text-[#122D34]/70 leading-relaxed">
+              Cole os telefones atuais do grupo (um por linha). Quem não estiver na lista será removida automaticamente do site com aviso de saída.
+            </p>
+            <textarea
+              value={whatsPhones}
+              onChange={(e) => setWhatsPhones(e.target.value)}
+              rows={4}
+              placeholder={"61999998888\n61988887777"}
+              className="w-full p-3.5 bg-[#F2FAF9] border border-[#D5EFED] rounded-2xl text-xs font-mono outline-none focus:bg-white transition-all"
+            />
+            <Button
+              onClick={handleSyncWhatsapp}
+              disabled={syncingWhats}
+              className="w-full h-11 rounded-2xl bg-[#122D34] hover:bg-[#2E6F73] text-white font-bold uppercase text-[10px] tracking-widest"
+            >
+              {syncingWhats ? <Loader2 className="animate-spin" size={14} /> : 'Sincronizar Participantes'}
+            </Button>
+          </div>
         </aside>
 
         
         <section className="lg:col-span-2 space-y-4">
-          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
+          <div className="bg-white p-6 rounded-3xl border-2 border-[#D5EFED] shadow-sm overflow-hidden">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 mb-6 gap-3">
               <div className="relative w-full max-w-xs">
                 <Search className="absolute left-4 top-3 text-slate-300" size={14} />
@@ -353,14 +414,22 @@ export default function LeitorasAdmin() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
-              <div className="flex gap-2 items-center">
-                {['todas', 'ativa', 'bloqueada', 'excluida'].map(status => (
+              <div className="flex flex-wrap gap-1.5 items-center">
+                {['todas', 'ativa', 'saiu_grupo', 'bloqueada', 'excluida'].map(status => (
                   <button
                     key={status}
                     onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1 rounded-lg text-[9px] uppercase tracking-wider ${statusFilter === status ? 'bg-violet-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                    className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-colors ${statusFilter === status ? 'bg-[#2E6F73] text-white' : 'bg-[#F2FAF9] text-[#2E6F73] hover:bg-[#D5EFED]'}`}
                   >
-                    {status === 'todas' ? 'Todas' : status === 'ativa' ? 'Ativas' : status === 'bloqueada' ? 'Bloqueadas' : 'Excluídas'}
+                    {status === 'todas'
+                      ? 'Todas'
+                      : status === 'ativa'
+                      ? 'Ativas'
+                      : status === 'saiu_grupo'
+                      ? 'Saiu do WhatsApp'
+                      : status === 'bloqueada'
+                      ? 'Bloqueadas'
+                      : 'Excluídas'}
                   </button>
                 ))}
               </div>
@@ -396,7 +465,9 @@ export default function LeitorasAdmin() {
                       <span className="px-2 py-1 rounded-full text-[8px] font-black uppercase tracking-widest bg-rose-50 text-rose-400">Pendente</span>
                     )}
                     {u.active && u.status !== 'ativa' && (
-                      <span className="px-2 py-1 rounded-full text-[8px] font-black uppercase tracking-widest bg-amber-50 text-slate-900 whitespace-nowrap">{u.status || 'ativa'}</span>
+                      <span className="px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 whitespace-nowrap">
+                        {u.status === 'saiu_grupo' ? 'Saiu do WhatsApp' : u.status || 'ativa'}
+                      </span>
                     )}
 
                     {u.email !== 'clubedasleitorasbsb@gmail.com' && (

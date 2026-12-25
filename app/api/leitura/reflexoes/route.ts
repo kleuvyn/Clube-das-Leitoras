@@ -75,7 +75,18 @@ export async function POST(request: Request) {
       texto: texto.trim(),
     }).returning();
 
-    return NextResponse.json(inserted, { status: 201 });
+    let conchinhas = null;
+    const emailBonus = autoraEmail?.trim().toLowerCase();
+    if (emailBonus) {
+      const { concederConchinhas } = await import('@/lib/conchinhas');
+      conchinhas = await concederConchinhas({
+        email: emailBonus,
+        acao: 'leitura_reflexao',
+        descricao: 'Reflexão no Caderno de Leitura',
+      });
+    }
+
+    return NextResponse.json({ ...inserted, conchinhas }, { status: 201 });
   } catch (err) {
     console.error('Erro POST /api/leitura/reflexoes:', err);
     return NextResponse.json({ error: 'Erro ao salvar reflexão' }, { status: 500 });

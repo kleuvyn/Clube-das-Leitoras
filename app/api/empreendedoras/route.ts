@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     if (!hasPagination) {
       return NextResponse.json(formattedRows, {
         headers: {
-          'Cache-Control': 'no-store',
+          'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
         },
       });
     }
@@ -53,7 +53,7 @@ export async function GET(request: Request) {
       pagination: { page, limit, total, pages, hasMore }
     }, {
       headers: {
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
       },
     });
   } catch (err: any) {

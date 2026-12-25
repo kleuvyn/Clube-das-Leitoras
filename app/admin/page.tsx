@@ -1,104 +1,221 @@
 import { db } from '@/lib/db';
-import { 
-  livros, 
-  encontros, 
-  colaboradoras, 
+import {
+  encontros,
+  colaboradoras,
   livroDoMes,
   empreendedoras,
   escritoras,
-  resenhas,
   solicitacoes,
+  dicas,
+  votacoes,
+  sorteiosParticipantes,
 } from '@/lib/db/schema';
 import React from 'react';
 import Link from 'next/link';
 import { count, eq } from 'drizzle-orm';
-import { 
-  Book, 
-  Users, 
-  Calendar, 
-  ArrowRight, 
-  Coffee, 
-  PenTool, 
-  BookOpen,
+import {
+  Book,
+  Users,
+  Calendar,
+  ArrowRight,
   Sparkles,
+  PenTool,
   Briefcase,
-  ShoppingBag
+  Vote,
+  Gift,
+  MessageSquare,
+  Leaf,
+  ExternalLink,
 } from 'lucide-react';
 
-const rosaGabi = "#B04D4A"; 
+export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
-  const [livrosRes, encontrosRes, colabsRes, empreendedorasRes, livroDoMesRes, escritorasRes, resenhasRes, solicitacoesRes] = await Promise.all([
-    db.select({ value: count() }).from(livros),
+  const [
+    encontrosRes,
+    colabsRes,
+    saiuGrupoRes,
+    empreendedorasRes,
+    livroDoMesRes,
+    escritorasRes,
+    solicitacoesPendentesRes,
+    dicasRes,
+    votacoesRes,
+    sorteiosRes,
+  ] = await Promise.all([
     db.select({ value: count() }).from(encontros),
     db.select({ value: count() }).from(colaboradoras),
+    db.select({ value: count() }).from(colaboradoras).where(eq(colaboradoras.status, 'saiu_grupo')),
     db.select({ value: count() }).from(empreendedoras),
     db.select({ value: count() }).from(livroDoMes),
     db.select({ value: count() }).from(escritoras),
-    db.select({ value: count() }).from(resenhas),
-    db.select({ value: count() }).from(solicitacoes),
+    db.select({ value: count() }).from(solicitacoes).where(eq(solicitacoes.status, 'pendente')),
+    db.select({ value: count() }).from(dicas),
+    db.select({ value: count() }).from(votacoes),
+    db.select({ value: count() }).from(sorteiosParticipantes),
   ]);
 
   const stats = {
-    livros: Number(livrosRes[0]?.value || 0),
     eventos: Number(encontrosRes[0]?.value || 0),
-    comunidade: Number(colabsRes[0]?.value || 0),
     leitoras: Number(colabsRes[0]?.value || 0),
+    saiuGrupo: Number(saiuGrupoRes[0]?.value || 0),
     empreendedoras: Number(empreendedorasRes[0]?.value || 0),
     livroDoMes: Number(livroDoMesRes[0]?.value || 0),
     escritoras: Number(escritorasRes[0]?.value || 0),
-    resenhas: Number(resenhasRes[0]?.value || 0),
-    solicitacoes: Number(solicitacoesRes[0]?.value || 0),
+    solicitacoesPendentes: Number(solicitacoesPendentesRes[0]?.value || 0),
+    dicas: Number(dicasRes[0]?.value || 0),
+    votacoes: Number(votacoesRes[0]?.value || 0),
+    sorteios: Number(sorteiosRes[0]?.value || 0),
   };
 
   const dashboardCards = [
-    { label: 'Livros do Mês', value: stats.livroDoMes, color: 'border-l-[#B04D4A]', icon: Book, href: '/admin/livro-do-mes', desc: 'Acervo curado' },
-    { label: 'Eventos', value: stats.eventos, color: 'border-l-[#4F5E46]', icon: Calendar, href: '/admin/cronograma/eventos', desc: 'Cronograma ativo' },
-    { label: 'Comunidade', value: stats.comunidade, color: 'border-l-[#967BB6]', icon: Users, href: '/admin/colaboradores', desc: 'Membros ativos' },
-    { label: 'Empreendedoras', value: stats.empreendedoras, color: 'border-l-[#D4A373]', icon: Briefcase, href: '/admin/empreendedoras', desc: 'Feminino & Negócios' },
-    { label: 'Lojinha', value: 'CMS', color: 'border-l-[#5B7C99]', icon: ShoppingBag, href: '/admin/lojinha', desc: 'Produtos e estoque' },
-    { label: 'Escritoras', value: stats.escritoras, color: 'border-l-[#6B705C]', icon: PenTool, href: '/admin/escritoras', desc: 'Autoras catalogadas' },
-    { label: 'Resenhas', value: stats.resenhas, color: 'border-l-[#A5A5A5]', icon: BookOpen, href: '/admin/resenhas', desc: 'Registros literários' },
-    { label: 'Leitoras', value: stats.leitoras, color: 'border-l-[#B04D4A]', icon: Book, href: '/admin/colaboradores', desc: 'Leitoras' },
-    { label: 'Solicitações', value: stats.solicitacoes, color: 'border-l-[#B04D4A]', icon: Calendar, href: '/admin/solicitacoes', desc: 'Solicitações de curadoria' },
-    
+    {
+      label: 'Livros do Mês',
+      value: stats.livroDoMes,
+      accent: 'border-l-[#2E6F73]',
+      icon: Book,
+      href: '/admin/livro-do-mes',
+      desc: 'Acervo e Timeline',
+    },
+    {
+      label: 'A gente falou na roda',
+      value: stats.dicas,
+      accent: 'border-l-[#86C7C6]',
+      icon: MessageSquare,
+      href: '/admin/dicas',
+      desc: 'Blog literário do clube',
+    },
+    {
+      label: 'O livro deste mês será:',
+      value: stats.votacoes,
+      accent: 'border-l-[#122D34]',
+      icon: Vote,
+      href: '/admin/votacao',
+      desc: 'Votos na urna atual',
+    },
+    {
+      label: 'Eu vou ganhar',
+      value: stats.sorteios,
+      accent: 'border-l-[#2E6F73]',
+      icon: Gift,
+      href: '/admin/sorteios',
+      desc: 'Sorteios e prêmios',
+    },
+    {
+      label: 'Eventos',
+      value: stats.eventos,
+      accent: 'border-l-[#86C7C6]',
+      icon: Calendar,
+      href: '/admin/cronograma/eventos',
+      desc: 'Encontros e RSVPs',
+    },
+    {
+      label: 'Leitoras & WhatsApp',
+      value: stats.leitoras,
+      accent: 'border-l-[#122D34]',
+      icon: Users,
+      href: '/admin/colaboradores',
+      desc: stats.saiuGrupo > 0 ? `${stats.saiuGrupo} saiu do grupo` : 'Acessos ativos',
+    },
+    {
+      label: 'Solicitações Pendentes',
+      value: stats.solicitacoesPendentes,
+      accent: 'border-l-amber-500',
+      icon: Sparkles,
+      href: '/admin/solicitacoes',
+      desc: 'Aguardando aprovação',
+    },
+    {
+      label: 'Empreendedoras',
+      value: stats.empreendedoras,
+      accent: 'border-l-[#86C7C6]',
+      icon: Briefcase,
+      href: '/admin/empreendedoras',
+      desc: 'Vitrine de negócios',
+    },
+    {
+      label: 'Escritoras',
+      value: stats.escritoras,
+      accent: 'border-l-[#2E6F73]',
+      icon: PenTool,
+      href: '/admin/escritoras',
+      desc: 'Autoras catalogadas',
+    },
   ];
 
   return (
-    <div className="min-h-screen p-6 md:p-12 font-alice bg-[#FDFCFB] text-[#1A1A1A]">
-      <div className="p-6 md:p-12 font-alice bg-white text-[#1A1A1A]">
-        <header className="mb-16 flex flex-col md:flex-row justify-between items-start md:items-end gap-8 border-b border-[#E5E1DA] pb-12">
-          <div>
-            <div className="flex items-center gap-3 mb-4 text-rosa-gabi">
-              <Coffee size={14} />
-              <span className="text-[9px] font-mono font-bold uppercase tracking-[0.5em]">Painel Clube das Leitoras</span>
-            </div>
-            <h1 className="text-5xl md:text-7xl italic tracking-tighter leading-none text-[#1A1A1A] font-light">
-              Olá, <span style={{ color: rosaGabi }} className="not-italic font-medium">Gabi.</span>
-            </h1>
+    <div className="max-w-6xl mx-auto space-y-10 pb-16">
+      <header className="bg-white rounded-[2rem] border-2 border-[#D5EFED] p-8 md:p-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6 shadow-sm">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#D5EFED] text-[#2E6F73] mb-4">
+            <Sparkles size={13} />
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.25em]">
+              Painel Clube das Leitoras
+            </span>
           </div>
-        </header>
+          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-[#122D34] leading-none">
+            Olá, <span className="text-[#2E6F73]">Curadoria.</span>
+          </h1>
+          <p className="text-sm text-[#122D34]/70 mt-2 font-medium">
+            Tudo atualizado com a nova fase Aqua Splash, Folhas Literárias e sincronização do WhatsApp.
+          </p>
+        </div>
 
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {dashboardCards.map((c) => (
-            <Link key={c.label} href={c.href} className="group">
-              <div className={`h-full bg-white rounded-4xl p-8 border border-[#E5E1DA] border-l-4 ${c.color} hover:shadow-lg transition-all duration-300 hover:-translate-y-1`}>
-                <div className="flex justify-between items-start mb-6">
-                  <div className="space-y-1">
-                    <p className="text-[9px] font-mono font-bold text-[#1A1A1A] uppercase tracking-[0.3em]">{c.label}</p>
-                    <p className="text-[10px] italic text-rosa-gabi">{c.desc}</p>
-                  </div>
-                  <c.icon size={18} className="text-rosa-gabi group-hover:text-[#1A1A1A] transition-all" />
+        <div className="flex flex-wrap gap-2.5">
+          <Link
+            href="/admin/colaboradores"
+            className="px-4 py-2.5 rounded-full bg-[#2E6F73] text-white text-[11px] font-bold uppercase tracking-wider hover:bg-[#122D34] transition-colors"
+          >
+            Sincronizar WhatsApp
+          </Link>
+          <Link
+            href="/folhasliterarias"
+            target="_blank"
+            className="px-4 py-2.5 rounded-full bg-[#F2FAF9] border border-[#D5EFED] text-[#2E6F73] text-[11px] font-bold uppercase tracking-wider hover:bg-[#D5EFED] transition-colors inline-flex items-center gap-1.5"
+          >
+            <Leaf size={13} /> Folhas Literárias
+          </Link>
+          <a
+            href="https://umapenca.com/clubedasleitoras/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2.5 rounded-full bg-[#F7F1E6] text-[#2E6F73] text-[11px] font-bold uppercase tracking-wider hover:bg-[#D5EFED] transition-colors inline-flex items-center gap-1.5"
+          >
+            Loja Umapenca <ExternalLink size={12} />
+          </a>
+        </div>
+      </header>
+
+      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {dashboardCards.map((c) => (
+          <Link key={c.label} href={c.href} className="group">
+            <div
+              className={`h-full bg-white rounded-3xl p-7 border-2 border-[#D5EFED] border-l-[6px] ${c.accent} hover:shadow-lg hover:border-[#86C7C6] transition-all duration-200 hover:-translate-y-1`}
+            >
+              <div className="flex justify-between items-start mb-5">
+                <div className="space-y-1">
+                  <p className="text-[11px] font-extrabold text-[#122D34] uppercase tracking-[0.18em]">
+                    {c.label}
+                  </p>
+                  <p className="text-xs font-medium text-[#2E6F73]">{c.desc}</p>
                 </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-5xl font-light tracking-tighter text-[#1A1A1A]">{c.value}</span>
-                  <ArrowRight size={14} style={{ color: rosaGabi }} className="opacity-0 group-hover:opacity-100 transition-all" />
+                <div className="w-10 h-10 rounded-2xl bg-[#F2FAF9] flex items-center justify-center text-[#2E6F73] group-hover:bg-[#D5EFED] transition-colors">
+                  <c.icon size={18} />
                 </div>
               </div>
-            </Link>
-          ))}
-        </section>
-      </div>
+              <div className="flex items-baseline justify-between">
+                <span className="text-4xl font-extrabold tracking-tight text-[#122D34]">
+                  {c.value}
+                </span>
+                <ArrowRight
+                  size={16}
+                  className="text-[#2E6F73] opacity-40 group-hover:opacity-100 group-hover:translate-x-1 transition-all"
+                />
+              </div>
+            </div>
+          </Link>
+        ))}
+      </section>
     </div>
   );
 }

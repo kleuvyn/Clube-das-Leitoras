@@ -4,6 +4,7 @@ import { sorteiosParticipantes, sorteiosHistorico, sorteiosPremios, sorteiosConf
 import { desc, eq, sql, and } from 'drizzle-orm';
 import { getCurrentMonthReference } from '@/lib/utils';
 import { requireAdmin, requireMember } from '@/lib/auth';
+import { concederConchinhas } from '@/lib/conchinhas';
 
 async function ensureTableExists() {
   try {
@@ -56,7 +57,7 @@ async function ensureTableExists() {
     if (!hasParticipanteEmail) {
       await client.execute('ALTER TABLE sorteios_participantes ADD COLUMN participante_email text');
     }
-    await client.execute('CREATE UNIQUE INDEX IF NOT EXISTS sorteios_participantes_email_mes_base_unique ON sorteios_participantes (participante_email, mes_base)');
+    await client.execute('DROP INDEX IF EXISTS sorteios_participantes_email_mes_base_unique');
 
     const historicoColumns = await client.execute("PRAGMA table_info('sorteios_historico')");
     const hasHistoricoFotoUrl = historicoColumns.rows.some((row: any) => row?.name === 'foto_url' || row?.[0] === 'foto_url');
@@ -106,7 +107,15 @@ export async function GET() {
       .where(eq(sorteiosPremios.mesBase, mesAtualRef))
       .orderBy(sorteiosPremios.createdAt);
     const urnaAberta = configRow ? configRow.urnaAberta === 1 : true;
+    let isAdmin = false;
+    try {
+      await requireAdmin();
+      isAdmin = true;
+    } catch {
+      isAdmin = false;
+    }
     return NextResponse.json({
+      isAdmin,
       participantes,
       historico: historico.map((item) => ({
         ...item,
@@ -152,6 +161,8 @@ export async function POST(req: Request) {
       }
 
       const participanteEmail = user.email.trim().toLocaleLowerCase('pt-BR');
+      const nomeNormalizado = String(payload?.nome || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+
       const duplicate = await db
         .select()
         .from(sorteiosParticipantes)
@@ -164,7 +175,22 @@ export async function POST(req: Request) {
         .limit(1);
 
       if (duplicate.length > 0) {
-        return NextResponse.json({ error: 'Você já está na urna deste mês.' }, { status: 409 });
+        return NextResponse.json({ error: 'Você já colocou seu nome na urna. É permitido apenas 1 nome por participante.' }, { status: 409 });
+      }
+
+      const jaGanhou = await db
+        .select()
+        .from(sorteiosHistorico)
+        .where(
+          and(
+            eq(sorteiosHistorico.mesBase, activeMesBase),
+            sql`LOWER(TRIM(${sorteiosHistorico.nome})) = ${nomeNormalizado}`
+          )
+        )
+        .limit(1);
+
+      if (jaGanhou.length > 0) {
+        return NextResponse.json({ error: 'Você já ganhou 1 prêmio neste sorteio (1 prêmio por participante).' }, { status: 409 });
       }
 
       try {
@@ -173,6 +199,11 @@ export async function POST(req: Request) {
           participanteEmail,
           mesBase: activeMesBase,
         }).returning();
+        await concederConchinhas({
+          email: participanteEmail,
+          acao: 'sorteio',
+          descricao: 'Participação na urna de Eu vou ganhar',
+        });
         return NextResponse.json(result[0]);
       } catch (error: any) {
         if (String(error?.message || '').toLowerCase().includes('unique')) {
@@ -204,7 +235,7 @@ export async function POST(req: Request) {
         fotoUrl: payload.fotoUrl ?? null,
       }).returning();
 
-      // Remove apenas o vencedor atual da urna, assim ele não pode ser sorteado novamente
+      // Remove apenas o vencedor atual da urna, assim ele não pode ser sorteado novamente (1 prêmio por participante)
       if (payload.id) {
         await dbWrite.delete(sorteiosParticipantes).where(eq(sorteiosParticipantes.id, payload.id));
       } else {
@@ -214,6 +245,11 @@ export async function POST(req: Request) {
             eq(sorteiosParticipantes.mesBase, activeMesBase)
           )
         );
+      }
+
+      // Remove o prêmio já sorteado da fila de prêmios disponíveis
+      if (payload.premioId) {
+        await dbWrite.delete(sorteiosPremios).where(eq(sorteiosPremios.id, payload.premioId));
       }
 
       return NextResponse.json(result[0]);

@@ -48,7 +48,7 @@ function NovaSenhaForm() {
       }
 
       setSucesso(true);
-      const destino = (data.role === 'admin' || data.role === 'colaboradora') ? '/admin' : '/cronograma';
+      const destino = (data.role === 'admin' || data.role === 'colaboradora') ? '/admin' : '/livro-do-mes';
       setTimeout(() => router.push(destino), 2000);
     } catch {
       setErro('Erro de conexão. Tente novamente.');
@@ -58,7 +58,7 @@ function NovaSenhaForm() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4ECE2] font-alice flex items-center justify-center p-6 relative overflow-hidden selection:bg-[#B04D4A20]">
+    <div className="min-h-screen bg-[#F2FAF9] flex items-center justify-center p-6 relative overflow-hidden">
       
       <div className="absolute inset-0 opacity-[0.06] pointer-events-none bg-[url('https://www.transparenttextures.com/patterns/cream-paper.png')]" />
 

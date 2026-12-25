@@ -26,6 +26,7 @@ export async function POST(request: Request) {
         onBeforeGenerateToken: async (_pathname) => ({
           allowedContentTypes: ALL_ALLOWED_TYPES,
           maximumSizeInBytes: MAX_AUDIO_SIZE,
+          addRandomSuffix: true,
         }),
         onUploadCompleted: async ({ blob }) => {
           console.log('Upload concluído:', blob.url);

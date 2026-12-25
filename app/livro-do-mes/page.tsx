@@ -4,6 +4,7 @@ import { livroDoMes as livroDoMesTable } from '@/lib/db/schema';
 import { desc } from 'drizzle-orm';
 import { unstable_cache } from 'next/cache';
 import CalendarioClient, { type RodaLiteraria } from './CalendarioClient';
+import { AquaHeader } from '@/components/AquaHeader';
 
 export const dynamic = 'force-static';
 export const revalidate = 300;
@@ -76,38 +77,16 @@ export default async function CalendarioJornal() {
 
   return (
     <div
-      className="min-h-screen font-alice pb-40 relative z-10"
-      style={{ background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')` }}
+      className="min-h-screen pb-20 pt-18 lg:pt-20 relative z-10 overflow-hidden"
+      style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}
     >
-      <header className="max-w-6xl mx-auto pt-32 pb-16 px-6 text-center border-b border-black/5 relative z-10">
-        <div className="flex items-center justify-center gap-4 mb-8 opacity-40">
-          <div className="h-px w-10 bg-black" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.6em] text-black italic">
-            Diretório de Afeto • Planalto Central
-          </span>
-          <div className="h-px w-10 bg-black" />
-        </div>
-        <h1 className="text-7xl md:text-[100px] text-[#2C3E50] tracking-tighter leading-[0.8] mb-10">
-          A Próxima{' '}
-          <span style={{ color: marromPapel }} className="italic font-light">
-            Página
-          </span>
-        </h1>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left max-w-4xl mx-auto border-t border-black/10 pt-10">
-          <p className="text-base leading-relaxed opacity-60 text-black italic">
-            &ldquo;Um calendário de afeto, onde cada mês reserva uma nova história para nos
-            transformar.&rdquo;
-          </p>
-          <div className="flex flex-col justify-end items-start md:items-end">
-            <div
-              className="flex items-center gap-4 text-[10px] uppercase tracking-[0.3em] font-sans font-bold"
-              style={{ color: marromPapel }}
-            >
-              <PenTool size={14} /> Calendário Literário {anoAtual}
-            </div>
-          </div>
-        </div>
-      </header>
+      <AquaHeader
+        eyebrow="DIRETÓRIO DE AFETO · PLANALTO CENTRAL"
+        badge={`Calendário Literário ${anoAtual}`}
+        title="A Próxima"
+        highlight="Página"
+        description="Um calendário de afeto, onde cada mês reserva uma nova história para nos transformar."
+      />
 
       <CalendarioClient
         livros={livros}

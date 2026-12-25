@@ -55,7 +55,36 @@ export async function POST(request: Request) {
     if (normalizedEmail) {
       const [existingColaboradora] = await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedEmail})`);
       if (existingColaboradora) {
+        if (existingColaboradora.status === 'saiu_grupo') {
+          return NextResponse.json(
+            {
+              error:
+                'Aviso: este e-mail consta como ex-integrante que já saiu do grupo do WhatsApp e não possui mais acesso ao clube.',
+            },
+            { status: 403 }
+          );
+        }
         return NextResponse.json({ error: 'Este e-mail já está cadastrado no sistema. Use o acesso existente ou contate a curadoria.' }, { status: 409 });
+      }
+    }
+
+    if (normalizedPhone.length >= 8) {
+      const exGrupo = await db
+        .select({ phone: colaboradoras.phone })
+        .from(colaboradoras)
+        .where(eq(colaboradoras.status, 'saiu_grupo'));
+      const saiuPorTelefone = exGrupo.some((c) => {
+        const p = normalizePhone(c.phone);
+        return p.length >= 8 && p.slice(-8) === normalizedPhone.slice(-8);
+      });
+      if (saiuPorTelefone) {
+        return NextResponse.json(
+          {
+            error:
+              'Aviso: este número de WhatsApp consta como ex-integrante que já saiu do grupo do WhatsApp.',
+          },
+          { status: 403 }
+        );
       }
     }
 

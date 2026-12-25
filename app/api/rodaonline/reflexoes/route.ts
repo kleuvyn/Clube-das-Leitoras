@@ -3,6 +3,7 @@ import { requireAdminOrColaboradora } from '@/lib/auth';
 import { client, db, dbWrite } from '@/lib/db';
 import { reflexoesRodaOnline } from '@/lib/db/schema';
 import { analyzeContentModeration } from '@/lib/content-moderation';
+import { concederConchinhas } from '@/lib/conchinhas';
 import { eq, desc, sql } from 'drizzle-orm';
 
 function parseCookieHeader(cookieHeader: string | null | undefined) {
@@ -105,15 +106,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Conteúdo não permitido' }, { status: 422 });
     }
 
+    const { userEmail } = getPublicUserFromRequest(request);
+    const emailFinal = (autoraEmail?.trim() || userEmail || '').trim().toLowerCase() || null;
+
     const [inserted] = await dbWrite.insert(reflexoesRodaOnline).values({
       rodaId,
       autoraNome: autoraNome.trim(),
-      autoraEmail: autoraEmail?.trim() || null,
+      autoraEmail: emailFinal,
       texto: texto.trim(),
       replyToId: replyToId || null,
     }).returning();
 
-    return NextResponse.json(inserted, { status: 201 });
+    let conchinhas = null;
+    if (emailFinal) {
+      conchinhas = await concederConchinhas({
+        email: emailFinal,
+        acao: 'roda_online_reflexao',
+        descricao: `Reflexão na Roda On-line`,
+      });
+    }
+
+    return NextResponse.json({ ...inserted, conchinhas }, { status: 201 });
   } catch (err) {
     console.error('Erro POST /api/rodaonline/reflexoes:', err);
     return NextResponse.json({ error: 'Erro ao salvar reflexão' }, { status: 500 });

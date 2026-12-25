@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdmin, requireMember } from '@/lib/auth';
 import { db, dbWrite } from '@/lib/db';
 import { livros, votacoes, votacaoConfig, votacoesHistorico } from '@/lib/db/schema';
-import { eq, desc, and, sql, inArray } from 'drizzle-orm';
+import { eq, desc, sql, inArray } from 'drizzle-orm';
 import { notificarLeitoras } from '@/lib/notificacao-email';
+import { concederConchinhas } from '@/lib/conchinhas';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     const config = {
       ativa: Boolean(cfg?.ativa ?? false),
       prazo: cfg?.prazo ?? '',
-      permitirSugestoes: Boolean(cfg?.permitirSugestoes ?? true),
+      permitirSugestoes: Boolean(cfg?.permitirSugestoes ?? false),
     };
 
     const [allLivros, countResult] = await Promise.all([
@@ -74,9 +75,27 @@ export async function GET(request: Request) {
       .from(votacoesHistorico)
       .orderBy(desc(votacoesHistorico.encerradoEm));
 
+    let isLogged = false;
+    let votoUsuario: string | null = null;
+    try {
+      const member = await requireMember(request);
+      isLogged = true;
+      const [meuVoto] = await db
+        .select({ livroId: votacoes.livro_id })
+        .from(votacoes)
+        .where(sql`LOWER(${votacoes.usuario_email}) = LOWER(${member.email})`)
+        .limit(1);
+      votoUsuario = meuVoto?.livroId ?? null;
+    } catch {
+      isLogged = false;
+      votoUsuario = null;
+    }
+
     if (!hasPagination) {
       return NextResponse.json({
         ...config,
+        isLogged,
+        votoUsuario,
         livros: livrosComVotos,
         historico,
       }, { status: 200 });
@@ -84,6 +103,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       ...config,
+      isLogged,
+      votoUsuario,
       livros: livrosComVotos,
       historico,
       pagination: { page, limit, total, pages, hasMore: page < pages }
@@ -93,36 +114,51 @@ export async function GET(request: Request) {
   }
 }
 
-// --- REGISTRAR VOTO (O QUE ESTAVA FALTANDO) ---
+// --- REGISTRAR VOTO (1 VOTO POR PERFIL) ---
 export async function POST(request: Request) {
   try {
+    const member = await requireMember(request);
     const body = await request.json();
-    const { opcaoId, voterKey } = body;
+    const { opcaoId } = body;
 
-    if (!opcaoId || !voterKey) {
-      return NextResponse.json({ error: 'Dados incompletos' }, { status: 400 });
+    if (!opcaoId) {
+      return NextResponse.json({ error: 'Opção de livro não informada.' }, { status: 400 });
     }
 
     // 1. Verifica se a votação está aberta
-    const cfg = await db.select().from(votacaoConfig).limit(1);
+    const cfg = await db.select().from(votacaoConfig).orderBy(desc(votacaoConfig.createdAt)).limit(1);
     if (!cfg[0]?.ativa) {
       return NextResponse.json({ error: 'A votação está encerrada.' }, { status: 403 });
     }
 
-    // 2. Verifica se este usuário já votou nesta rodada
-    const jaVotou = await db.select().from(votacoes).where(eq(votacoes.usuario_email, voterKey)).limit(1);
+    // 2. Verifica se este perfil já votou nesta rodada
+    const emailPerfil = member.email.trim().toLowerCase();
+    const jaVotou = await db
+      .select()
+      .from(votacoes)
+      .where(sql`LOWER(${votacoes.usuario_email}) = LOWER(${emailPerfil})`)
+      .limit(1);
     if (jaVotou.length > 0) {
-      return NextResponse.json({ error: 'Você já votou nesta rodada.' }, { status: 409 });
+      return NextResponse.json({ error: 'Seu perfil já registrou 1 voto nesta rodada.' }, { status: 409 });
     }
 
-    // 3. Registra o voto
+    // 3. Registra o voto vinculado ao perfil
     await dbWrite.insert(votacoes).values({
       livro_id: opcaoId,
-      usuario_email: voterKey,
+      usuario_email: emailPerfil,
     });
 
-    return NextResponse.json({ success: true }, { status: 200 });
-  } catch (err) {
+    const conchinhas = await concederConchinhas({
+      email: emailPerfil,
+      acao: 'votacao',
+      descricao: 'Voto registrado em "O livro deste mês será:"',
+    });
+
+    return NextResponse.json({ success: true, votoUsuario: opcaoId, conchinhas }, { status: 200 });
+  } catch (err: any) {
+    if (err?.status === 401 || err?.status === 403) {
+      return NextResponse.json({ error: 'Faça login no seu perfil para registrar seu voto.' }, { status: err.status });
+    }
     console.error('Erro no POST /api/votacao:', err);
     return NextResponse.json({ error: 'Erro ao registrar voto' }, { status: 500 });
   }

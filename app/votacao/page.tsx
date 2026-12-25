@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { Trophy, Book, ChevronDown, ChevronUp, Loader2, CheckCircle2, Vote, History, Star, ShoppingCart } from "lucide-react";
+import Link from 'next/link';
+import { Book, ChevronDown, ChevronUp, CheckCircle2, History, ShoppingCart, Lock } from "lucide-react";
 import { toast } from 'sonner';
+import { AquaHeader } from '@/components/AquaHeader';
 
 const azulPetroleo = "#2C3E50";
 const ocre = "#CC7222";
@@ -33,16 +35,8 @@ interface VotacaoState {
   livros: Livro[];
   historico: Historico[];
   permitirSugestoes: boolean;
-}
-
-function getVoterKey(): string {
-  if (typeof window === 'undefined') return '';
-  let key = localStorage.getItem('clube_voter_key');
-  if (!key) {
-    key = crypto.randomUUID();
-    localStorage.setItem('clube_voter_key', key);
-  }
-  return key;
+  isLogged?: boolean;
+  votoUsuario?: string | null;
 }
 
 export default function VotacaoPage() {
@@ -59,22 +53,11 @@ export default function VotacaoPage() {
 
   const carregar = useCallback(async () => {
     try {
-      const res = await fetch(`/api/votacao?page=${page}&limit=${limit}`);
+      const res = await fetch(`/api/votacao?page=${page}&limit=${limit}`, { cache: 'no-store' });
       const data = await res.json();
       setDados(data);
       setPagination(data.pagination || { total: 0, pages: 0, hasMore: false });
-      const salvo = localStorage.getItem('clube_voto_atual');
-      if (salvo && data.ativa) {
-        const livroAindaExiste = data.livros.some((l: Livro) => l.id === salvo);
-        if (!livroAindaExiste) {
-          localStorage.removeItem('clube_voto_atual');
-          setVotoAtual(null);
-        } else {
-          setVotoAtual(salvo);
-        }
-      } else {
-        setVotoAtual(salvo);
-      }
+      setVotoAtual(data.votoUsuario ?? null);
     } catch (err) {
       console.error(err);
     } finally {
@@ -86,21 +69,26 @@ export default function VotacaoPage() {
 
   const totalVotos = dados?.livros?.reduce((acc, l) => acc + l.votos, 0) || 0;
   const vencedor = dados?.livros?.[0] || null;
+  const podeVotar = Boolean(dados?.isLogged && dados?.ativa && !votoAtual);
 
   const votar = async (livroId: string) => {
-    if (votoAtual) return toast.error('Você já votou nesta rodada!');
+    if (!dados?.isLogged) {
+      toast.error('Faça login no seu perfil para registrar seu voto.');
+      return;
+    }
+    if (votoAtual) return toast.error('Seu perfil já votou nesta rodada!');
     if (!dados?.ativa) return toast.error('A votação está encerrada.');
     setVotando(true);
     try {
       const res = await fetch('/api/votacao', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ opcaoId: livroId, voterKey: getVoterKey() }),
+        body: JSON.stringify({ opcaoId: livroId }),
       });
-      if (!res.ok) throw new Error('Erro ao votar');
-      localStorage.setItem('clube_voto_atual', livroId);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Erro ao votar');
       setVotoAtual(livroId);
-      toast.success('🗳️ Voto registrado!');
+      toast.success('Voto registrado no seu perfil!');
       await carregar();
     } catch (err: any) {
       toast.error(err.message);
@@ -119,13 +107,13 @@ export default function VotacaoPage() {
       const res = await fetch('/api/livros', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...sugestao, isVotacao: true, voterKey: getVoterKey() }),
+        body: JSON.stringify({ ...sugestao, isVotacao: true }),
       });
       if (!res.ok) {
         const error = await res.json().catch(() => null);
         throw new Error(error?.error || 'Erro ao indicar');
       }
-      toast.success('📚 Sugestão enviada!');
+      toast.success('Sugestão enviada!');
       setSugestao({ titulo: '', autor: '', capaUrl: '', indicadoPor: '' });
       setShowSugestao(false);
       await carregar();
@@ -136,129 +124,271 @@ export default function VotacaoPage() {
     }
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center italic opacity-30 font-alice">Abrindo os portões do clube...</div>;
+  if (loading) return <div className="min-h-screen flex items-center justify-center text-sm opacity-60 bg-[#F2FAF9] text-[#122D34]">Abrindo a votação do clube...</div>;
 
   return (
-    <div className="min-h-screen pb-32 font-alice relative" style={{ background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')` }}>
-      
-      {/* HEADER EDITORIAL */}
-      <header className="max-w-5xl mx-auto pt-32 pb-20 px-6 text-center border-b border-black/5">
-        <div className="flex items-center justify-center gap-4 mb-8 opacity-40">
-          <div className="h-px w-10 bg-black" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.6em] italic text-black">
-            {dados?.ativa ? `Votação Aberta · ${dados.prazo}` : 'Votação em Pausa'}
-          </span>
-          <div className="h-px w-10 bg-black" />
-        </div>
+    <div className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden" style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}>
+      <AquaHeader
+        eyebrow="O LIVRO DESTE MÊS SERÁ: · BRASÍLIA"
+        badge={dados?.ativa ? `Votação Aberta · ${dados.prazo}` : 'Votação em Pausa'}
+        title="O livro deste mês"
+        highlight="será:"
+        description="Escolher um livro é traçar o mapa da nossa próxima aventura coletiva. Qual das 4 opções vamos explorar? (1 voto por perfil)"
+        meta={`${totalVotos} participações registradas`}
+      />
 
-        <h1 className="text-7xl md:text-[100px] text-[#2C3E50] tracking-tighter leading-[0.8] mb-10">
-          Nossas <span style={{ color: ocre }} className="italic font-light">Escolhas</span>
-        </h1>
+      <main className="w-full px-5 md:px-10 lg:px-14 space-y-12 mt-4">
+        {/* PAINEL SUPERIOR: STATUS DO PERFIL + LIDERANÇA */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Status do Perfil */}
+          <div className="lg:col-span-5 rounded-3xl bg-[#86C7C6]/35 border border-[#2E6F73]/20 p-6 md:p-8 flex flex-col justify-between gap-6 relative overflow-hidden">
+            <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-white/45" />
+            <div className="relative z-10 space-y-3">
+              <span className="inline-block px-3.5 py-1 rounded-full bg-white text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">
+                Seu Perfil na Urna
+              </span>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left max-w-3xl mx-auto border-t border-black/10 pt-10">
-          <p className="text-base leading-relaxed text-black/60 italic">
-            "Escolher um livro é traçar o mapa da nossa próxima aventura coletiva. Qual horizonte vamos explorar?"
-          </p>
-          <div className="flex flex-col justify-end items-start md:items-end gap-3">
-            <div className="flex items-center gap-4 text-[10px] uppercase tracking-[0.3em] font-bold text-black">
-              <Vote size={14} className="text-[#CC7222]" /> {totalVotos} participações registradas
+              {!dados?.isLogged ? (
+                <>
+                  <h2 className="text-2xl md:text-3xl font-extrabold text-[#122D34] leading-tight">
+                    Entre no seu perfil para votar
+                  </h2>
+                  <p className="text-sm text-[#122D34]/75">
+                    Para manter a votação justa, cada leitora cadastrada tem direito a <strong>1 voto por edição</strong>.
+                  </p>
+                </>
+              ) : votoAtual ? (
+                <>
+                  <h2 className="text-2xl md:text-3xl font-extrabold text-[#122D34] leading-tight">
+                    Voto confirmado com sucesso!
+                  </h2>
+                  <p className="text-sm text-[#2E6F73] font-medium">
+                    Seu perfil já registrou 1 voto nesta rodada. Acompanhe o placar ao lado.
+                  </p>
+                </>
+              ) : !dados?.ativa ? (
+                <>
+                  <h2 className="text-2xl md:text-3xl font-extrabold text-[#122D34] leading-tight">
+                    Votação pausada no momento
+                  </h2>
+                  <p className="text-sm text-[#122D34]/75">
+                    Aguarde a abertura da próxima rodada para escolher o próximo livro do mês.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-2xl md:text-3xl font-extrabold text-[#122D34] leading-tight">
+                    Escolha o próximo livro do clube
+                  </h2>
+                  <p className="text-sm text-[#122D34]/75">
+                    Seu perfil está liberado para registrar <strong>1 voto</strong> entre os títulos abaixo.
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#122D34]/12">
+              <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#122D34]">
+                {totalVotos} {totalVotos === 1 ? 'voto registrado' : 'votos registrados'}
+              </div>
+              {!dados?.isLogged ? (
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#122D34] hover:bg-[#2E6F73] text-white px-5 py-2.5 text-[10px] font-bold uppercase tracking-[0.2em] transition-colors"
+                >
+                  <Lock size={12} /> Entrar para votar
+                </Link>
+              ) : votoAtual ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#2E6F73]">
+                  <CheckCircle2 size={13} /> 1 voto utilizado
+                </span>
+              ) : null}
             </div>
           </div>
-        </div>
-      </header>
 
-      <main className="max-w-4xl mx-auto px-6 space-y-24 mt-20">
-        
-        {/* DESTAQUE DO MOMENTO */}
-        <section className="space-y-12">
-          {totalVotos > 0 && vencedor && (
-            <div className="relative overflow-hidden rounded-[3rem] p-10 border-2 transition-all hover:shadow-2xl"
-                 style={{ borderColor: `${ocre}30`, background: `linear-gradient(135deg, ${ocre}08 0%, ${ocre}02 100%)` }}>
-              <div className="flex flex-col md:flex-row gap-8 items-center">
-                <div className="w-32 h-48 shrink-0 overflow-hidden rounded-2xl shadow-xl border-4 border-white bg-white">
-                  {vencedor.capaUrl ? (
-                    <img src={vencedor.capaUrl} alt={vencedor.titulo} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center opacity-10"><Book size={40}/></div>
-                  )}
+          {/* Liderança Atual */}
+          <div className="lg:col-span-7 rounded-3xl bg-white border border-[#2E6F73]/15 p-6 md:p-8 shadow-sm flex flex-col justify-center">
+            {totalVotos > 0 && vencedor ? (
+              <div className="flex flex-col sm:flex-row gap-6 items-center">
+                <div className="p-2.5 bg-[#E2F3F1] rounded-2xl shrink-0">
+                  <div className="w-28 h-40 overflow-hidden rounded-xl bg-white shadow-sm">
+                    {vencedor.capaUrl ? (
+                      <img src={vencedor.capaUrl} alt={vencedor.titulo} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[#2E6F73]/30"><Book size={32} /></div>
+                    )}
+                  </div>
                 </div>
-                <div className="space-y-3 flex-1">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.5em]" style={{ color: ocre }}>Preferido do Momento</span>
-                  <h2 className="text-4xl italic font-light text-black">{vencedor.titulo}</h2>
-                  <p className="text-xs uppercase tracking-widest text-black/40">por {vencedor.autor}</p>
-                  <div className="flex items-baseline gap-4 pt-4">
-                    <span className="text-6xl font-light italic" style={{ color: ocre }}>
+                <div className="space-y-2 flex-1 text-center sm:text-left">
+                  <span className="inline-block px-3 py-1 rounded-full bg-[#D5EFED] text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">
+                    ★ Preferido do Momento
+                  </span>
+                  <h2 className="text-2xl md:text-3xl font-extrabold text-[#122D34] tracking-tight leading-tight">
+                    {vencedor.titulo}
+                  </h2>
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#2E6F73]">
+                    por {vencedor.autor}
+                  </p>
+                  <div className="pt-2 flex items-baseline justify-center sm:justify-start gap-3">
+                    <span className="text-4xl font-extrabold text-[#2E6F73]">
                       {Math.round((vencedor.votos / totalVotos) * 100)}%
                     </span>
-                    <span className="text-xs text-black/30 font-bold uppercase tracking-tighter">{vencedor.votos} votos</span>
+                    <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#122D34]/55">
+                      ({vencedor.votos} {vencedor.votos === 1 ? 'voto' : 'votos'})
+                    </span>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="text-center py-8 space-y-2">
+                <span className="inline-block px-3.5 py-1 rounded-full bg-[#F2FAF9] text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">
+                  Placar ao Vivo
+                </span>
+                <p className="text-lg font-extrabold text-[#122D34]">Nenhum voto registrado ainda</p>
+                <p className="text-sm text-[#122D34]/65">Seja a primeira leitora a escolher o livro deste mês!</p>
+              </div>
+            )}
+          </div>
+        </section>
 
-          {/* LISTA DE CANDIDATOS COM AS FOFINHAS (CAPAS) */}
-          <div className="grid grid-cols-1 gap-6">
+        {/* AS 4 OPÇÕES EM CARTAZES VERTICAIS */}
+        <section className="space-y-6">
+          <div className="flex items-center justify-between border-b border-[#122D34]/12 pb-3">
+            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#122D34]">
+              Opções para Leitura
+            </h2>
+            <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">
+              {dados?.livros?.length || 0} títulos na disputa
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
             {dados?.livros.map((livro, idx) => {
               const pct = totalVotos > 0 ? Math.round((livro.votos / totalVotos) * 100) : 0;
               const foiVotado = votoAtual === livro.id;
 
               return (
-                <div key={livro.id} className="group bg-white/60 border border-black/5 rounded-[2.5rem] p-8 transition-all hover:bg-white hover:shadow-sm">
-                  <div className="flex gap-6 items-center">
-                    <div className="w-20 h-28 shrink-0 overflow-hidden rounded-xl shadow-sm border border-black/5 bg-slate-50">
+                <article
+                  key={livro.id}
+                  className={`group bg-white rounded-3xl overflow-hidden flex flex-col transition-all border ${
+                    foiVotado
+                      ? 'border-[#2E6F73] ring-2 ring-[#86C7C6] shadow-[0_18px_40px_rgba(46,111,115,0.14)]'
+                      : 'border-[#2E6F73]/15 hover:-translate-y-1 hover:shadow-[0_14px_34px_rgba(46,111,115,0.10)]'
+                  }`}
+                >
+                  {/* Topo do Cartaz */}
+                  <div className={`px-5 py-3 flex items-center justify-between border-b ${
+                    foiVotado ? 'bg-[#86C7C6] border-[#2E6F73]/20' : 'bg-[#F2FAF9] border-[#2E6F73]/10'
+                  }`}>
+                    <span className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#122D34]">
+                      Opção {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white text-xs font-extrabold text-[#2E6F73]">
+                      {pct}%
+                    </span>
+                  </div>
+
+                  {/* Capa */}
+                  <div className="p-5 pb-0">
+                    <div className="p-3 bg-[#E2F3F1] rounded-2xl">
+                      <div className="aspect-[3/4] rounded-xl overflow-hidden bg-white shadow-xs">
                         {livro.capaUrl ? (
-                            <img src={livro.capaUrl} alt={livro.titulo} className="w-full h-full object-cover" />
+                          <img
+                            src={livro.capaUrl}
+                            alt={livro.titulo}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
                         ) : (
-                            <div className="w-full h-full flex items-center justify-center opacity-20"><Book size={20} /></div>
+                          <div className="w-full h-full flex items-center justify-center text-[#2E6F73]/30">
+                            <Book size={32} />
+                          </div>
                         )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex justify-between items-center mb-2">
-                        <h3 className="text-2xl italic font-light truncate text-black pr-4">{livro.titulo}</h3>
-                        <span className="text-2xl font-light italic" style={{ color: ocre }}>{pct}%</span>
                       </div>
-                      <p className="text-[10px] uppercase tracking-widest text-black/40 mb-4">por {livro.autor}</p>
-                      
-                      <div className="h-1.5 w-full rounded-full bg-black/5 overflow-hidden mb-6">
-                        <div className="h-full transition-all duration-1000 rounded-full"
-                             style={{ width: `${pct}%`, backgroundColor: ocre, opacity: idx === 0 ? 1 : 0.4 }}/>
+                    </div>
+                  </div>
+
+                  {/* Título, barra e botão */}
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div className="space-y-1">
+                      <h3 className="text-lg font-extrabold text-[#122D34] leading-snug line-clamp-2">
+                        {livro.titulo}
+                      </h3>
+                      <p className="text-xs font-bold text-[#2E6F73]">
+                        por {livro.autor}
+                      </p>
+                      {livro.indicadoPor && (
+                        <p className="text-[10px] uppercase tracking-[0.14em] text-[#122D34]/50 font-bold pt-0.5">
+                          Indicado por {livro.indicadoPor}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-3 pt-2">
+                      <div className="space-y-1.5">
+                        <div className="h-2 w-full rounded-full bg-[#E2F3F1] overflow-hidden">
+                          <div
+                            className="h-full transition-all duration-700 rounded-full bg-[#2E6F73]"
+                            style={{ width: `${pct}%`, opacity: foiVotado || idx === 0 ? 1 : 0.65 }}
+                          />
+                        </div>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#122D34]/55 text-right">
+                          {livro.votos} {livro.votos === 1 ? 'voto' : 'votos'}
+                        </p>
                       </div>
 
                       <button
                         onClick={() => votar(livro.id)}
-                        disabled={votando || !!votoAtual}
-                        className={`w-full py-4 rounded-2xl text-[10px] font-bold uppercase tracking-widest border transition-all ${
-                          foiVotado ? 'bg-[#CC7222] text-white border-transparent shadow-lg' : 
-                          votoAtual ? 'opacity-20 grayscale cursor-not-allowed text-black/40' : 
-                          'hover:border-[#CC7222] hover:text-[#CC7222] text-black/60'
+                        disabled={votando || !podeVotar}
+                        className={`w-full py-3 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] transition-all ${
+                          foiVotado
+                            ? 'bg-[#2E6F73] text-white shadow-sm'
+                            : !podeVotar
+                              ? 'bg-[#F2FAF9] text-[#122D34]/40 cursor-not-allowed'
+                              : 'bg-[#122D34] text-white hover:bg-[#2E6F73]'
                         }`}
                       >
-                        {foiVotado ? '✓ Sua Escolha' : votoAtual ? 'Votação Concluída' : 'Votar neste livro'}
+                        {foiVotado
+                          ? '✓ Sua Escolha'
+                          : votoAtual
+                            ? 'Voto Já Registrado'
+                            : !dados?.isLogged
+                              ? 'Entre para votar'
+                              : !dados?.ativa
+                                ? 'Votação Pausada'
+                                : 'Votar neste livro'}
                       </button>
+
+                      {livro.linkCompra && (
+                        <a
+                          href={livro.linkCompra}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 w-full text-[10px] font-bold uppercase tracking-[0.18em] text-[#2E6F73] hover:underline"
+                        >
+                          <ShoppingCart size={12} /> Ver livro
+                        </a>
+                      )}
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
 
           {!loading && pagination.pages > 1 && (
-            <div className="flex items-center justify-center gap-6 pt-2">
+            <div className="flex items-center justify-center gap-4 pt-2">
               <button
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="px-6 py-2 rounded-lg font-bold uppercase text-[10px] tracking-widest transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-                style={{ backgroundColor: page === 1 ? '#ddd' : ocre, color: 'white' }}
+                className="px-5 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-[0.2em] bg-[#2E6F73] text-white disabled:opacity-35 disabled:cursor-not-allowed"
               >
                 ← Anterior
               </button>
-              <span className="text-sm text-slate-500 italic">Página {page} de {pagination.pages}</span>
+              <span className="text-xs font-bold text-[#122D34]/65">Página {page} de {pagination.pages}</span>
               <button
                 onClick={() => setPage(p => p + 1)}
                 disabled={!pagination.hasMore}
-                className="px-6 py-2 rounded-lg font-bold uppercase text-[10px] tracking-widest transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-                style={{ backgroundColor: !pagination.hasMore ? '#ddd' : ocre, color: 'white' }}
+                className="px-5 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-[0.2em] bg-[#2E6F73] text-white disabled:opacity-35 disabled:cursor-not-allowed"
               >
                 Próxima →
               </button>
@@ -266,58 +396,73 @@ export default function VotacaoPage() {
           )}
         </section>
 
-        {/* ÁREA DE SUGESTÃO */}
-        <section className="space-y-8">
-          <div className="bg-white/40 border border-black/5 rounded-[3rem] overflow-hidden">
-            {dados?.permitirSugestoes ? (
-              <>
-                <button onClick={() => !votoAtual && setShowSugestao(!showSugestao)}
-                        className={`w-full p-10 text-left transition-colors ${votoAtual ? 'cursor-default opacity-50' : 'hover:bg-white/60'}`}>
-                  <div className="flex justify-between items-center">
-                    <h3 className="text-3xl italic font-light text-black">Alguma sugestão em mente?</h3>
-                    {!votoAtual && (showSugestao ? <ChevronUp size={20}/> : <ChevronDown size={20}/>)}
+        {/* ÁREA DE SUGESTÃO (EXIBIDA APENAS QUANDO O ADMIN ABRIR) */}
+        {dados?.permitirSugestoes && (
+          <section>
+            <div className="bg-[#F7F1E6]/80 border border-[#2E6F73]/15 rounded-3xl overflow-hidden">
+              <button
+                onClick={() => !votoAtual && setShowSugestao(!showSugestao)}
+                className={`w-full p-6 md:p-8 text-left transition-colors ${votoAtual ? 'cursor-default opacity-50' : 'hover:bg-[#F7F1E6]'}`}
+              >
+                <div className="flex justify-between items-center">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73] block mb-1">
+                      Indicação de Leitura
+                    </span>
+                    <h3 className="text-xl md:text-2xl font-extrabold text-[#122D34]">Alguma sugestão em mente?</h3>
                   </div>
-                </button>
-                {showSugestao && !votoAtual && (
-                  <div className="px-10 pb-10 space-y-4 pt-4 animate-in slide-in-from-top-2">
-                    <div className="grid md:grid-cols-2 gap-4">
-                      <input placeholder="Título *" className="p-4 rounded-xl border border-black/5 bg-white italic outline-none"
-                             value={sugestao.titulo} onChange={e => setSugestao({...sugestao, titulo: e.target.value})} />
-                      <input placeholder="Autor(a) *" className="p-4 rounded-xl border border-black/5 bg-white outline-none"
-                             value={sugestao.autor} onChange={e => setSugestao({...sugestao, autor: e.target.value})} />
-                    </div>
-                    <button onClick={enviarSugestao} disabled={enviandoSugestao}
-                            className="bg-[#CC7222] text-white px-8 py-4 rounded-xl text-[10px] font-bold uppercase tracking-widest">
-                      {enviandoSugestao ? 'Enviando...' : 'Registrar Indicação'}
-                    </button>
+                  {!votoAtual && (showSugestao ? <ChevronUp size={20} className="text-[#2E6F73]" /> : <ChevronDown size={20} className="text-[#2E6F73]" />)}
+                </div>
+              </button>
+              {showSugestao && !votoAtual && (
+                <div className="px-6 md:px-8 pb-8 space-y-4 pt-2 animate-in slide-in-from-top-2">
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <input
+                      placeholder="Título *"
+                      className="p-3.5 rounded-xl border border-[#2E6F73]/20 bg-white text-sm text-[#122D34] outline-none"
+                      value={sugestao.titulo}
+                      onChange={e => setSugestao({ ...sugestao, titulo: e.target.value })}
+                    />
+                    <input
+                      placeholder="Autor(a) *"
+                      className="p-3.5 rounded-xl border border-[#2E6F73]/20 bg-white text-sm text-[#122D34] outline-none"
+                      value={sugestao.autor}
+                      onChange={e => setSugestao({ ...sugestao, autor: e.target.value })}
+                    />
                   </div>
-                )}
-              </>
-            ) : (
-              <div className="p-10 text-center text-sm italic text-slate-500">
-                As sugestões estão temporariamente fechadas. Vote apenas nos livros já selecionados.
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* HISTÓRICO RESTAURADO */}
-        {dados?.historico && dados.historico.length > 0 && (
-          <section className="pt-20 border-t border-black/5">
-            <div className="flex items-center gap-4 mb-12 opacity-30 text-black">
-              <History size={16}/>
-              <h3 className="text-[10px] font-bold uppercase tracking-[0.5em]">Memória de Escolhas</h3>
+                  <button
+                    onClick={enviarSugestao}
+                    disabled={enviandoSugestao}
+                    className="bg-[#2E6F73] hover:bg-[#122D34] text-white px-7 py-3 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] transition-colors"
+                  >
+                    {enviandoSugestao ? 'Enviando...' : 'Registrar Indicação'}
+                  </button>
+                </div>
+              )}
             </div>
-            <div className="grid md:grid-cols-2 gap-10">
+          </section>
+        )}
+
+        {/* HISTÓRICO */}
+        {dados?.historico && dados.historico.length > 0 && (
+          <section className="bg-white rounded-3xl border border-[#2E6F73]/15 p-6 md:p-10 space-y-6">
+            <div className="flex items-center justify-between border-b border-[#122D34]/10 pb-3">
+              <div className="flex items-center gap-2.5 text-[#2E6F73]">
+                <History size={16} />
+                <h3 className="text-[10px] font-bold uppercase tracking-[0.26em]">Memória de Escolhas</h3>
+              </div>
+              <span className="h-2.5 w-2.5 rounded-full bg-[#86C7C6]" />
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {dados.historico.map(h => (
-                <div key={h.id} className="flex gap-6 group">
-                  <div className="w-16 h-16 rounded-full flex items-center justify-center shrink-0 border border-black/5 bg-white text-ocre text-sm font-bold italic shadow-sm" style={{ color: ocre }}>
+                <div key={h.id} className="flex items-center gap-4 p-4 rounded-2xl bg-[#F2FAF9] border border-[#2E6F73]/12">
+                  <div className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-[#86C7C6]/45 text-[#122D34] text-xs font-extrabold">
                     {h.porcentagem}%
                   </div>
-                  <div>
-                    <p className="text-[9px] font-bold uppercase opacity-30 tracking-widest text-black">{h.periodo}</p>
-                    <h4 className="text-lg italic font-light text-black">{h.vencedorTitulo}</h4>
-                    <p className="text-[10px] uppercase opacity-40 text-black">{h.vencedorAutor}</p>
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#2E6F73]">{h.periodo}</p>
+                    <h4 className="text-sm font-extrabold text-[#122D34] truncate">{h.vencedorTitulo}</h4>
+                    <p className="text-[10px] uppercase tracking-[0.14em] text-[#122D34]/55 truncate">{h.vencedorAutor}</p>
                   </div>
                 </div>
               ))}

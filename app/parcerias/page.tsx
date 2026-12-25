@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Instagram, Star, Heart, Coffee, Quote, X, Globe } from 'lucide-react';
+import { Instagram, Star, Heart, Coffee, X, Globe, Copy, Check } from 'lucide-react';
 import Image from 'next/image';
 import { Button } from "@/components/ui/button";
 import { toast } from 'sonner';
 import { uploadFile } from '@/lib/upload-client';
+import { AquaHeader } from '@/components/AquaHeader';
 
 const bgEditorial = "#FAFAF5"; 
 const textoEscuro = "#4A443F";      
@@ -23,6 +24,14 @@ interface Editora {
 export default function PaginaParceriasDNA() {
   const [editoras, setEditoras] = useState<Editora[]>([]);
   const [loading, setLoading] = useState(true);
+  const [copiedCoupon, setCopiedCoupon] = useState<string | null>(null);
+
+  const copiarCupom = (codigo: string) => {
+    navigator.clipboard?.writeText(codigo);
+    setCopiedCoupon(codigo);
+    toast.success(`Cupom ${codigo} copiado!`);
+    setTimeout(() => setCopiedCoupon(null), 2000);
+  };
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, pages: 0, hasMore: false });
   const limit = 12;
@@ -76,182 +85,183 @@ export default function PaginaParceriasDNA() {
   }, [page]);
 
   return (
-    <div className="min-h-screen font-serif pb-32 relative overflow-hidden" style={{ background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')` }}>
-      
-      <header className="max-w-5xl mx-auto pt-32 pb-24 px-6 relative z-10 text-center border-b border-black/5">
-        <div className="flex items-center justify-center gap-4 mb-8 opacity-40">
-          <div className="h-px w-10 bg-[#8C7B6E]" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.6em] text-[#8C7B6E] italic">Caderno de Parcerias</span>
-          <div className="h-px w-10 bg-[#8C7B6E]" />
-        </div>
+    <div className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden" style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}>
+      <AquaHeader
+        eyebrow="CADERNO DE PARCERIAS · BRASÍLIA"
+        badge={`Curadoria Ciclo ${new Date().getFullYear()}`}
+        title="Nossas"
+        highlight="Parceiras"
+        description="Uma xícara de café e uma boa editora: o segredo para os encontros que transformam nossas tardes."
+      />
 
-        <h1 className="text-7xl md:text-[100px] text-[#4A443F] tracking-tighter leading-[0.8] mb-10">
-          Nossas <span style={{ color: corDestaque }} className="italic font-light">parceiras</span>
-        </h1>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left max-w-3xl mx-auto border-t border-black/10 pt-10">
-          <p className="text-base leading-relaxed opacity-80 text-[#4A443F] italic">
-            "Uma xícara de café e uma boa editora: o segredo para os encontros que transformam nossas tardes."
-          </p>
-          <div className="flex flex-col justify-end items-start md:items-end">
-            <div className="flex items-center gap-4 text-[10px] uppercase tracking-[0.3em] font-sans font-bold" style={{ color: corDestaque }}>
-              <Star size={14} /> Curadoria Ciclo 2026
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto px-6 relative z-10">
+      <main className="w-full px-5 md:px-10 lg:px-14 relative z-10">
         
         {loading ? (
-          <div className="text-center py-20 italic opacity-40 text-[#4A443F]">Reunindo nossas parceiras...</div>
+          <div className="text-center py-20 text-sm font-medium opacity-50 text-[#122D34]">Reunindo nossas parceiras...</div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {editoras.map((editora, idx) => (
-              <article key={idx} className="group flex flex-col bg-white border border-[#E5E0D8] rounded-[2rem] overflow-hidden hover:shadow-[0_20px_60px_-15px_rgba(140,123,110,0.15)] transition-all duration-700 hover:-translate-y-2">
-                
-                {/* Cabeçalho do Card (Logo em Fundo Acetinado) */}
-                <div className="relative w-full h-56 bg-[#FAFAF5] flex items-center justify-center border-b border-[#E5E0D8]/60 p-8">
-                  <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cream-paper.png')] pointer-events-none" />
-                  <div className="relative w-32 h-32 md:w-40 md:h-40 bg-white rounded-full p-4 shadow-sm border border-[#E5E0D8] flex items-center justify-center overflow-hidden transition-transform duration-700 group-hover:scale-105 group-hover:shadow-md">
-                    <Image 
-                      src={editora.img} 
+              <article
+                key={idx}
+                className="group bg-white border border-[#2E6F73]/15 rounded-3xl overflow-hidden hover:shadow-[0_16px_40px_rgba(46,111,115,0.10)] transition-all duration-300 grid grid-cols-1 sm:grid-cols-[200px_1fr]"
+              >
+                {/* Coluna Visual da Marca */}
+                <div className="relative bg-[#E2F3F1] p-6 flex flex-col items-center justify-center gap-3 border-b sm:border-b-0 sm:border-r border-[#2E6F73]/12 overflow-hidden">
+                  <div className="pointer-events-none absolute -top-8 -left-8 w-24 h-24 rounded-full bg-white/45" />
+                  <span className="self-start text-[10px] font-extrabold tracking-[0.22em] text-[#2E6F73] relative z-10">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <div className="relative w-28 h-28 bg-white rounded-full p-3 shadow-sm border border-[#2E6F73]/15 flex items-center justify-center overflow-hidden transition-transform duration-500 group-hover:scale-105 z-10">
+                    <Image
+                      src={editora.img}
                       alt={editora.nome}
                       fill
-                      className="object-contain p-4"
+                      className="object-contain p-3"
                     />
                   </div>
                 </div>
 
-                {/* Corpo (Jornal Editorial) */}
-                <div className="flex-1 flex flex-col p-8 md:p-10 bg-white relative">
-                  
-                  {/* Decoração superior */}
-                  <div className="absolute top-0 left-10 right-10 h-px bg-gradient-to-r from-transparent via-[#8C7B6E]/20 to-transparent" />
-                  
-                  <div className="text-center mb-6">
-                    <h3 className="text-3xl tracking-tighter text-[#4A443F] font-serif italic mb-3">
+                {/* Conteúdo & Benefício */}
+                <div className="flex flex-col justify-between p-6 md:p-7 gap-5">
+                  <div className="space-y-2">
+                    <span className="inline-block text-[9px] font-bold uppercase tracking-[0.24em] text-[#2E6F73] bg-[#F2FAF9] px-3 py-1 rounded-full">
+                      Marca Parceira
+                    </span>
+                    <h3 className="text-xl md:text-2xl font-extrabold tracking-tight text-[#122D34]">
                       {editora.nome}
                     </h3>
-                    <p className="text-[13px] font-sans font-light leading-relaxed text-[#4A443F]/70">
+                    <p className="text-sm leading-relaxed text-[#122D34]/75">
                       {editora.info}
                     </p>
                   </div>
 
-                  <div className="flex-1" />
-
-                  {/* Detalhes (Cupom & Site) em caixas texturizadas */}
-                  <div className="space-y-3 mt-6">
+                  <div className="space-y-3">
                     {editora.coupon && (
-                      <div className="bg-[#FAFAF5] border border-dashed border-[#8C7B6E]/30 rounded-xl p-4 flex flex-col items-center justify-center gap-1 group-hover:border-[#8C7B6E]/60 transition-colors relative overflow-hidden">
-                        <span className="text-[8px] uppercase tracking-[0.4em] font-bold text-[#8C7B6E]/60 block relative z-10">cupom exclusivo</span>
-                        <div className="flex items-center gap-2 relative z-10 pt-1">
-                          <Star size={12} className="text-[#8C7B6E]" />
-                          <span className="text-sm font-sans font-bold tracking-[0.2em] text-[#4A443F] select-all">{editora.coupon}</span>
-                          <Star size={12} className="text-[#8C7B6E]" />
+                      <button
+                        type="button"
+                        onClick={() => copiarCupom(editora.coupon!)}
+                        className="w-full bg-[#F7F1E6] hover:bg-[#EFE6D4] border border-[#2E6F73]/20 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left"
+                      >
+                        <div>
+                          <span className="text-[9px] uppercase tracking-[0.22em] font-bold text-[#2E6F73] block">
+                            Cupom exclusivo · clique para copiar
+                          </span>
+                          <span className="text-sm font-extrabold tracking-[0.18em] text-[#122D34]">
+                            {editora.coupon}
+                          </span>
                         </div>
-                        <p className="text-[10px] uppercase tracking-[0.3em] text-[#4A443F]/60 mt-2">ativo no checkout</p>
-                      </div>
+                        <span className="w-8 h-8 rounded-full bg-white text-[#2E6F73] flex items-center justify-center shrink-0 shadow-xs">
+                          {copiedCoupon === editora.coupon ? <Check size={14} /> : <Copy size={14} />}
+                        </span>
+                      </button>
                     )}
 
                     {(editora.website || editora.link) && (
-                      <div className="flex items-center justify-center gap-4 pt-4 border-t border-[#E5E0D8]/60 mt-4">
-                        {editora.website && (
-                          <a href={editora.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[#4A443F]/70 hover:text-[#8C7B6E] transition-colors px-4 py-2 rounded-full hover:bg-[#FAFAF5] border border-transparent hover:border-[#E5E0D8]">
-                            <Globe size={14} className="text-[#8C7B6E]" />
-                            <span className="text-[9px] uppercase tracking-[0.3em] font-bold mt-[2px]">acessar o site</span>
-                          </a>
-                        )}
-                        {editora.link && (
-                          <a href={editora.link} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="flex items-center justify-center p-3 rounded-full bg-[#FAFAF5] text-[#8C7B6E] hover:bg-[#F3EDE8] hover:text-[#744E44] border border-[#E5E0D8] transition-all shadow-sm">
-                            <Instagram size={16} />
-                          </a>
-                        )}
+                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#122D34]/10">
+                        <div className="flex items-center gap-2">
+                          {editora.website && (
+                            <a
+                              href={editora.website}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-2 text-[#122D34] hover:text-white bg-[#F2FAF9] hover:bg-[#2E6F73] transition-colors px-4 py-2 rounded-full text-[10px] uppercase tracking-[0.18em] font-bold"
+                            >
+                              <Globe size={13} />
+                              Acessar site
+                            </a>
+                          )}
+                          {editora.link && (
+                            <a
+                              href={editora.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label="Instagram"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F2FAF9] text-[#2E6F73] hover:bg-[#86C7C6] hover:text-[#122D34] transition-all text-[10px] font-bold uppercase tracking-[0.18em]"
+                            >
+                              <Instagram size={14} />
+                              Instagram
+                            </a>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
                 </div>
-
               </article>
             ))}
           </div>
         )}
 
         {!loading && pagination.pages > 1 && (
-          <div className="flex items-center justify-center gap-6 mt-12">
+          <div className="flex items-center justify-center gap-4 mt-10">
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-6 py-2 rounded-lg font-bold uppercase text-[10px] tracking-widest transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-              style={{ backgroundColor: page === 1 ? '#ddd' : rosaGabi, color: 'white' }}
+              className="px-5 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-[0.2em] bg-[#2E6F73] text-white disabled:opacity-35 disabled:cursor-not-allowed"
             >
               ← Anterior
             </button>
-            <span className="text-sm text-slate-500 italic">Página {page} de {pagination.pages}</span>
+            <span className="text-xs font-bold text-[#122D34]/65">Página {page} de {pagination.pages}</span>
             <button
               onClick={() => setPage(p => p + 1)}
               disabled={!pagination.hasMore}
-              className="px-6 py-2 rounded-lg font-bold uppercase text-[10px] tracking-widest transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-              style={{ backgroundColor: !pagination.hasMore ? '#ddd' : rosaGabi, color: 'white' }}
+              className="px-5 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-[0.2em] bg-[#2E6F73] text-white disabled:opacity-35 disabled:cursor-not-allowed"
             >
               Próxima →
             </button>
           </div>
         )}
 
-        <section className="mt-40 max-w-4xl mx-auto px-4">
-           <div className="bg-white rounded-3xl p-16 md:p-24 border border-[#E5E0D8] text-center space-y-8 shadow-[0_4px_20px_rgba(0,0,0,0.02)] relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-8 opacity-5 rotate-12 pointer-events-none">
-                <Coffee size={120} />
-              </div>
+        <section className="mt-16">
+           <div className="bg-[#86C7C6]/35 rounded-3xl p-8 md:p-14 border border-[#2E6F73]/20 text-center space-y-6 relative overflow-hidden">
+              <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-white/40" />
 
-              <div className="space-y-4 relative z-10">
-                <Coffee size={28} className="mx-auto opacity-20" style={{ color: corDestaque }} />
-                <h4 className="text-4xl md:text-5xl italic font-serif tracking-tight text-[#4A443F]">
-                  Vamos tomar um <span style={{ color: corDestaque }} className="not-italic font-normal">café?</span>
+              <div className="space-y-2 relative z-10">
+                <Coffee size={24} className="mx-auto text-[#2E6F73]" />
+                <h4 className="text-3xl md:text-4xl font-extrabold tracking-tight text-[#122D34]">
+                  Vamos tomar um <span className="text-[#2E6F73]">café?</span>
                 </h4>
               </div>
 
-              <p className="text-sm md:text-base italic max-w-md mx-auto leading-relaxed opacity-80 text-[#4A443F] relative z-10">
-                O Clube das Leitoras é uma rede viva. Se sua marca ou editora acredita no poder da partilha, nosso jornal está sempre aberto.
+              <p className="text-sm md:text-base max-w-lg mx-auto leading-relaxed text-[#122D34]/80 relative z-10">
+                O Clube das Leitoras é uma rede viva. Se sua marca ou editora acredita no poder da partilha, nosso clube está sempre aberto.
               </p>
 
               <Button 
                  onClick={() => setParceriaModalOpen(true)}
-                 className="mt-4 h-14 w-full max-w-[240px] mx-auto px-8 bg-transparent text-[#4A443F] border border-[#E5E0D8] rounded-xl font-bold uppercase text-[9px] tracking-[0.3em] transition-all hover:bg-[#FAFAF5] hover:border-[#8C7B6E]/30 relative z-10"
+                 className="mt-2 h-12 px-8 bg-[#122D34] hover:bg-[#2E6F73] text-white rounded-full font-bold uppercase text-[10px] tracking-[0.24em] transition-colors relative z-10"
               >
-                falar com a gabi
+                Falar com a Gabi
               </Button>
            </div>
         </section>
 
-        {/* ─── MODAL REFINADO ─── */}
+        {/* ─── MODAL AQUA SPLASH ─── */}
         {parceriaModalOpen && (
           <div className="fixed inset-0 z-[1000000] flex items-start md:items-center justify-center p-4 pt-24 md:pt-20 overflow-y-auto">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setParceriaModalOpen(false)} />
+            <div className="absolute inset-0 bg-[#122D34]/60 backdrop-blur-sm" onClick={() => setParceriaModalOpen(false)} />
             
-            <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 max-h-[95vh] mt-20 md:mt-0 border border-[#E5E0D8]">
-              <button onClick={() => setParceriaModalOpen(false)} className="absolute right-4 top-4 p-2 hover:bg-black/5 rounded-full transition-colors z-10">
-                <X size={20} className="opacity-40" />
+            <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 max-h-[95vh] mt-10 md:mt-0 border border-[#2E6F73]/20">
+              <button onClick={() => setParceriaModalOpen(false)} className="absolute right-4 top-4 p-2 hover:bg-[#F2FAF9] rounded-full transition-colors z-10 text-[#122D34]">
+                <X size={20} />
               </button>
 
-              <div className="grid md:grid-cols-5 min-h-[80vh] max-h-[95vh] overflow-hidden">
-                {/* Coluna Lateral Editorial */}
-                <div className="hidden md:flex md:col-span-2 bg-[#FAFAF5] p-12 flex-col justify-between border-r border-[#E5E0D8]">
-                  <div className="space-y-8">
-                    <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center border border-[#E5E0D8]">
-                       <Coffee size={24} style={{ color: corDestaque }} />
+              <div className="grid md:grid-cols-5 min-h-[70vh] max-h-[95vh] overflow-hidden">
+                <div className="hidden md:flex md:col-span-2 bg-[#86C7C6] p-10 flex-col justify-between relative overflow-hidden">
+                  <div className="pointer-events-none absolute -bottom-10 -right-10 w-36 h-36 rounded-full bg-white/30" />
+                  <div className="space-y-6 relative z-10">
+                    <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center text-[#2E6F73]">
+                       <Coffee size={22} />
                     </div>
-                    <div className="space-y-4">
-                      <h3 className="text-4xl font-serif italic leading-tight text-[#4A443F]">Nova <br/>Aliada</h3>
-                      <div className="h-px w-12 bg-[#8C7B6E]" />
-                      <p className="text-[10px] text-[#4A443F]/70 leading-relaxed uppercase tracking-[0.2em] font-bold">
+                    <div className="space-y-3">
+                      <h3 className="text-3xl font-extrabold leading-tight text-[#122D34]">Nova <br/><span className="text-white">Aliada</span></h3>
+                      <p className="text-[11px] text-[#122D34]/80 leading-relaxed uppercase tracking-[0.18em] font-bold">
                         Buscamos conexões que compartilham o propósito de florescer a literatura feminina.
                       </p>
                     </div>
                   </div>
-                  <div className="text-[9px] uppercase tracking-[0.4em] opacity-30 italic font-bold text-[#4A443F]">
-                    DNA Club • Parcerias 2026
+                  <div className="text-[10px] uppercase tracking-[0.28em] font-bold text-[#122D34]/70 relative z-10">
+                    Clube das Leitoras · Parcerias
                   </div>
                 </div>
 

@@ -4,6 +4,7 @@ import { comentarios, configModeracao } from '@/lib/db/schema';
 import { eq, desc, sql } from 'drizzle-orm';
 import { analyzeContentModeration } from '@/lib/content-moderation';
 import { requireAdminOrColaboradora } from '@/lib/auth';
+import { concederConchinhas } from '@/lib/conchinhas';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,14 @@ async function ensureComentariosReplyToColumn() {
   }
 }
 
+async function ensureComentariosDicaIdColumn() {
+  const result = await client.execute("PRAGMA table_info('comentarios')");
+  const hasDicaId = Array.isArray(result.rows) && result.rows.some((row: any) => row?.name === 'dica_id');
+  if (!hasDicaId) {
+    await client.execute('ALTER TABLE comentarios ADD COLUMN dica_id text');
+  }
+}
+
 async function getExtras(): Promise<string[]> {
   try {
     const rows = await db.select().from(configModeracao).limit(1);
@@ -54,10 +63,15 @@ async function getExtras(): Promise<string[]> {
 
 export async function GET(request: Request) {
   try {
-    await Promise.all([ensureComentariosLikesColumn(), ensureComentariosReplyToColumn()]);
+    await Promise.all([
+      ensureComentariosLikesColumn(),
+      ensureComentariosReplyToColumn(),
+      ensureComentariosDicaIdColumn(),
+    ]);
     const { searchParams } = new URL(request.url);
     const livroDoMesId = searchParams.get('livroDoMesId');
     const resenhaId = searchParams.get('resenhaId');
+    const dicaId = searchParams.get('dicaId');
     const hasPagination = searchParams.has('page') || searchParams.has('limit');
     const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
     const limit = hasPagination
@@ -84,6 +98,15 @@ export async function GET(request: Request) {
           .limit(limit)
           .offset(offset),
         db.select({ count: sql<number>`cast(count(*) as integer)` }).from(comentarios).where(eq(comentarios.resenhaId, resenhaId)),
+      ]);
+    } else if (dicaId) {
+      [rows, countResult] = await Promise.all([
+        db.select().from(comentarios)
+          .where(eq(comentarios.dicaId, dicaId))
+          .orderBy(desc(comentarios.createdAt))
+          .limit(limit)
+          .offset(offset),
+        db.select({ count: sql<number>`cast(count(*) as integer)` }).from(comentarios).where(eq(comentarios.dicaId, dicaId)),
       ]);
     } else {
       [rows, countResult] = await Promise.all([
@@ -113,14 +136,18 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await Promise.all([ensureComentariosLikesColumn(), ensureComentariosReplyToColumn()]);
+    await Promise.all([
+      ensureComentariosLikesColumn(),
+      ensureComentariosReplyToColumn(),
+      ensureComentariosDicaIdColumn(),
+    ]);
     const body = await request.json();
-    const { livroDoMesId, resenhaId, autoraNome, autoraEmail, texto, replyToId } = body;
+    const { livroDoMesId, resenhaId, dicaId, autoraNome, autoraEmail, texto, replyToId } = body;
 
     if (!autoraNome?.trim() || !texto?.trim()) {
       return NextResponse.json({ error: 'Nome e comentário são obrigatórios.' }, { status: 400 });
     }
-    if (!livroDoMesId && !resenhaId) {
+    if (!livroDoMesId && !resenhaId && !dicaId) {
       return NextResponse.json({ error: 'Identificador do conteúdo não informado.' }, { status: 400 });
     }
 
@@ -134,6 +161,9 @@ export async function POST(request: Request) {
       }
       if (livroDoMesId && parent.livroDoMesId !== livroDoMesId) {
         return NextResponse.json({ error: 'Comentário pai não pertence a este conteúdo.' }, { status: 400 });
+      }
+      if (dicaId && parent.dicaId !== dicaId) {
+        return NextResponse.json({ error: 'Comentário pai não pertence a este post.' }, { status: 400 });
       }
     }
 
@@ -149,11 +179,22 @@ export async function POST(request: Request) {
     const [inserted] = await dbWrite.insert(comentarios).values({
       livroDoMesId: livroDoMesId || null,
       resenhaId: resenhaId || null,
+      dicaId: dicaId || null,
       autoraNome: autoraNome.trim(),
       autoraEmail: autoraEmail?.trim() || null,
       texto: texto.trim(),
       replyToId: replyToId || null,
     }).returning();
+
+    const { userEmail: cookieEmail } = getPublicUserFromRequest(request);
+    const emailRecompensa = autoraEmail?.trim() || cookieEmail;
+    if (emailRecompensa) {
+      await concederConchinhas({
+        email: emailRecompensa,
+        acao: 'comentario',
+        descricao: 'Comentário publicado na comunidade',
+      });
+    }
 
     return NextResponse.json(inserted, { status: 201 });
   } catch (err) {
@@ -179,6 +220,31 @@ export async function PATCH(request: Request) {
 
       if (!updated) {
         return NextResponse.json({ error: 'Comentário não encontrado.' }, { status: 404 });
+      }
+
+      const { userEmail } = getPublicUserFromRequest(request);
+      if (userEmail) {
+        const { conchinhasExtrato } = await import('@/lib/db/schema');
+        const { and, like } = await import('drizzle-orm');
+        const [jaCurtiuComentario] = await db
+          .select({ id: conchinhasExtrato.id })
+          .from(conchinhasExtrato)
+          .where(
+            and(
+              sql`LOWER(${conchinhasExtrato.email}) = ${userEmail.trim().toLowerCase()}`,
+              eq(conchinhasExtrato.acao, 'curtida_comentario'),
+              like(conchinhasExtrato.descricao, `%[${id}]%`)
+            )
+          )
+          .limit(1);
+
+        if (!jaCurtiuComentario) {
+          await concederConchinhas({
+            email: userEmail,
+            acao: 'curtida_comentario',
+            descricao: `Curtiu comentário de ${updated.autoraNome} [${id}]`,
+          });
+        }
       }
 
       return NextResponse.json(updated);

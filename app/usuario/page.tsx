@@ -1,18 +1,35 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Award, Camera, CreditCard, KeyRound, ShieldAlert, Sparkles, User as UserIcon, UserCheck, ArrowRight, Loader2 } from 'lucide-react';
+import { AquaHeader } from '@/components/AquaHeader';
+import { CarteirinhaDigital, type CarteirinhaDados } from '@/components/CarteirinhaDigital';
+import { ConchinhaIcon, SeloBadge } from '@/components/SeloBadge';
+import { uploadFile } from '@/lib/upload-client';
 
 type User = {
   id: string;
   name: string;
   email: string;
   phone?: string | null;
+  avatarUrl?: string | null;
+  conchinhas?: number;
   carteirinhaUrl?: string | null;
+  carteirinhaData?: CarteirinhaDados | null;
 };
+
+interface GamificacaoResumo {
+  conchinhas: number;
+  selo: { codigo: string; nome: string; minimo: number; descricao: string };
+  proximoSelo: { codigo: string; nome: string; minimo: number } | null;
+  posicao: number | null;
+}
 
 export default function UsuarioPage() {
   const [user, setUser] = useState<User | null>(null);
+  const [gamificacao, setGamificacao] = useState<GamificacaoResumo | null>(null);
   const [name, setName] = useState('');
   const [oldPassword, setOldPassword] = useState('');
   const [showCard, setShowCard] = useState(false);
@@ -21,16 +38,33 @@ export default function UsuarioPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch('/api/usuario', { cache: 'no-store' });
-        if (!res.ok) throw new Error((await res.json()).error || 'Falha ao carregar');
-        const data = await res.json();
+        const [resUser, resConchinhas] = await Promise.all([
+          fetch('/api/usuario', { cache: 'no-store' }),
+          fetch('/api/folhasliterarias', { cache: 'no-store' }),
+        ]);
+
+        if (!resUser.ok) throw new Error((await resUser.json()).error || 'Falha ao carregar');
+        const data = await resUser.json();
         setUser(data.user);
         setName(data.user.name || '');
+
+        if (resConchinhas.ok) {
+          const gData = await resConchinhas.json();
+          if (gData?.meuPerfil) {
+            setGamificacao({
+              conchinhas: gData.meuPerfil.conchinhas ?? 0,
+              selo: gData.meuPerfil.selo,
+              proximoSelo: gData.meuPerfil.proximoSelo ?? null,
+              posicao: gData.meuPerfil.posicao ?? null,
+            });
+          }
+        }
       } catch (err: any) {
         setError(err.message || 'Erro ao carregar perfil');
       }
@@ -53,7 +87,6 @@ export default function UsuarioPage() {
       if (!res.ok) throw new Error(result.error || 'Falha ao salvar nome');
       setMessage('Nome atualizado com sucesso.');
       setUser({ ...user, name });
-      // Recarrega a página para garantir que todas as partes do app reflitam o nome atualizado
       router.refresh();
     } catch (err: any) {
       setError(err.message || 'Erro ao atualizar nome');
@@ -112,135 +145,366 @@ export default function UsuarioPage() {
     }
   };
 
-  return (
-    <main className="min-h-screen font-alice pb-20 pt-28 relative overflow-hidden" style={{ background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')` }}>
-      <div className="max-w-3xl mx-auto prose prose-slate prose-quoteless">
-        <header className="border-b border-amber-200 pb-8 mb-12">
-          <h1 className="text-4xl font-serif text-amber-950 mb-2">Perfil da Usuária</h1>
-          <p className="text-sm font-medium text-amber-800/70 italic">Aqui você pode editar seu nome, trocar senha e excluir sua conta.</p>
-        </header>
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    setUploadingAvatar(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const url = await uploadFile(file);
+      const res = await fetch('/api/usuario', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ avatarUrl: url }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Erro ao salvar foto');
+      setUser({
+        ...user,
+        avatarUrl: url,
+        carteirinhaData: user.carteirinhaData
+          ? { ...user.carteirinhaData, fotoUrl: user.carteirinhaData.fotoUrl || url }
+          : null,
+      });
+      setMessage('Foto de perfil atualizada!');
+    } catch (err: any) {
+      setError(err?.message || 'Erro ao atualizar foto de perfil.');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
-        {!user && !error && <p>Carregando dados do usuário...</p>}
-        {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
-        {message && <p className="text-sm text-green-600 mb-4">{message}</p>}
+  const saldoFolhas = gamificacao?.conchinhas ?? user?.conchinhas ?? 0;
+  const seloAtual = gamificacao?.selo ?? {
+    codigo: 'pe-na-areia',
+    nome: 'Pé na Areia',
+    minimo: 0,
+    descricao: 'Acabou de chegar na nossa praia literária.',
+  };
+  const proximoSelo = gamificacao?.proximoSelo ?? null;
+  const progressoPct = proximoSelo
+    ? Math.min(
+        100,
+        Math.round(
+          ((saldoFolhas - seloAtual.minimo) / Math.max(1, proximoSelo.minimo - seloAtual.minimo)) * 100
+        )
+      )
+    : 100;
+
+  return (
+    <main className="min-h-screen pb-20 pt-24 lg:pt-28 relative overflow-hidden" style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}>
+      <AquaHeader
+        eyebrow="ÁREA DA LEITORA · CLUBE DAS LEITORAS"
+        badge={user ? seloAtual.nome : 'Seu Espaço'}
+        title="Meu"
+        highlight="Perfil"
+        description={
+          user
+            ? `Olá, ${user.name || 'Leitora'}! Acompanhe suas Folhas Literárias para o Leilão, acesse sua carteirinha e gerencie sua conta.`
+            : 'Carregando os seus dados no clube...'
+        }
+      />
+
+      <div className="w-full px-5 md:px-10 lg:px-14 space-y-10 relative z-10">
+        {!user && !error && (
+          <div className="py-12 text-center text-sm font-medium opacity-60">
+            Carregando dados do perfil...
+          </div>
+        )}
+
+        {error && (
+          <div className="rounded-2xl border border-rose-300 bg-rose-50 px-5 py-4 text-sm font-medium text-rose-700">
+            {error}
+          </div>
+        )}
+        {message && (
+          <div className="rounded-2xl border border-emerald-300 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-800">
+            {message}
+          </div>
+        )}
 
         {user && (
-          <section className="space-y-8">
-            <div className="bg-white/85 p-6 rounded-2xl border border-amber-100 shadow-sm">
-              <h2 className="text-2xl font-semibold text-amber-900 mb-4">Dados do Perfil</h2>
-              <label className="block text-sm font-medium text-slate-700">E-mail</label>
-              <p className="mb-4 text-slate-600">{user.email}</p>
+          <>
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              <div className="lg:col-span-7 rounded-3xl bg-[#86C7C6]/40 border border-[#2E6F73]/20 p-6 md:p-8 flex flex-col justify-between gap-6 relative overflow-hidden">
+                <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/40" />
 
-              {user.carteirinhaUrl && (
-                <div className="mb-6 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                  <p className="font-semibold">Sua carteirinha está pronta e disponível</p>
-                  <p className="text-xs text-amber-700 mb-3">A carteirinha enviada pela curadoria fica guardada no seu perfil para você apresentar quando precisar.</p>
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-[0.2em] text-amber-800">Mostrar no site</p>
-                      <p className="text-[11px] text-amber-700">Clique para abrir e apresentar.</p>
+                <div className="flex flex-wrap items-center justify-between gap-4 relative z-10">
+                  <div className="flex items-center gap-4">
+                    {/* Foto do Perfil com botão de troca */}
+                    <div className="relative shrink-0">
+                      <div className="w-20 h-20 rounded-full overflow-hidden border-4 border-white bg-[#E2F3F1] shadow-md flex items-center justify-center">
+                        {user.avatarUrl ? (
+                          <img
+                            src={user.avatarUrl}
+                            alt={user.name || 'Foto da leitora'}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <UserIcon size={32} className="text-[#2E6F73]/60" />
+                        )}
+                      </div>
+                      <label
+                        title="Alterar foto do perfil"
+                        className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#122D34] hover:bg-[#2E6F73] text-white flex items-center justify-center shadow-md cursor-pointer transition-colors"
+                      >
+                        {uploadingAvatar ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleAvatarUpload}
+                          disabled={uploadingAvatar}
+                          className="hidden"
+                        />
+                      </label>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowCard(true)}
-                      className="inline-flex items-center gap-2 rounded-full bg-amber-900 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-white hover:bg-amber-800"
+
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SeloBadge codigo={seloAtual.codigo} nome={seloAtual.nome} size="sm" />
+                      </div>
+                      <h2 className="text-xl md:text-2xl font-extrabold text-[#122D34]">
+                        {user.name || 'Leitora do Clube'}
+                      </h2>
+                      <p className="text-xs text-[#122D34]/75">{seloAtual.descricao}</p>
+                    </div>
+                  </div>
+
+                  {gamificacao?.posicao && (
+                    <span className="px-4 py-1.5 rounded-full bg-[#122D34] text-white text-[10px] font-bold uppercase tracking-[0.2em]">
+                      #{gamificacao.posicao} no Ranking
+                    </span>
+                  )}
+                </div>
+
+                <div className="rounded-2xl bg-white/90 border border-[#2E6F73]/15 p-5 space-y-3 relative z-10">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73] block">
+                        Saldo para o Leilão de Fim de Ano
+                      </span>
+                      <div className="flex items-baseline gap-2 pt-1">
+                        <span className="text-4xl font-extrabold text-[#122D34]">{saldoFolhas}</span>
+                        <span className="inline-flex items-center gap-1 text-sm font-extrabold text-[#2E6F73]">
+                          <ConchinhaIcon size={15} /> Folhas Literárias
+                        </span>
+                      </div>
+                    </div>
+
+                    <Link
+                      href="/folhasliterarias"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#122D34] hover:bg-[#2E6F73] px-5 py-2.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white transition-colors"
                     >
-                      Apresentar carteirinha
-                    </button>
+                      <Award size={13} /> Ranking e Extrato
+                    </Link>
+                  </div>
+
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-[#122D34]/75">
+                      <span>
+                        {proximoSelo
+                          ? `Próximo selo: ${proximoSelo.nome}`
+                          : 'Você alcançou o selo máximo!'}
+                      </span>
+                      {proximoSelo && (
+                        <span>faltam {proximoSelo.minimo - saldoFolhas} Folhas</span>
+                      )}
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-[#E2F3F1] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#2E6F73] transition-all duration-700"
+                        style={{ width: `${progressoPct}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
-              )}
+              </div>
 
-              <label className="block text-sm font-medium text-slate-700">Nome</label>
-              <input
-                className="w-full p-3 mt-2 mb-4 border rounded-xl outline-none border-amber-200"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <button
-                disabled={loading}
-                onClick={saveName}
-                className="px-5 py-2.5 bg-amber-800 text-white rounded-xl hover:bg-amber-900 disabled:opacity-50"
-              >
-                Salvar nome
-              </button>
-            </div>
+              <div className="lg:col-span-5 rounded-3xl bg-white border border-[#2E6F73]/15 p-6 md:p-8 shadow-sm flex flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">
+                      <CreditCard size={15} /> Identificação Oficial
+                    </span>
+                    <span
+                      className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-[0.18em] ${
+                        user.carteirinhaData || user.carteirinhaUrl
+                          ? 'bg-[#D5EFED] text-[#2E6F73]'
+                          : 'bg-[#F7F1E6] text-[#122D34]/70'
+                      }`}
+                    >
+                      {user.carteirinhaData || user.carteirinhaUrl ? 'Ativa · 2027' : 'Pendente'}
+                    </span>
+                  </div>
 
-            <div className="bg-white/85 p-6 rounded-2xl border border-amber-100 shadow-sm">
-              <h2 className="text-2xl font-semibold text-amber-900 mb-4">Trocar senha</h2>
-              <label className="block text-sm font-medium text-slate-700">Senha atual</label>
-              <input
-                type="password"
-                className="w-full p-3 mt-2 mb-4 border rounded-xl outline-none border-amber-200"
-                value={oldPassword}
-                onChange={(e) => setOldPassword(e.target.value)}
-              />
-              <label className="block text-sm font-medium text-slate-700">Nova senha</label>
-              <input
-                type="password"
-                className="w-full p-3 mt-2 mb-4 border rounded-xl outline-none border-amber-200"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
-              <label className="block text-sm font-medium text-slate-700">Confirmar nova senha</label>
-              <input
-                type="password"
-                className="w-full p-3 mt-2 mb-4 border rounded-xl outline-none border-amber-200"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-              <button
-                disabled={loading}
-                onClick={changePassword}
-                className="px-5 py-2.5 bg-amber-800 text-white rounded-xl hover:bg-amber-900 disabled:opacity-50"
-              >
-                Alterar senha
-              </button>
-            </div>
+                  <h2 className="text-2xl font-extrabold text-[#122D34]">
+                    Carteirinha Virtual
+                  </h2>
+                  <p className="text-sm text-[#122D34]/75 leading-relaxed">
+                    {user.carteirinhaData || user.carteirinhaUrl
+                      ? 'Sua carteirinha com a nova arte oficial já está pronta. Apresente em tela cheia na entrada da biblioteca.'
+                      : 'Solicite sua carteirinha oficial para participar das rodas presenciais na biblioteca.'}
+                  </p>
+                </div>
 
-            <div className="bg-white/85 p-6 rounded-2xl border border-amber-100 shadow-sm">
-              <h2 className="text-2xl font-semibold text-amber-900 mb-4">Excluir conta</h2>
-              <p className="text-sm text-slate-700 mb-4">Essa ação desativa a conta e anonimizada seus dados pessoais no banco.</p>
+                <div className="flex flex-wrap gap-3 pt-2">
+                  {user.carteirinhaData || user.carteirinhaUrl ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setShowCard(true)}
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#2E6F73] hover:bg-[#122D34] px-6 py-3.5 text-[11px] font-bold uppercase tracking-[0.2em] text-white transition-colors"
+                      >
+                        <Sparkles size={14} /> Abrir Carteirinha
+                      </button>
+                      <Link
+                        href="/carteirinha"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F2FAF9] hover:bg-[#D5EFED] border border-[#2E6F73]/20 px-5 py-3.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#122D34] transition-colors"
+                      >
+                        Ir para aba <ArrowRight size={13} />
+                      </Link>
+                    </>
+                  ) : (
+                    <Link
+                      href="/carteirinha"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#122D34] hover:bg-[#2E6F73] px-6 py-3.5 text-[11px] font-bold uppercase tracking-[0.2em] text-white transition-colors"
+                    >
+                      Solicitar Carteirinha <ArrowRight size={14} />
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <div className="bg-white p-6 md:p-8 rounded-3xl border border-[#2E6F73]/15 shadow-xs space-y-5">
+                <div className="flex items-center gap-2.5 border-b border-[#122D34]/10 pb-3">
+                  <UserCheck size={18} className="text-[#2E6F73]" />
+                  <h2 className="text-xl font-extrabold text-[#122D34]">Dados do Perfil</h2>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">E-mail</label>
+                  <p className="px-4 py-3 rounded-xl bg-[#F2FAF9] text-sm font-medium text-[#122D34]/80 border border-[#2E6F73]/10">
+                    {user.email}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">Nome</label>
+                  <input
+                    className="w-full px-4 py-3 rounded-xl border border-[#2E6F73]/20 bg-[#F2FAF9] text-sm text-[#122D34] outline-none focus:border-[#2E6F73]"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+
+                <button
+                  disabled={loading}
+                  onClick={saveName}
+                  className="px-6 py-3 rounded-full bg-[#122D34] hover:bg-[#2E6F73] text-white text-[11px] font-bold uppercase tracking-[0.2em] transition-colors disabled:opacity-50"
+                >
+                  Salvar nome
+                </button>
+              </div>
+
+              <div className="bg-white p-6 md:p-8 rounded-3xl border border-[#2E6F73]/15 shadow-xs space-y-4">
+                <div className="flex items-center gap-2.5 border-b border-[#122D34]/10 pb-3">
+                  <KeyRound size={18} className="text-[#2E6F73]" />
+                  <h2 className="text-xl font-extrabold text-[#122D34]">Trocar Senha</h2>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">Senha atual</label>
+                  <input
+                    type="password"
+                    className="w-full px-4 py-3 rounded-xl border border-[#2E6F73]/20 bg-[#F2FAF9] text-sm text-[#122D34] outline-none focus:border-[#2E6F73]"
+                    value={oldPassword}
+                    onChange={(e) => setOldPassword(e.target.value)}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">Nova senha</label>
+                    <input
+                      type="password"
+                      className="w-full px-4 py-3 rounded-xl border border-[#2E6F73]/20 bg-[#F2FAF9] text-sm text-[#122D34] outline-none focus:border-[#2E6F73]"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">Confirmar senha</label>
+                    <input
+                      type="password"
+                      className="w-full px-4 py-3 rounded-xl border border-[#2E6F73]/20 bg-[#F2FAF9] text-sm text-[#122D34] outline-none focus:border-[#2E6F73]"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  disabled={loading}
+                  onClick={changePassword}
+                  className="px-6 py-3 rounded-full bg-[#2E6F73] hover:bg-[#122D34] text-white text-[11px] font-bold uppercase tracking-[0.2em] transition-colors disabled:opacity-50"
+                >
+                  Alterar senha
+                </button>
+              </div>
+            </section>
+
+            <section className="bg-white p-6 md:p-8 rounded-3xl border border-rose-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-rose-700">
+                  <ShieldAlert size={17} />
+                  <h2 className="text-base font-extrabold">Excluir conta</h2>
+                </div>
+                <p className="text-xs text-[#122D34]/70">
+                  Essa ação desativa sua conta e anonimiza seus dados pessoais no banco.
+                </p>
+              </div>
               <button
                 disabled={loading}
                 onClick={deleteAccount}
-                className="px-5 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-700 disabled:opacity-50"
+                className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full text-[10px] font-bold uppercase tracking-[0.2em] transition-colors disabled:opacity-50 shrink-0"
               >
                 Excluir conta
               </button>
-            </div>
-          </section>
+            </section>
+          </>
         )}
 
-        {showCard && user?.carteirinhaUrl && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div className="relative w-full max-w-3xl overflow-hidden rounded-4xl bg-white shadow-2xl">
+        {showCard && (user?.carteirinhaData || user?.carteirinhaUrl) && (
+          <div
+            className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#122D34]/85 backdrop-blur-sm p-4 overflow-y-auto"
+            onClick={() => setShowCard(false)}
+          >
+            <div
+              className="relative flex flex-col items-center gap-4"
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
                 onClick={() => setShowCard(false)}
-                className="absolute right-4 top-4 rounded-full bg-slate-100 p-3 text-slate-600 hover:bg-slate-200"
+                className="self-end rounded-full bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-[#122D34] shadow-md hover:bg-[#D5EFED]"
                 aria-label="Fechar carteirinha"
               >
-                ✕
+                ✕ Fechar
               </button>
-              <div className="p-6">
-                <h2 className="text-2xl font-semibold text-slate-900 mb-4">Sua carteirinha</h2>
-                {user.carteirinhaUrl.endsWith('.pdf') ? (
-                  <div className="space-y-4">
-                    <p className="text-sm text-slate-600">A carteirinha está disponível como PDF. Abra em uma nova aba para apresentar.</p>
-                    <a href={user.carteirinhaUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-amber-900 px-5 py-3 text-sm font-semibold uppercase tracking-[0.2em] text-white hover:bg-amber-800">
-                      Abrir PDF
-                    </a>
-                  </div>
-                ) : (
-                  <img src={user.carteirinhaUrl} alt="Carteirinha da leitora" className="w-full rounded-3xl border border-slate-200 object-contain" />
-                )}
-              </div>
+              <CarteirinhaDigital
+                dados={
+                  user?.carteirinhaData || {
+                    nome: user?.name || 'Leitora do Clube',
+                    whatsapp: user?.phone || '',
+                    email: user?.email,
+                  }
+                }
+              />
             </div>
           </div>
         )}
-        <footer className="pt-8 text-center">
-          <p className="text-xs text-slate-500">Acesso apenas para usuários logadas.</p>
-        </footer>
       </div>
     </main>
   );

@@ -1,25 +1,77 @@
 import { NextResponse } from 'next/server';
-import { requireAdminOrColaboradora, requireAdmin, requireMember } from '@/lib/auth';
+import { requireAdmin, requireMember } from '@/lib/auth';
 import { db, dbWrite, client } from '@/lib/db';
-import { dicas } from '@/lib/db/schema';
+import { dicas, dicasCurtidas } from '@/lib/db/schema';
 import { eq, desc, sql } from 'drizzle-orm';
 import { notificarLeitoras } from '@/lib/notificacao-email';
+import { analyzeContentModeration } from '@/lib/content-moderation';
+import { concederConchinhas } from '@/lib/conchinhas';
 
 export const dynamic = 'force-dynamic';
 
-type DicaRow = {
-  id: string;
-  categoria: string;
-  titulo: string;
-  descricao: string;      
-  textoCompleto: string | null; 
-  imagem: string | null;
-  createdAt: string;
-};
+export async function ensureDicasSchema() {
+  try {
+    const result = await client.execute("PRAGMA table_info('dicas')");
+    const cols = new Set(
+      Array.isArray(result.rows) ? result.rows.map((row: any) => String(row?.name || '')) : []
+    );
+    if (!cols.has('imagem')) {
+      await client.execute('ALTER TABLE dicas ADD COLUMN imagem text');
+    }
+    if (!cols.has('texto_completo')) {
+      await client.execute('ALTER TABLE dicas ADD COLUMN texto_completo text');
+    }
+    if (!cols.has('icon_name')) {
+      await client.execute("ALTER TABLE dicas ADD COLUMN icon_name text DEFAULT 'BookOpen'");
+    }
+    if (!cols.has('autora_nome')) {
+      await client.execute('ALTER TABLE dicas ADD COLUMN autora_nome text');
+    }
+    if (!cols.has('curtidas')) {
+      await client.execute('ALTER TABLE dicas ADD COLUMN curtidas integer NOT NULL DEFAULT 0');
+    }
+    await client.execute(`
+      CREATE TABLE IF NOT EXISTS dicas_curtidas (
+        id text PRIMARY KEY NOT NULL,
+        dica_id text NOT NULL REFERENCES dicas(id) ON DELETE CASCADE,
+        usuario_email text NOT NULL,
+        created_at integer DEFAULT (unixepoch())
+      )
+    `);
+  } catch {
+    // ignore
+  }
+}
 
 export async function GET(request: Request) {
   try {
+    await ensureDicasSchema();
     const { searchParams } = new URL(request.url);
+    const idParam = searchParams.get('id');
+
+    let likedIds = new Set<string>();
+    try {
+      const member = await requireMember(request);
+      if (member?.email) {
+        const likes = await db
+          .select({ dicaId: dicasCurtidas.dicaId })
+          .from(dicasCurtidas)
+          .where(eq(dicasCurtidas.usuarioEmail, member.email.toLowerCase()));
+        likedIds = new Set(likes.map((l) => l.dicaId));
+      }
+    } catch {
+      // visitante não autenticado
+    }
+
+    if (idParam) {
+      const [row] = await db.select().from(dicas).where(eq(dicas.id, idParam)).limit(1);
+      if (!row) return NextResponse.json(null, { headers: { 'Cache-Control': 'no-store' } });
+      return NextResponse.json(
+        { ...row, curtidas: row.curtidas ?? 0, curtiu: likedIds.has(row.id) },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
     const hasPagination = searchParams.has('page') || searchParams.has('limit');
     const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
     const limit = hasPagination
@@ -32,25 +84,28 @@ export async function GET(request: Request) {
       db.select({ count: sql<number>`cast(count(*) as integer)` }).from(dicas),
     ]);
 
+    const enrichedRows = rows.map((r) => ({
+      ...r,
+      curtidas: r.curtidas ?? 0,
+      curtiu: likedIds.has(r.id),
+    }));
+
     const total = countResult[0]?.count || 0;
     const pages = Math.ceil(total / limit);
 
     if (!hasPagination) {
-      return NextResponse.json(rows, {
-        headers: {
-          'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
-        },
+      return NextResponse.json(enrichedRows, {
+        headers: { 'Cache-Control': 'no-store' },
       });
     }
 
-    return NextResponse.json({
-      data: rows,
-      pagination: { page, limit, total, pages, hasMore: page < pages }
-    }, {
-      headers: {
-        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+    return NextResponse.json(
+      {
+        data: enrichedRows,
+        pagination: { page, limit, total, pages, hasMore: page < pages },
       },
-    });
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (err: any) {
     if (err.message?.includes('column') || err.message?.includes('does not exist')) {
       try {
@@ -73,20 +128,32 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireAdminOrColaboradora();
+    await ensureDicasSchema();
+    const member = await requireMember(request);
     const body = await request.json();
 
-    if (!body.titulo || !body.descricao) {
-      return NextResponse.json({ error: 'Título e descrição (resumo) são obrigatórios' }, { status: 400 });
+    if (!body.titulo?.trim() || !body.descricao?.trim()) {
+      return NextResponse.json({ error: 'Título e resumo são obrigatórios' }, { status: 400 });
+    }
+
+    const moderation = analyzeContentModeration(
+      `${body.titulo} ${body.descricao} ${body.textoCompleto || ''}`
+    );
+    if (moderation.blocked) {
+      return NextResponse.json(
+        { error: 'Publicação bloqueada: identificamos linguagem imprópria.' },
+        { status: 400 }
+      );
     }
 
     const [inserted] = await dbWrite.insert(dicas).values({
-      categoria: body.categoria ?? 'Dicas da Gabi',
-      titulo: body.titulo,
-      descricao: body.descricao,
-      imagem: body.imagem ?? null,
-      textoCompleto: body.textoCompleto ?? null,
+      categoria: body.categoria?.trim() || 'Resenha de Livro',
+      titulo: body.titulo.trim(),
+      descricao: body.descricao.trim(),
+      imagem: body.imagem?.trim() || null,
+      textoCompleto: body.textoCompleto?.trim() || null,
       iconName: body.iconName ?? 'BookOpen',
+      autoraNome: body.autoraNome?.trim() || member.name || 'Leitora do Clube',
     }).returning();
 
     // Notifica leitoras em background (fire-and-forget)
@@ -99,10 +166,19 @@ export async function POST(request: Request) {
       return false;
     });
 
-    return NextResponse.json({ success: true, data: inserted, notificationSent }, { status: 201 });
+    const conchinhas = await concederConchinhas({
+      email: member.email,
+      acao: 'post_blog',
+      descricao: `Publicação no blog: ${body.titulo.trim()}`,
+    });
+
+    return NextResponse.json({ success: true, data: inserted, notificationSent, conchinhas }, { status: 201 });
   } catch (err: any) {
+    if (err?.status === 401 || err?.status === 403) {
+      return NextResponse.json({ error: err.message || 'Faça login para publicar no blog.' }, { status: err.status });
+    }
     console.error('Erro POST /api/dicas:', err);
-    return NextResponse.json({ error: 'Erro ao criar dica' }, { status: 500 });
+    return NextResponse.json({ error: 'Erro ao criar publicação' }, { status: 500 });
   }
 }
 

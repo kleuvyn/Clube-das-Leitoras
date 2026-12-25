@@ -59,12 +59,6 @@ export default async function ResenhaByIdPage({ params }: { params: Promise<{ id
       </header>
 
       <main className="max-w-7xl mx-auto px-6 pt-24">
-        <div className="flex items-center justify-start gap-3 mb-8">
-          <a href="/resenhas" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-black/10 bg-white text-sm font-bold text-[#2C3E50] hover:bg-[#FDFCFB] transition">
-            ← Voltar ao Arquivo
-          </a>
-        </div>
-
         <div className="grid lg:grid-cols-12 gap-16 items-start">
           <aside className="lg:col-span-3 border-r border-black/5 pr-8">
               <SidebarCronologica todas={(todas ?? []) as any} idAtivo={r.id} />

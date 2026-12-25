@@ -4,9 +4,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { Heart, Instagram, MapPin, Sparkles, Star, ArrowUpRight, Mail, Coffee } from "lucide-react";
 
-const rosaGabi = "#B04A5A";
-const pretoJornal = "#000000";
-const cinzaSeda = "#F4F1EE";
+const rosaGabi = "#397F82";
+const pretoJornal = "#17313B";
+const cinzaSeda = "#EFF7F5";
 
 const ANO_FUNDACAO = 2025;
 const ROMANOS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV'];
@@ -16,27 +16,37 @@ export function Footer() {
   const anoRomano = ROMANOS[anoAtual - ANO_FUNDACAO] ?? `${anoAtual - ANO_FUNDACAO + 1}`;
 
   return (
-    <footer className="py-24 relative overflow-hidden font-alice bg-[#F4F1EE] border-t border-black/10">
-      
-      <div className="max-w-7xl mx-auto px-8 relative z-10">
+    <footer className="py-20 relative overflow-hidden font-inter bg-[#E5F4F3] border-t border-[#2E6F73]/15">
+      <svg
+        className="pointer-events-none absolute top-0 left-0 w-full h-16 -translate-y-px opacity-80"
+        viewBox="0 0 1440 80"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M0,0 L1440,0 L1440,28 C1220,70 980,8 720,42 C460,76 220,14 0,48 Z"
+          fill="#F2FAF9"
+        />
+      </svg>
+
+      <div className="w-full px-5 md:px-10 lg:px-14 relative z-10 pt-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-16 md:gap-12">
           
           
           <div className="md:col-span-1 space-y-6">
             <div className="flex items-center space-x-4 group">
-               <div className="relative w-16 h-16">
+               <div className="relative w-24 h-24 shrink-0 rounded-2xl bg-white p-2 border border-[#2E6F73]/15 shadow-xs flex items-center justify-center">
                   <Image
                     src="/logo-clube-leitoras.png" 
                     alt="Logo Clube das Leitoras"
-                    width={64}
-                    height={64}
-                    style={{ width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
-                    className="object-contain drop-shadow-sm group-hover:rotate-12 transition-transform duration-500"
+                    width={84}
+                    height={84}
+                    className="w-full h-full object-contain group-hover:rotate-6 transition-transform duration-500"
                   />
                </div>
                <div className="flex flex-col">
-                 <span className="text-2xl leading-none text-black whitespace-nowrap">
-                    Clube das <span className="italic" style={{ color: rosaGabi }}>Leitoras</span>
+                 <span className="text-2xl font-extrabold leading-none text-[#122D34] whitespace-nowrap">
+                    Clube das <span className="block mt-1" style={{ color: rosaGabi }}>Leitoras</span>
                  </span>
                </div>
             </div>
@@ -67,7 +77,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/dicas" className="text-sm hover:translate-x-1 transition-all font-medium italic text-black">Dicas da Gabi</Link>
+                <Link href="/dicas" className="text-sm hover:translate-x-1 transition-all font-medium italic text-black">A gente falou na roda</Link>
               </li>
               <li>
                 <Link href="/parcerias" className="text-sm hover:translate-x-1 transition-all font-medium italic text-black">Nossas Parcerias</Link>

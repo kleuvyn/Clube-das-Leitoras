@@ -8,9 +8,10 @@ import {
   Loader2, Feather, Lightbulb, Save, PenTool,
   Quote, MessageSquare, Pencil, X,
   Sun, Moon, Music, Flower2, Leaf, Star,
-  BookMarked, PenLine, Glasses, Bookmark
+  BookMarked, PenLine, Glasses, Bookmark, Upload
 } from 'lucide-react';
 import { useAdmin } from '@/lib/admin-context';
+import { uploadFile } from '@/lib/upload-client';
 
 const azulSereno = "var(--page-color)";
 
@@ -33,17 +34,18 @@ const IconMap: any = {
   Bookmark,
 };
 
-const FORM_VAZIO = { categoria: 'Ritual', titulo: '', descricao: '', iconName: 'BookOpen', textoCompleto: '' };
+const FORM_VAZIO = { categoria: 'Resenha de Livro', titulo: '', descricao: '', iconName: 'BookOpen', textoCompleto: '', imagem: '' };
 
 export default function DicasAdmin() {
   const { isAdmin } = useAdmin();
   const [dicas, setDicas] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [uploadingImg, setUploadingImg] = useState(false);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, pages: 0, hasMore: false });
   const limit = 12;
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [tipo, setTipo] = useState<'pilula' | 'coluna'>('pilula');
+  const [tipo, setTipo] = useState<'pilula' | 'coluna'>('coluna');
 
   const [formData, setFormData] = useState(FORM_VAZIO);
 
@@ -73,7 +75,7 @@ export default function DicasAdmin() {
         body: JSON.stringify(formData),
       });
       if (!res.ok) throw new Error();
-      toast.success(editingId ? 'Dica atualizada!' : 'Dica da Gabi publicada com carinho!');
+      toast.success(editingId ? 'Publicação atualizada!' : 'Publicação enviada para A gente falou na roda!');
       setFormData(FORM_VAZIO);
       setEditingId(null);
       loadDados(page);
@@ -88,13 +90,29 @@ export default function DicasAdmin() {
     setEditingId(item.id);
     setTipo(item.textoCompleto ? 'coluna' : 'pilula');
     setFormData({
-      categoria: item.categoria || 'Ritual',
+      categoria: item.categoria || 'Resenha de Livro',
       titulo: item.titulo || '',
       descricao: item.descricao || '',
       iconName: item.iconName || 'BookOpen',
       textoCompleto: item.textoCompleto || '',
+      imagem: item.imagem || '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImg(true);
+    try {
+      const url = await uploadFile(file);
+      setFormData((prev) => ({ ...prev, imagem: url }));
+      toast.success('Imagem enviada com sucesso!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao enviar imagem.');
+    } finally {
+      setUploadingImg(false);
+    }
   };
 
   const handleDelete = async (item: any) => {
@@ -115,9 +133,9 @@ export default function DicasAdmin() {
       <header className="flex justify-between items-center border-b pb-6" style={{ borderColor: `${azulSereno}30` }}>
         <div>
           <h1 className="font-serif text-4xl italic">
-            Coluna da <span style={{ color: azulSereno }}>Gabi</span>
+            Blog da <span style={{ color: azulSereno }}>Gabi</span>
           </h1>
-          <p className="text-slate-500 mt-1 font-medium italic">"Dicas para uma jornada literária com afeto."</p>
+          <p className="text-slate-500 mt-1 font-medium italic">"Resenhas de livros, dicas e conversas com as leitoras."</p>
         </div>
       </header>
 
@@ -213,6 +231,28 @@ export default function DicasAdmin() {
               />
             </div>
 
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold text-slate-400 uppercase ml-2">Capa do Livro / Imagem do Post <span className="normal-case font-normal text-slate-300">(opcional)</span></label>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  value={formData.imagem}
+                  onChange={e => setFormData({ ...formData, imagem: e.target.value })}
+                  placeholder="Cole a URL da imagem ou envie um arquivo..."
+                  className="flex-1 p-4 bg-slate-50 rounded-2xl text-sm outline-none"
+                />
+                <label className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 cursor-pointer text-xs font-bold text-slate-700 transition-colors shrink-0">
+                  {uploadingImg ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                  {uploadingImg ? 'Enviando...' : 'Enviar capa'}
+                  <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                </label>
+              </div>
+              {formData.imagem && (
+                <div className="mt-2 relative w-32 h-44 rounded-xl overflow-hidden border border-slate-200">
+                  <img src={formData.imagem} alt="Preview da capa" className="w-full h-full object-cover" />
+                </div>
+              )}
+            </div>
+
             <div className="space-y-1">
               <label className="text-[10px] font-bold text-slate-400 uppercase ml-2">Resumo do Card <span className="normal-case font-normal text-slate-300">(aparece na listagem)</span></label>
               <textarea 
@@ -277,7 +317,7 @@ export default function DicasAdmin() {
           <div className="p-6 bg-[#F9FBFC] rounded-[2.5rem] border border-slate-100 flex items-center gap-4">
               <MessageSquare className="text-slate-300 shrink-0" size={20} />
               <p className="text-[10px] text-slate-400 italic leading-tight">
-                Suas dicas aparecerão na seção "Dicas da Gabi" com o ícone selecionado.
+                Suas publicações aparecerão na seção "A gente falou na roda" com o ícone selecionado.
               </p>
           </div>
         </aside>

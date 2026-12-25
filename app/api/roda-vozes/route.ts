@@ -2,9 +2,68 @@ import { NextResponse } from 'next/server';
 import { db, dbWrite, client } from '@/lib/db';
 import { rodaVozes, participantesRodaVozes } from '@/lib/db/schema';
 import { eq, desc } from 'drizzle-orm';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdmin, requireMember } from '@/lib/auth';
+import { normalizeDateValue } from '@/lib/utils';
+import { concederConchinhas } from '@/lib/conchinhas';
 
 export const dynamic = 'force-dynamic';
+
+function getMonthKeyBrasilia(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((p) => p.type === 'year')?.value ?? String(date.getFullYear());
+  const month = parts.find((p) => p.type === 'month')?.value ?? String(date.getMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+async function getOrRotateMonthlyRoda() {
+  const currentMonthKey = getMonthKeyBrasilia();
+  const expectedSessionId = `roda-${currentMonthKey}`;
+
+  const ultimaRoda = await db
+    .select()
+    .from(rodaVozes)
+    .orderBy(desc(rodaVozes.createdAt))
+    .limit(1);
+
+  let roda = ultimaRoda[0];
+
+  const isSameMonth = Boolean(
+    roda &&
+      (roda.sessionId === expectedSessionId ||
+        (roda.createdAt && getMonthKeyBrasilia(normalizeDateValue(roda.createdAt)) === currentMonthKey))
+  );
+
+  if (!roda || !isSameMonth) {
+    // Virada de mês: limpa o histórico de participantes da roda anterior
+    await dbWrite.delete(participantesRodaVozes);
+
+    const existingCurrent = await db
+      .select()
+      .from(rodaVozes)
+      .where(eq(rodaVozes.sessionId, expectedSessionId))
+      .limit(1);
+
+    if (existingCurrent[0]) {
+      roda = existingCurrent[0];
+    } else {
+      const insert = await dbWrite
+        .insert(rodaVozes)
+        .values({
+          sessionId: expectedSessionId,
+          titulo: `Roda de Vozes · ${currentMonthKey}`,
+          status: 'ativa',
+        })
+        .returning();
+      roda = insert[0];
+    }
+  }
+
+  return roda;
+}
 
 async function ensureRodaVozesSchema() {
   try {
@@ -44,23 +103,14 @@ export async function GET() {
   try {
     await ensureRodaVozesSchema();
 
-    // Buscar a última roda criada
-    const ultimaRoda = await db
-      .select()
-      .from(rodaVozes)
-      .orderBy(desc(rodaVozes.createdAt))
-      .limit(1);
+    const roda = await getOrRotateMonthlyRoda();
 
-    let roda = ultimaRoda[0];
-
-    if (!roda) {
-      const novaRoda = {
-        sessionId: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        titulo: 'Roda de Vozes',
-        status: 'ativa',
-      };
-      const insert = await dbWrite.insert(rodaVozes).values(novaRoda).returning();
-      roda = insert[0];
+    let isAdmin = false;
+    try {
+      await requireAdmin();
+      isAdmin = true;
+    } catch {
+      isAdmin = false;
     }
 
     const participantes = await db
@@ -71,6 +121,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
+      isAdmin,
       roda,
       participantes: participantes.map((p) => ({
         id: p.id,
@@ -108,23 +159,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const ultimaRoda = await db
-      .select()
-      .from(rodaVozes)
-      .orderBy(desc(rodaVozes.createdAt))
-      .limit(1);
-
-    let roda = ultimaRoda[0];
-
-    if (!roda) {
-      const novaRoda = {
-        sessionId: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        titulo: 'Roda de Vozes',
-        status: 'ativa',
-      };
-      const insert = await dbWrite.insert(rodaVozes).values(novaRoda).returning();
-      roda = insert[0];
-    }
+    const roda = await getOrRotateMonthlyRoda();
 
     if (roda.status !== 'ativa') {
       return NextResponse.json(
@@ -133,13 +168,28 @@ export async function POST(request: Request) {
       );
     }
 
-    // Contar participantes existentes para definir a ordem
-    const countResult = await db
+    // Verificar se o mesmo nome já está inscrito na roda atual
+    const existingList = await db
       .select()
       .from(participantesRodaVozes)
       .where(eq(participantesRodaVozes.rodaId, roda.id));
 
-    const ordem = countResult.length + 1;
+    const nomeNormalizado = nome.trim().toLowerCase();
+    const jaInscrito = existingList.some(
+      (p) => (p.nome || '').trim().toLowerCase() === nomeNormalizado
+    );
+
+    if (jaInscrito) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Este nome já está inscrito na roda. É permitida apenas 1 inscrição por participante.',
+        },
+        { status: 409 }
+      );
+    }
+
+    const ordem = existingList.length + 1;
 
     // Adicionar participante
     const novoParticipante = {
@@ -157,6 +207,19 @@ export async function POST(request: Request) {
       .returning();
 
     const participante = result[0];
+
+    try {
+      const member = await requireMember(request);
+      if (member?.email) {
+        await concederConchinhas({
+          email: member.email,
+          acao: 'roda_vozes',
+          descricao: 'Participação na Roda de Vozes',
+        });
+      }
+    } catch {
+      // Usuária não autenticada por cookie não recebe conchinhas
+    }
 
     return NextResponse.json({
       success: true,

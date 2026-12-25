@@ -4,11 +4,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { uploadFile } from '@/lib/upload-client';
 import { Button } from '@/components/ui/button';
 import { Camera, Phone, User, Loader2, CheckCircle2, X } from 'lucide-react';
+import { AquaHeader } from '@/components/AquaHeader';
+import { CarteirinhaDigital, type CarteirinhaDados } from '@/components/CarteirinhaDigital';
 
 type User = {
   email: string;
   name?: string | null;
   carteirinhaUrl?: string | null;
+  carteirinhaData?: CarteirinhaDados | null;
 };
 
 export default function CarteirinhaPage() {
@@ -164,213 +167,170 @@ export default function CarteirinhaPage() {
 
   return (
     <div
-      className="min-h-screen text-[#4A443F] font-alice pb-32 relative overflow-hidden"
-      style={{ background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')` }}
+      className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden"
+      style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}
     >
-      <main className="max-w-5xl mx-auto px-6">
-        <header className="max-w-5xl mx-auto pt-32 pb-24 px-6 text-center border-b border-black/5">
-          <div className="flex items-center justify-center gap-4 mb-8 opacity-40">
-            <div className="h-px w-10 bg-black" />
-            <span className="text-[10px] font-bold uppercase tracking-[0.6em] text-black italic">Carteirinha oficial</span>
-            <div className="h-px w-10 bg-black" />
-          </div>
-          <h1 className="text-7xl md:text-[100px] text-[#2C3E50] tracking-tighter leading-[0.8] mb-10 drop-shadow-sm">
-            Carteirinha<br />
-            <span className="italic text-rosa-gabi font-light">Clube das Leitoras</span>
-          </h1>
-          <div className="max-w-3xl mx-auto text-left border-t border-black/10 pt-10">
-            <div className="grid gap-8 md:grid-cols-2">
-              <p className="text-base leading-relaxed opacity-60 text-black italic">
-                A carteirinha oficial é a sua chave de acesso aos debates literários. Mais do que um documento de identificação, ela é o símbolo da sua presença na nossa comunidade.
-              </p>
-              <p className="text-base leading-relaxed opacity-60 text-black italic">
-                Apresente-a para ter acesso à sala da biblioteca e garantir o seu lugar nas rodas de leitura e encontros especiais do Clube das Leitoras.
-              </p>
-            </div>
-          </div>
-        </header>
+      <AquaHeader
+        eyebrow="CARTEIRINHA OFICIAL · BRASÍLIA"
+        badge="Identificação do Clube"
+        title="Carteirinha"
+        highlight="Clube das Leitoras"
+        description="A carteirinha oficial é a sua chave de acesso aos debates literários e símbolo da sua presença na nossa comunidade."
+      />
 
-        <div className="grid gap-10 lg:grid-cols-[1.6fr_0.9fr] items-start">
+      <main className="w-full px-5 md:px-10 lg:px-14">
+
+        <div className="grid gap-8 lg:grid-cols-[1.5fr_0.9fr] items-start">
           <section className="space-y-8">
-            {user?.carteirinhaUrl ? (
-              <div className="rounded-[3rem] border border-amber-200 bg-amber-50 p-10 shadow-sm">
-                <div className="flex items-center gap-4 mb-6">
-                  <div className="rounded-3xl bg-[#F7E8E6] p-4 shadow-sm">
-                    <CheckCircle2 size={24} className="text-rosa-gabi" />
-                  </div>
-                  <div>
-                    <h2 className="text-3xl font-semibold text-slate-900">Sua carteirinha está disponível</h2>
-                    <p className="mt-3 text-sm italic opacity-60 text-slate-600 leading-relaxed">
-                      Apresente esse cartão ao segurança sempre que precisar entrar na sala.
-                    </p>
+            {(user?.carteirinhaData || user?.carteirinhaUrl) ? (
+              <div className="rounded-3xl border border-[#2E6F73]/20 bg-white p-6 md:p-10 shadow-[0_14px_40px_rgba(46,111,115,0.08)] space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#122D34]/10 pb-5">
+                  <div className="flex items-center gap-3.5">
+                    <div className="rounded-2xl bg-[#D5EFED] p-3 text-[#2E6F73]">
+                      <CheckCircle2 size={22} />
+                    </div>
+                    <div>
+                      <h2 className="text-xl md:text-2xl font-extrabold text-[#122D34]">Sua carteirinha está pronta</h2>
+                      <p className="text-xs md:text-sm text-[#122D34]/65">
+                        Apresente este cartão digital na entrada da biblioteca.
+                      </p>
+                    </div>
                   </div>
                 </div>
-                <div className="rounded-4xl border border-slate-200 bg-white p-6">
-                  {user.carteirinhaUrl.endsWith('.pdf') ? (
-                    <div className="space-y-5 text-sm text-slate-700">
-                      <p className="font-semibold">Carteirinha pronta em PDF</p>
-                      <a
-                        href={user.carteirinhaUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-2 rounded-full bg-rosa-gabi px-5 py-3 text-sm font-semibold uppercase tracking-[0.2em] text-white hover:bg-[#8C3A3F]"
-                      >
-                        Abrir carteirinha
-                      </a>
-                      <p className="text-xs text-slate-500">Abre em nova aba para apresentar ao segurança.</p>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={toggleCard}
-                      className="group w-full rounded-4xl border border-slate-200 overflow-hidden"
-                    >
-                      <img
-                        src={user.carteirinhaUrl}
-                        alt="Carteirinha da leitora"
-                        className="w-full rounded-4xl border border-slate-200 object-cover transition-transform duration-300 group-hover:scale-[1.01]"
-                      />
-                      <div className="pointer-events-none mt-4 text-sm text-slate-500 text-center uppercase tracking-[0.2em]">
-                        Toque para apresentar em tela cheia
-                      </div>
-                    </button>
-                  )}
+
+                <div className="py-2 flex justify-center">
+                  <CarteirinhaDigital
+                    dados={
+                      user?.carteirinhaData || {
+                        nome: user?.name || 'Leitora do Clube',
+                        email: user?.email,
+                      }
+                    }
+                    onExpand={openCard}
+                  />
                 </div>
               </div>
             ) : (
               <>
-                <div className="rounded-[3rem] border border-black/5 bg-white p-10 shadow-sm">
-                  <div className="flex items-start gap-4 mb-6">
-                    <div className="rounded-3xl bg-[#F7E8E6] p-4 shadow-sm">
-                      <Camera size={24} className="text-rosa-gabi" />
+                <div className="rounded-3xl border border-[#2E6F73]/15 bg-white p-6 md:p-8 shadow-sm">
+                  <div className="flex items-start gap-4 mb-5">
+                    <div className="rounded-2xl bg-[#D5EFED] p-3 text-[#2E6F73]">
+                      <Camera size={22} />
                     </div>
                     <div>
-                      <h2 className="text-3xl font-semibold text-slate-900">O que precisamos receber</h2>
-                      <p className="mt-3 text-sm italic opacity-60 text-slate-600 leading-relaxed">
-                        Para produzir a sua carteirinha com cuidado, precisamos de algumas informações simples.
+                      <h2 className="text-xl md:text-2xl font-extrabold text-[#122D34]">O que precisamos receber</h2>
+                      <p className="mt-1 text-sm text-[#122D34]/65">
+                        Assim que sua solicitação for aprovada, sua carteirinha será gerada automaticamente com a nova arte oficial.
                       </p>
                     </div>
                   </div>
-                  <div className="grid gap-6 md:grid-cols-2">
-                    <ul className="space-y-3 text-sm text-slate-600">
-                      <li>• Foto para identificação na carteirinha</li>
-                      <li>• Nome completo</li>
-                    </ul>
-                    <ul className="space-y-3 text-sm text-slate-600">
-                      <li>• E-mail para contato e confirmação</li>
-                      <li>• WhatsApp — o mesmo número que consta no grupo</li>
-                    </ul>
-                  </div>
-                  <div className="mt-8 border-t border-black/5 pt-6">
-                    <h3 className="text-base font-semibold text-slate-900 uppercase tracking-[0.3em]">Dados solicitados</h3>
-                    <ul className="mt-4 space-y-2 text-sm text-slate-600">
-                      <li>• Nome completo</li>
-                      <li>• E-mail</li>
-                      <li>• WhatsApp</li>
-                      <li>• Foto</li>
-                    </ul>
+                  <div className="grid gap-3 md:grid-cols-2 text-sm text-[#122D34]/80 pt-4 border-t border-[#122D34]/10">
+                    <div>• Foto para identificação na carteirinha</div>
+                    <div>• Nome completo</div>
+                    <div>• E-mail para contato e confirmação</div>
+                    <div>• WhatsApp — o mesmo número do grupo</div>
                   </div>
                 </div>
 
                 {!isLogged ? (
-                  <div className="rounded-[3rem] border border-amber-200 bg-amber-50 p-10 shadow-sm">
-                    <h2 className="text-2xl font-semibold text-slate-900">Acesso reservado</h2>
-                    <p className="mt-4 text-sm leading-7 text-slate-700">
+                  <div className="rounded-3xl border border-[#2E6F73]/20 bg-[#86C7C6]/35 p-6 md:p-8 shadow-sm space-y-4">
+                    <h2 className="text-xl font-extrabold text-[#122D34]">Acesso reservado</h2>
+                    <p className="text-sm text-[#122D34]/80">
                       Este pedido só pode ser feito por quem já tem cadastro no Clube das Leitoras.
                     </p>
                     <a
                       href="/login"
-                      className="mt-8 inline-flex items-center justify-center rounded-full bg-rosa-gabi px-8 py-3 text-sm font-semibold uppercase tracking-[0.2em] text-white hover:bg-[#8C3A3F] transition-all"
+                      className="inline-flex items-center justify-center rounded-full bg-[#122D34] hover:bg-[#2E6F73] px-7 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-white transition-colors"
                     >
                       Entrar no Clube
                     </a>
                   </div>
                 ) : (
-                  <form onSubmit={handleSubmit} className="space-y-6 rounded-[3rem] border border-black/5 bg-white p-10 shadow-sm">
-                    <div className="space-y-2">
-                      <label className="text-[11px] uppercase tracking-[0.3em] text-slate-500">Nome completo</label>
-                      <div className="rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3">
+                  <form onSubmit={handleSubmit} className="space-y-5 rounded-3xl border border-[#2E6F73]/15 bg-white p-6 md:p-8 shadow-sm">
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">Nome completo</label>
+                      <div className="rounded-2xl border border-[#2E6F73]/20 bg-[#F2FAF9] px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <User size={18} className="text-slate-400" />
+                          <User size={17} className="text-[#2E6F73]" />
                           <input
                             value={nome}
                             onChange={(event) => setNome(event.target.value)}
                             placeholder="Seu nome completo"
-                            className="w-full bg-transparent text-sm outline-none"
+                            className="w-full bg-transparent text-sm text-[#122D34] outline-none"
                           />
                         </div>
                       </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <label className="text-[11px] uppercase tracking-[0.3em] text-slate-500">E-mail</label>
-                      <div className="rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">E-mail</label>
+                      <div className="rounded-2xl border border-[#2E6F73]/20 bg-[#F2FAF9] px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <User size={18} className="text-slate-400" />
+                          <User size={17} className="text-[#2E6F73]" />
                           <input
                             type="email"
                             value={email}
                             onChange={(event) => setEmail(event.target.value)}
                             placeholder="seu@email.com"
-                            className="w-full bg-transparent text-sm outline-none"
+                            className="w-full bg-transparent text-sm text-[#122D34] outline-none"
                           />
                         </div>
                       </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <label className="text-[11px] uppercase tracking-[0.3em] text-slate-500">WhatsApp</label>
-                      <div className="rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">WhatsApp</label>
+                      <div className="rounded-2xl border border-[#2E6F73]/20 bg-[#F2FAF9] px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <Phone size={18} className="text-slate-400" />
+                          <Phone size={17} className="text-[#2E6F73]" />
                           <input
                             value={whatsapp}
                             onChange={(event) => setWhatsapp(event.target.value)}
                             placeholder="(61) 9 9999-9999"
-                            className="w-full bg-transparent text-sm outline-none"
+                            className="w-full bg-transparent text-sm text-[#122D34] outline-none"
                           />
                         </div>
                       </div>
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-[11px] uppercase tracking-[0.3em] text-slate-500">Foto</label>
-                      <div className="rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3">
+                      <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">Foto</label>
+                      <div className="rounded-2xl border border-[#2E6F73]/20 bg-[#F2FAF9] px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <Camera size={18} className="text-slate-400" />
+                          <Camera size={17} className="text-[#2E6F73]" />
                           <input
                             ref={inputRef}
                             type="file"
                             accept="image/*"
                             onChange={handleFotoChange}
-                            className="w-full text-sm text-slate-700 file:mr-4 file:rounded-full file:border-0 file:bg-[#F7E8E6] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[#8C4C4A]"
+                            className="w-full text-sm text-[#122D34] file:mr-4 file:rounded-full file:border-0 file:bg-[#D5EFED] file:px-4 file:py-2 file:text-xs file:font-bold file:text-[#2E6F73]"
                           />
                         </div>
                       </div>
                       {uploading && (
-                        <div className="text-sm text-slate-500 flex items-center gap-2">
+                        <div className="text-sm text-[#2E6F73] flex items-center gap-2">
                           <Loader2 className="animate-spin" size={16} /> Enviando foto...
                         </div>
                       )}
                       {fotoUrl && (
-                        <div className="rounded-3xl overflow-hidden border border-slate-200">
+                        <div className="rounded-2xl overflow-hidden border border-[#2E6F73]/20 max-w-xs">
                           <img src={fotoUrl} alt="Prévia da foto" className="w-full h-auto object-cover" />
                         </div>
                       )}
                       {fotoUrl && (
-                        <div className="mt-3 grid gap-3">
+                        <div className="mt-2 flex flex-wrap gap-2">
                           <Button
                             type="button"
                             onClick={handleDownloadPhoto}
-                            className="w-full justify-center rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold uppercase tracking-[0.2em] text-white hover:bg-slate-700"
+                            className="rounded-full bg-[#122D34] px-5 py-2.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white hover:bg-[#2E6F73]"
                           >
-                            Baixar foto da carteirinha
+                            Baixar foto
                           </Button>
                           <Button
                             type="button"
                             variant="secondary"
                             onClick={handleClearFoto}
-                            className="w-full justify-center rounded-full bg-slate-100 text-slate-700 px-6 py-3 text-sm font-semibold uppercase tracking-[0.2em] hover:bg-slate-200"
+                            className="rounded-full bg-[#F2FAF9] text-[#122D34] px-5 py-2.5 text-[10px] font-bold uppercase tracking-[0.2em] hover:bg-[#D5EFED]"
                           >
                             Remover foto
                           </Button>
@@ -379,12 +339,12 @@ export default function CarteirinhaPage() {
                     </div>
 
                     {error && (
-                      <div className="rounded-3xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                      <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                         {error}
                       </div>
                     )}
                     {success && (
-                      <div className="rounded-3xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
                         {success}
                       </div>
                     )}
@@ -392,7 +352,7 @@ export default function CarteirinhaPage() {
                     <Button
                       type="submit"
                       disabled={sending || uploading}
-                      className="w-full justify-center rounded-full bg-rosa-gabi px-6 py-4 text-sm font-bold uppercase tracking-[0.25em] text-white hover:bg-[#8C3A3F] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="w-full justify-center rounded-full bg-[#2E6F73] px-6 py-4 text-xs font-bold uppercase tracking-[0.22em] text-white hover:bg-[#122D34] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {sending ? 'Enviando...' : 'Enviar solicitação'}
                     </Button>
@@ -402,64 +362,52 @@ export default function CarteirinhaPage() {
             )}
           </section>
 
-          <aside className="space-y-6 rounded-[3rem] border border-black/5 bg-white p-10 shadow-sm">
+          <aside className="space-y-5 rounded-3xl border border-[#2E6F73]/15 bg-white p-6 md:p-8 shadow-sm">
             <div>
-              <div className="flex items-center gap-3 text-rosa-gabi">
-                <CheckCircle2 size={24} />
-                <h2 className="text-xl font-semibold">Por que solicitamos essas informações?</h2>
+              <div className="flex items-center gap-2.5 text-[#2E6F73]">
+                <CheckCircle2 size={20} />
+                <h2 className="text-lg font-extrabold text-[#122D34]">Sobre a Carteirinha</h2>
               </div>
-              <p className="mt-4 text-sm italic opacity-60 leading-7 text-slate-600">
-                Essas informações ajudam a curadoria a produzir, confirmar e entregar sua carteirinha com mais cuidado. Após aprovação, ela ficará disponível no seu perfil para apresentação.
+              <p className="mt-3 text-sm leading-relaxed text-[#122D34]/75">
+                Assim que a curadoria aprovar sua solicitação, sua carteirinha é gerada automaticamente com a nova arte oficial e fica pronta aqui e no seu perfil.
               </p>
             </div>
-            <ul className="space-y-3 text-sm text-slate-600">
+            <ul className="space-y-2.5 text-sm text-[#122D34]/80 pt-3 border-t border-[#122D34]/10">
               <li>• A carteirinha é obrigatória para participação nas rodas de leitura.</li>
               <li>• Somente participantes cadastradas poderão acessar a sala da biblioteca durante os encontros.</li>
-              <li>• A carteirinha é personalizada e serve como identificação no clube.</li>
-              <li>• O contato e a confirmação do envio serão feitos por e-mail.</li>
+              <li>• A carteirinha é personalizada e serve como identificação oficial no clube.</li>
+              <li>• A carteirinha é 100% virtual e pode ser apresentada em tela cheia (frente e verso) diretamente pelo site.</li>
             </ul>
           </aside>
         </div>
       </main>
 
-      {showCard && user?.carteirinhaUrl && (
+      {showCard && (user?.carteirinhaData || user?.carteirinhaUrl) && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 overflow-hidden"
+          className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#122D34]/90 backdrop-blur-md p-4 overflow-y-auto"
           onClick={closeCard}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              closeCard();
-            }
-          }}
-          aria-label="Fechar visualização da carteirinha"
         >
-          <div className="relative flex-none transition-all duration-700 ease-out flex items-center justify-center"
-            style={{
-              width: '100vh',
-              height: '100vw',
-              transform: cardExpanded ? 'rotate(90deg) scale(1.05)' : 'rotate(0deg) scale(0.5)',
-              transformOrigin: 'center center',
-              opacity: cardExpanded ? 1 : 0,
-            }}
+          <div
+            className={`relative flex flex-col items-center gap-4 transition-all duration-300 ${
+              cardExpanded ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+            }`}
+            onClick={(e) => e.stopPropagation()}
           >
-            <img 
-               src={user.carteirinhaUrl} 
-               alt="Carteirinha da leitora" 
-               className="w-[95%] h-[95%] max-w-none object-contain rounded-xl shadow-2xl" 
-            />
-            
             <button
               type="button"
               onClick={closeCard}
-              className="absolute left-8 top-8 z-50 inline-flex h-14 w-14 items-center justify-center rounded-full bg-white/10 backdrop-blur-md text-white border border-white/20 hover:bg-white/30 transition-colors"
-              aria-label="Fechar"
-              style={{ transform: 'rotate(-90deg)' }}
+              className="self-end inline-flex items-center gap-2 rounded-full bg-white text-[#122D34] px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] shadow-lg hover:bg-[#D5EFED]"
             >
-              <X size={28} />
+              <X size={15} /> Fechar
             </button>
+            <CarteirinhaDigital
+              dados={
+                user?.carteirinhaData || {
+                  nome: user?.name || 'Leitora do Clube',
+                  email: user?.email,
+                }
+              }
+            />
           </div>
         </div>
       )}

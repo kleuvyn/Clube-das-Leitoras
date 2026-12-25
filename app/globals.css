@@ -2,18 +2,22 @@
 @import "tw-animate-css";
 
 @theme {
-  
-  --font-alice: "Alice", serif;
-  --font-geist: "Geist", sans-serif;
+  --font-alice: var(--font-jakarta), sans-serif;
+  --font-geist: var(--font-dm-sans), sans-serif;
+  --font-inter: var(--font-dm-sans), sans-serif;
 
-  
-  --color-rosa-gabi: #B04D4A;
-  --color-azul-curadoria: #5B7C99;
-  --color-preto-jornal: #000000;
-  --color-bege-papel: #F9F7F2;
-  
-  
-  --color-border: rgba(0, 0, 0, 0.1);
+  --color-rosa-gabi: #2E6F73;
+  --color-azul-curadoria: #2E6F73;
+  --color-preto-jornal: #122D34;
+  --color-bege-papel: #F2FAF9;
+  --color-aqua-splash: #86C7C6;
+  --color-aqua-light: #D5EFED;
+  --color-aqua-pale: #F2FAF9;
+  --color-aqua-deep: #2E6F73;
+  --color-aqua-ink: #122D34;
+  --color-beach-sand: #F7F1E6;
+
+  --color-border: rgba(18, 45, 52, 0.12);
 }
 
 @layer base {
@@ -24,18 +28,15 @@
   body {
     min-height: 100dvh;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    background-color: #F9F7F2;
-    color: #000000;
+    background-color: #F2FAF9;
+    color: #122D34;
     overflow-x: hidden;
-    
+
     @apply font-(--font-geist) min-h-screen relative;
-    
-    background-image: 
-      linear-gradient(rgba(249, 247, 242, 0.96), rgba(249, 247, 242, 0.96)),
-      url('https://www.transparenttextures.com/patterns/fabric-of-squares.png');
-    background-repeat: repeat;
-    background-position: top left;
-    background-size: 220px;
+
+    background-image:
+      radial-gradient(circle at 92% 6%, rgba(134, 199, 198, 0.22) 0 10rem, transparent 10.1rem),
+      radial-gradient(circle at 6% 72%, rgba(213, 239, 237, 0.45) 0 8rem, transparent 8.1rem);
   }
 
   img,
@@ -47,7 +48,7 @@
   }
 
   h1, h2, h3, h4, .font-alice {
-    @apply font-(--font-alice);
+    font-family: var(--font-jakarta), sans-serif;
   }
 
   
@@ -84,6 +85,6 @@
 }
 
 ::selection {
-  background-color: #B04D4A;
-  color: white;
+  background-color: #77C4C3;
+  color: #17313B;
 }

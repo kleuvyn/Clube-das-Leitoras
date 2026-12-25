@@ -6,6 +6,7 @@ import {
   Star, ArrowLeft, X, CheckCircle2, PencilLine, Heart 
 } from "lucide-react";
 import { uploadFile } from '@/lib/upload-client';
+import { AquaHeader } from '@/components/AquaHeader';
 
 // Definições de Estilo Editorial do Clube
 const rosaPrincipal = "#C47E8A";
@@ -66,6 +67,15 @@ export default function EscritorasPage() {
   const [solBio, setSolBio] = useState('');
   const [solEnviando, setSolEnviando] = useState(false);
   const [solEnviado, setSolEnviado] = useState(false);
+  const [destaqueIdx, setDestaqueIdx] = useState(0);
+
+  useEffect(() => {
+    if (escritoras.length <= 1 || ativa) return;
+    const timer = window.setInterval(() => {
+      setDestaqueIdx((prev) => (prev + 1) % escritoras.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [escritoras.length, ativa]);
 
   useEffect(() => {
     async function carregar() {
@@ -142,98 +152,106 @@ export default function EscritorasPage() {
   /* ─── VISTA DETALHE (Quando clica em um livro) ─── */
   if (ativa) {
     return (
-      <div className="min-h-screen font-serif pb-40 relative animate-in fade-in duration-500" style={bgStyle}>
-        <header className="max-w-7xl mx-auto pt-32 lg:pt-40 pb-8 px-6 relative z-10">
+      <div className="min-h-screen pb-24 pt-20 lg:pt-24 relative animate-in fade-in duration-500" style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}>
+        <div className="w-full px-5 md:px-10 lg:px-14 pb-6 relative z-10">
           <button
             onClick={() => setAtiva(null)}
-            className="group flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.3em] opacity-50 hover:opacity-100 transition-all cursor-pointer relative z-20"
+            className="inline-flex items-center gap-2 rounded-full bg-white border border-[#2E6F73]/20 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#2E6F73] hover:bg-[#D5EFED] transition-colors cursor-pointer"
           >
-            <ArrowLeft size={14} className="group-hover:-translate-x-1 transition-transform" /> 
-            Voltar ao Acervo
+            <ArrowLeft size={14} /> 
+            Voltar ao Palco Literário
           </button>
-        </header>
+        </div>
 
-        <main className="max-w-7xl mx-auto px-6 relative z-10">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+        <main className="w-full px-5 md:px-10 lg:px-14 relative z-10">
+          <div className="grid lg:grid-cols-12 gap-8 items-start">
             
-            <aside className="hidden lg:block lg:col-span-2 sticky top-10 space-y-2 border-l border-black/5 pl-6">
-              <p className="text-[9px] font-bold uppercase tracking-[0.3em] opacity-30 mb-8">Outras Obras</p>
-              {escritoras.map(e => (
-                <button
-                  key={e.id}
-                  onClick={() => { setAtiva(e); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className={`w-full text-left py-3 border-b border-black/5 transition-all ${ativa.id === e.id ? 'translate-x-2' : 'opacity-40 hover:opacity-70'}`}
-                >
-                  <span className="text-[10px] italic block" style={{ color: ativa.id === e.id ? rosaPrincipal : 'inherit' }}>
-                    {e.livroTitulo}
-                  </span>
-                  <span className="text-[8px] uppercase tracking-widest opacity-60">por {e.nome}</span>
-                </button>
-              ))}
+            <aside className="hidden lg:block lg:col-span-3 bg-white rounded-3xl border border-[#2E6F73]/15 p-5 sticky top-24 space-y-3 shadow-sm">
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73] border-b border-[#122D34]/10 pb-2.5">
+                Outras Obras no Palco
+              </p>
+              <div className="space-y-1.5 max-h-[65vh] overflow-y-auto pr-1">
+                {escritoras.map(e => (
+                  <button
+                    key={e.id}
+                    onClick={() => { setAtiva(e); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl transition-all ${
+                      ativa.id === e.id
+                        ? 'bg-[#86C7C6]/45 border border-[#2E6F73]/25'
+                        : 'hover:bg-[#F2FAF9] border border-transparent'
+                    }`}
+                  >
+                    <span className="text-xs font-extrabold block text-[#122D34] leading-snug">
+                      {e.livroTitulo}
+                    </span>
+                    <span className="text-[10px] font-medium text-[#2E6F73]">por {e.nome}</span>
+                  </button>
+                ))}
+              </div>
             </aside>
 
-            <article className="lg:col-span-10 space-y-10">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                   <div className="h-[1px] w-8 bg-black/20" />
-                   <span className="text-[10px] font-bold uppercase tracking-[0.4em] opacity-40">{ativa.genero || "Literatura"}</span>
-                </div>
-                <h2 className="text-4xl md:text-5xl lg:text-6xl text-[#2C3E50] font-light leading-tight">
+            <article className="lg:col-span-9 bg-white rounded-3xl border border-[#2E6F73]/15 p-6 md:p-10 shadow-[0_14px_40px_rgba(46,111,115,0.06)] space-y-8">
+              <div className="space-y-3 border-b border-[#122D34]/10 pb-6">
+                <span className="inline-block text-[10px] font-bold uppercase tracking-[0.22em] px-3.5 py-1.5 rounded-full bg-[#86C7C6] text-[#122D34]">
+                  {ativa.genero || "Literatura"}
+                </span>
+                <h2 className="text-3xl md:text-4xl lg:text-5xl text-[#122D34] font-extrabold tracking-tight leading-tight">
                   {ativa.livroTitulo}
                 </h2>
+                <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#2E6F73]">
+                  por {ativa.nome}
+                </p>
               </div>
 
-              <div className="prose prose-slate max-w-none">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
                 {ativa.capaUrl && (
-                  <div className="float-left mr-8 mb-4 relative">
-                    <div className="bg-white p-3 shadow-[20px_20px_60px_rgba(0,0,0,0.1)] border border-black/5 -rotate-2 transform transition-transform hover:rotate-0 duration-700">
-                      <img src={ativa.capaUrl} alt={ativa.livroTitulo} className="max-w-full h-auto w-[180px] md:w-[240px] rounded-sm object-cover" />
+                  <div className="md:col-span-4">
+                    <div className="p-3.5 bg-[#E2F3F1] rounded-2xl max-w-[16rem] mx-auto md:mx-0">
+                      <img src={ativa.capaUrl} alt={ativa.livroTitulo} className="w-full aspect-3/4 rounded-xl object-cover shadow-md" />
                     </div>
                   </div>
                 )}
 
-                {ativa.sinopse && (
-                  <div className="mb-8 text-justify">
-                    <h4 className="text-[10px] font-bold uppercase tracking-widest opacity-30 pt-2 mb-4">Introdução ao Livro</h4>
-                    <p className="text-lg leading-relaxed text-slate-700 italic">{ativa.sinopse}</p>
-                  </div>
-                )}
+                <div className={ativa.capaUrl ? "md:col-span-8 space-y-6" : "md:col-span-12 space-y-6"}>
+                  {ativa.sinopse && (
+                    <div className="space-y-2">
+                      <h4 className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">Sobre a Obra</h4>
+                      <p className="text-sm md:text-base leading-relaxed text-[#122D34]/90">{ativa.sinopse}</p>
+                    </div>
+                  )}
 
-                <div className="clear-both"></div>
+                  {ativa.bio && (
+                    <div className="relative p-6 rounded-2xl bg-[#F7F1E6]/85 border-l-4 border-[#2E6F73] space-y-2">
+                      <h4 className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">Sobre a Autora</h4>
+                      <p className="text-sm md:text-base leading-relaxed text-[#122D34]/90">
+                        {ativa.bio}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
 
-                {ativa.bio && (
-                  <div className="relative p-10 bg-black/5 border-l-4 rounded-r-xl mt-12" style={{ borderColor: rosaPrincipal }}>
-                    <Quote size={24} className="absolute -top-3 -left-3 opacity-20" style={{ color: rosaPrincipal }} />
-                    <h4 className="text-[10px] font-bold uppercase tracking-widest opacity-30 mb-4">Sobre a Autora</h4>
-                    <p className="text-xl italic leading-relaxed text-slate-800 text-justify">
-                      {ativa.bio}
-                    </p>
-                  </div>
-                )}
-
-                <div className="flex flex-col md:flex-row items-center justify-between gap-6 mt-16 p-8 bg-white/50 backdrop-blur-sm border border-black/5 rounded-3xl shadow-sm">
-                  <div>
-                    <span className="text-[9px] font-bold uppercase tracking-widest opacity-40 block mb-2">Autoria</span>
-                    <p className="flex items-center gap-2 font-medium text-xl"><Feather size={18} style={{ color: rosaPrincipal }}/> {ativa.nome}</p>
-                    {ativa.instagram && (
-                      <a href={`https://instagram.com/${ativa.instagram.replace('@', '')}`} target="_blank" className="flex items-center gap-2 text-sm opacity-60 hover:opacity-100 transition-opacity mt-2">
-                        <Instagram size={14} /> @{ativa.instagram.replace('@', '')}
-                      </a>
-                    )}
-                  </div>
-                  
-                  {ativa.linkCompra && (
-                    <a
-                      href={ativa.linkCompra}
-                      target="_blank"
-                      className="flex items-center justify-center gap-3 px-10 py-5 rounded-2xl text-white text-[11px] font-bold uppercase tracking-[0.2em] transition-transform hover:scale-[1.02] active:scale-95 shadow-lg shadow-rose-900/10"
-                      style={{ backgroundColor: rosaPrincipal }}
-                    >
-                      <ShoppingCart size={16} /> Adquirir Obra
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-5 p-6 bg-[#F2FAF9] border border-[#2E6F73]/15 rounded-2xl">
+                <div>
+                  <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#2E6F73] block mb-1">Autoria</span>
+                  <p className="flex items-center gap-2 font-extrabold text-lg text-[#122D34]"><Feather size={16} className="text-[#2E6F73]" /> {ativa.nome}</p>
+                  {ativa.instagram && (
+                    <a href={`https://instagram.com/${ativa.instagram.replace('@', '')}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2E6F73] hover:underline mt-1">
+                      <Instagram size={13} /> @{ativa.instagram.replace('@', '')}
                     </a>
                   )}
                 </div>
-
+                
+                {ativa.linkCompra && (
+                  <a
+                    href={ativa.linkCompra}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-[#122D34] hover:bg-[#2E6F73] text-white text-[10px] font-bold uppercase tracking-[0.22em] transition-colors"
+                  >
+                    <ShoppingCart size={15} /> Adquirir Obra
+                  </a>
+                )}
               </div>
             </article>
 
@@ -245,74 +263,182 @@ export default function EscritorasPage() {
 
   /* ─── VISTA LISTA PRINCIPAL ─── */
   return (
-    <div className="min-h-screen font-serif pb-40 relative" style={bgStyle}>
-      <header className="max-w-6xl mx-auto pt-32 pb-20 px-6 text-center">
-        <div className="flex items-center justify-center gap-6 mb-10 opacity-30">
-          <div className="h-[1px] w-12 bg-black" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.5em]">Brasília • Acervo Literário</span>
-          <div className="h-[1px] w-12 bg-black" />
-        </div>
-        <h1 className="text-7xl md:text-8xl text-[#4A3F35] tracking-tighter leading-none mb-8">
-          Escritoras <span className="italic font-light" style={{ color: rosaPrincipal }}>do Clube</span>
-        </h1>
-        <p className="max-w-2xl mx-auto text-lg italic opacity-50 leading-relaxed border-t border-black/5 pt-8">
-          "Um refúgio para as vozes que florescem no papel. Aqui celebramos as mulheres do nosso clube que transformam sentimentos em literatura."
-        </p>
-      </header>
+    <div className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden" style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}>
+      <AquaHeader
+        eyebrow="BRASÍLIA · PALCO LITERÁRIO DO CLUBE"
+        badge="Autoras da Nossa Comunidade"
+        title="Escritoras"
+        highlight="do Clube"
+        description="Um palco especial para as leitoras e autoras que participam do clube e transformam sentimentos em literatura."
+        meta={`${escritoras.length} obras em cartaz`}
+      />
 
-      <main className="max-w-7xl mx-auto px-6">
+      <main className="w-full px-5 md:px-10 lg:px-14 space-y-12">
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-40 gap-4 opacity-30">
-            <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: `${rosaPrincipal} transparent` }} />
-            <p className="text-[10px] uppercase tracking-widest font-bold">Folheando as páginas...</p>
+          <div className="flex flex-col items-center justify-center py-24 gap-4 opacity-50">
+            <div className="w-8 h-8 border-2 border-t-transparent border-[#2E6F73] rounded-full animate-spin" />
+            <p className="text-[10px] uppercase tracking-widest font-bold text-[#2E6F73]">Abrindo as cortinas do palco...</p>
+          </div>
+        ) : escritoras.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-[#2E6F73]/15 p-12 text-center text-sm text-[#122D34]/60">
+            Nenhuma escritora cadastrada no palco ainda.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-24">
-            {escritoras.map((item) => (
-              <div key={item.id} className="group cursor-pointer" onClick={() => setAtiva(item)}>
-                <div className="relative bg-white p-3 pb-8 shadow-md overflow-hidden transition-all duration-500 group-hover:shadow-[15px_15px_40px_rgba(0,0,0,0.1)] group-hover:-translate-y-2 group-hover:-rotate-[-2deg] rotate-0 mx-auto w-full max-w-[240px] md:max-w-[280px] border border-black/5 flex flex-col">
-                  <div className="relative aspect-[3/4] w-full mb-4">
-                    {item.capaUrl ? (
-                      <div className="relative w-full h-full bg-slate-100">
-                        <img src={item.capaUrl} alt={item.livroTitulo} className="w-full h-full object-cover" />
-                      </div>
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-slate-50 border border-dashed border-black/10">
-                        <BookOpen size={40} className="opacity-10" />
+          <>
+            {/* PALCO PRINCIPAL EM DESTAQUE (ROTATIVO) */}
+            {escritoras.length > 0 && (() => {
+              const destaque = escritoras[destaqueIdx % escritoras.length];
+              return (
+              <section
+                onClick={() => setAtiva(destaque)}
+                className="group cursor-pointer relative overflow-hidden rounded-[2rem] bg-white border border-[#2E6F73]/20 shadow-[0_20px_50px_rgba(46,111,115,0.09)]"
+              >
+                <div className="bg-[#86C7C6] px-6 md:px-10 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-[#122D34]/10">
+                  <span className="text-[10px] font-extrabold uppercase tracking-[0.26em] text-[#122D34]">
+                    ★ Em Cartaz no Palco Literário
+                  </span>
+                  <div className="flex items-center gap-3">
+                    {escritoras.length > 1 && (
+                      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        {escritoras.map((_, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => setDestaqueIdx(i)}
+                            aria-label={`Ver obra ${i + 1}`}
+                            className={`h-2 rounded-full transition-all ${
+                              i === destaqueIdx % escritoras.length
+                                ? "w-5 bg-[#122D34]"
+                                : "w-2 bg-white/75 hover:bg-white"
+                            }`}
+                          />
+                        ))}
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                       <span className="text-white text-[10px] font-bold uppercase tracking-widest border border-white/40 px-6 py-3 rounded-full backdrop-blur-sm z-10 hover:bg-white/10">Conhecer Obra</span>
-                    </div>
-                  </div>
-                  <div className="space-y-2 px-1 text-center text-slate-800">
-                    <span className="block text-[8px] font-bold uppercase tracking-[0.3em] opacity-80" style={{ color: rosaPrincipal }}>{item.genero || "Literatura"}</span>
-                    <h3 className="text-2xl font-alice leading-none group-hover:italic transition-all">{item.livroTitulo}</h3>
-                    <p className="text-[10px] uppercase tracking-widest opacity-50 italic mt-2">por {item.nome}</p>
+                    <span className="px-3 py-1 rounded-full bg-white text-[10px] font-bold uppercase tracking-[0.18em] text-[#2E6F73]">
+                      {destaque.genero || "Literatura"}
+                    </span>
                   </div>
                 </div>
+
+                <div className="p-6 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative">
+                  <div className="pointer-events-none absolute -bottom-10 -right-10 w-44 h-44 rounded-full bg-[#D5EFED]/60" />
+
+                  <div className="lg:col-span-4 flex justify-center relative z-10">
+                    <div className="p-3.5 bg-[#E2F3F1] rounded-3xl w-full max-w-[16rem]">
+                      <div className="aspect-[3/4] rounded-2xl overflow-hidden bg-white shadow-md">
+                        {destaque.capaUrl ? (
+                          <img
+                            src={destaque.capaUrl}
+                            alt={destaque.livroTitulo}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <BookOpen size={40} className="text-[#2E6F73]/30" />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-8 space-y-4 relative z-10">
+                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#2E6F73]">
+                      Obra de {destaque.nome}
+                    </p>
+                    <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight text-[#122D34]">
+                      {destaque.livroTitulo}
+                    </h2>
+                    {(destaque.sinopse || destaque.bio) && (
+                      <p className="text-sm md:text-base text-[#122D34]/80 leading-relaxed line-clamp-4 max-w-3xl">
+                        {destaque.sinopse || destaque.bio}
+                      </p>
+                    )}
+                    <div className="pt-2">
+                      <span className="inline-flex items-center gap-2.5 rounded-full bg-[#122D34] group-hover:bg-[#2E6F73] text-white px-6 py-3 text-[10px] font-bold uppercase tracking-[0.22em] transition-colors">
+                        <Feather size={13} /> Conhecer Autora e Obra
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              );
+            })()}
+
+            {/* ACERVO DO PALCO */}
+            <div className="space-y-6">
+              <div className="flex items-center justify-between border-b border-[#122D34]/12 pb-3">
+                <h3 className="text-xl md:text-2xl font-extrabold tracking-tight text-[#122D34]">
+                  Todas as Escritoras no Palco
+                </h3>
+                <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73]">
+                  {escritoras.length} obras
+                </span>
               </div>
-            ))}
-          </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {escritoras.map((item, idx) => (
+                  <div key={item.id} className="group cursor-pointer" onClick={() => setAtiva(item)}>
+                    <div className="bg-white rounded-3xl p-5 border border-[#2E6F73]/15 shadow-sm hover:shadow-[0_14px_34px_rgba(46,111,115,0.12)] hover:-translate-y-1 transition-all flex flex-col h-full">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-[10px] font-extrabold text-[#2E6F73]">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="text-[9px] font-bold uppercase tracking-[0.18em] px-2.5 py-0.5 rounded-full bg-[#F2FAF9] text-[#2E6F73]">
+                          {item.genero || "Literatura"}
+                        </span>
+                      </div>
+
+                      <div className="relative aspect-[3/4] w-full mb-4 rounded-2xl overflow-hidden bg-[#E2F3F1]">
+                        {item.capaUrl ? (
+                          <img
+                            src={item.capaUrl}
+                            alt={item.livroTitulo}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <BookOpen size={36} className="text-[#2E6F73]/30" />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-[#122D34]/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <span className="text-white text-[10px] font-bold uppercase tracking-[0.2em] border border-white/60 px-5 py-2.5 rounded-full backdrop-blur-sm">
+                            Conhecer Obra
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 mt-auto">
+                        <h3 className="text-base md:text-lg font-extrabold leading-snug text-[#122D34] line-clamp-2">
+                          {item.livroTitulo}
+                        </h3>
+                        <p className="text-xs font-bold text-[#2E6F73]">por {item.nome}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
         )}
 
         {/* Paginação */}
         {!loading && pagination.pages > 1 && (
-          <div className="flex items-center justify-center gap-6 my-12">
+          <div className="flex items-center justify-center gap-4 my-10">
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-6 py-2 rounded-lg font-bold uppercase text-[10px] tracking-widest transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-              style={{ backgroundColor: page === 1 ? '#ddd' : rosaPrincipal, color: 'white' }}
+              className="px-5 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-[0.2em] bg-[#2E6F73] text-white disabled:opacity-35 disabled:cursor-not-allowed"
             >
               ← Anterior
             </button>
-            <span className="text-sm text-slate-500 italic">Página {page} de {pagination.pages}</span>
+            <span className="text-xs font-bold text-[#122D34]/65">Página {page} de {pagination.pages}</span>
             <button
               onClick={() => setPage(p => p + 1)}
               disabled={!pagination.hasMore}
-              className="px-6 py-2 rounded-lg font-bold uppercase text-[10px] tracking-widest transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-              style={{ backgroundColor: !pagination.hasMore ? '#ddd' : rosaPrincipal, color: 'white' }}
+              className="px-5 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-[0.2em] bg-[#2E6F73] text-white disabled:opacity-35 disabled:cursor-not-allowed"
             >
               Próxima →
             </button>
@@ -320,29 +446,27 @@ export default function EscritorasPage() {
         )}
 
         {/* ─── CALL TO ACTION (CONVITE) ─── */}
-        <section className="mt-48 bg-white/40 border border-black/5 p-12 md:p-24 text-center rounded-[3rem] backdrop-blur-sm relative overflow-hidden shadow-sm">
-          <div className="absolute top-0 right-0 p-10 opacity-[0.03] rotate-12">
-            <PencilLine size={200} />
-          </div>
+        <section className="mt-16 bg-[#86C7C6]/35 border border-[#2E6F73]/20 p-8 md:p-14 text-center rounded-3xl relative overflow-hidden">
+          <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-white/40" />
 
-          <div className="max-w-2xl mx-auto space-y-10 relative z-10">
-            <Star className="mx-auto opacity-20" size={32} style={{ color: rosaPrincipal }} />
+          <div className="max-w-2xl mx-auto space-y-6 relative z-10">
+            <Star className="mx-auto text-[#2E6F73]" size={24} />
             
-            <div className="space-y-4">
-              <h2 className="text-5xl md:text-6xl text-[#2C3E50] leading-tight font-light tracking-tight">
-                Você também <br />
-                <span className="italic" style={{ color: rosaPrincipal }}>escreve?</span>
+            <div className="space-y-3">
+              <h2 className="text-3xl md:text-4xl font-extrabold text-[#122D34] leading-tight tracking-tight">
+                Você também{" "}
+                <span className="text-[#2E6F73]">escreve?</span>
               </h2>
               
-              <p className="text-slate-600 italic text-lg leading-relaxed max-w-lg mx-auto">
-                "Se você faz parte do clube e já publicou ou está escrevendo um livro, 
-                queremos divulgar sua obra aqui. Venha compartilhar sua história com a gente!"
+              <p className="text-[#122D34]/80 text-sm md:text-base leading-relaxed max-w-lg mx-auto">
+                Se você faz parte do clube e já publicou ou está escrevendo um livro,
+                queremos divulgar sua obra aqui. Venha compartilhar sua história com a gente!
               </p>
             </div>
 
             <button
               onClick={() => setModalOpen(true)}
-              className="group inline-flex items-center gap-4 bg-[#4A3F35] text-white px-12 py-6 rounded-2xl font-bold uppercase text-[10px] tracking-[0.3em] hover:bg-black transition-all shadow-xl hover:-translate-y-1"
+              className="group inline-flex items-center gap-3 bg-[#122D34] text-white px-9 py-4 rounded-full font-bold uppercase text-[10px] tracking-[0.24em] hover:bg-[#2E6F73] transition-all"
             >
               <Feather size={14} className="group-hover:rotate-12 transition-transform" /> 
               Quero fazer parte do acervo
@@ -354,32 +478,32 @@ export default function EscritorasPage() {
       {/* ─── MODAL DE CADASTRO REFINADO ─── */}
       {modalOpen && (
         <div className="fixed inset-0 z-[1000000] flex items-start md:items-center justify-center p-4 pt-32 md:pt-20 overflow-y-auto">
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setModalOpen(false)} />
+          <div className="absolute inset-0 bg-[#122D34]/60 backdrop-blur-sm" onClick={() => setModalOpen(false)} />
           
-          <div className="relative w-full max-w-4xl bg-[#FDFCFB] rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 max-h-[95vh]">
-            <button onClick={() => setModalOpen(false)} className="absolute right-8 top-8 p-2 hover:bg-black/5 rounded-full transition-colors z-10">
-              <X size={20} className="opacity-40" />
+          <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 max-h-[95vh] border border-[#2E6F73]/20">
+            <button onClick={() => setModalOpen(false)} className="absolute right-6 top-6 p-2 hover:bg-[#F2FAF9] rounded-full transition-colors z-10 text-[#122D34]">
+              <X size={20} />
             </button>
 
             <div className="grid md:grid-cols-5 h-full min-h-0">
-              <div className="hidden md:flex md:col-span-2 bg-[#C47E8A]/10 p-8 pt-12 flex-col justify-start border-r border-black/5">
-                <div className="space-y-5">
-                  <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-sm">
-                     <Heart size={24} style={{ color: rosaPrincipal }} />
+              <div className="hidden md:flex md:col-span-2 bg-[#86C7C6] p-8 pt-12 flex-col justify-between relative overflow-hidden">
+                <div className="pointer-events-none absolute -bottom-10 -right-10 w-32 h-32 rounded-full bg-white/30" />
+                <div className="space-y-5 relative z-10">
+                  <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center text-[#2E6F73]">
+                     <Heart size={22} />
                   </div>
-                  <h3 className="text-4xl font-serif italic leading-tight text-slate-800">Nova Escritora</h3>
-                  <p className="text-[10px] text-slate-500 leading-relaxed uppercase tracking-[0.2em] font-bold">Cada página conta uma história, cada autora fortalece nosso clube.</p>
+                  <h3 className="text-3xl font-extrabold leading-tight text-[#122D34]">Nova <br/><span className="text-white">Escritora</span></h3>
+                  <p className="text-[11px] text-[#122D34]/80 leading-relaxed uppercase tracking-[0.18em] font-bold">Cada página conta uma história, cada autora fortalece nosso clube.</p>
                 </div>
-                <div className="text-[8px] uppercase tracking-widest opacity-30 italic font-bold">Curadoria Literária</div>
+                <div className="text-[10px] uppercase tracking-[0.24em] font-bold text-[#122D34]/70 relative z-10">Palco Literário</div>
               </div>
 
-              <div className="md:col-span-3 p-8 md:p-10 flex flex-col min-h-0 relative">
-                {/* Cabeçalho sticky para manter título visível */}
-                <div className="sticky top-0 left-0 right-0 z-20 bg-[#FDFCFB] pt-3 pb-4 md:pt-0 md:pb-0 border-b border-black/5">
+              <div className="md:col-span-3 p-6 md:p-10 flex flex-col min-h-0 relative">
+                <div className="sticky top-0 left-0 right-0 z-20 bg-white pt-2 pb-4 border-b border-[#122D34]/10">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-2xl font-serif italic">Nova Escritora</h3>
+                    <h3 className="text-2xl font-extrabold text-[#122D34]">Nova Escritora</h3>
                     <button onClick={() => setModalOpen(false)} className="p-2 md:hidden">
-                      <X size={20} className="opacity-60" />
+                      <X size={20} />
                     </button>
                   </div>
                 </div>

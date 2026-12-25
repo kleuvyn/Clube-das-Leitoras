@@ -4,6 +4,7 @@ import { colaboradoras } from '@/lib/db/schema';
 import { sql, eq } from 'drizzle-orm';
 import * as bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
+import { concederConchinhas } from '@/lib/conchinhas';
 
 async function ensureTempPasswordExpiresAtColumn() {
   try {
@@ -136,6 +137,11 @@ export async function POST(request: Request) {
         .update(colaboradoras)
         .set({ lastLogin: new Date() })
         .where(eq(colaboradoras.id, user.id));
+      await concederConchinhas({
+        email: user.email,
+        acao: 'login_diario',
+        descricao: 'Check-in diário no Clube das Leitoras',
+      });
     } catch (err) {
       if (isWriteBlockedError(err)) {
         console.info('Não foi possível gravar lastLogin: banco em modo somente leitura');

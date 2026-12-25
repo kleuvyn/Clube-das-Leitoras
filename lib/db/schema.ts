@@ -62,6 +62,7 @@ export const colaboradoras = sqliteTable('colaboradoras', {
   name: text('name'),
   avatarUrl: text('avatar_url'),
   carteirinhaUrl: text('carteirinha_url'),
+  conchinhas: integer('conchinhas').default(0).notNull(),
   role: text('role').default('colaboradora'),
   mustChangePassword: integer('must_change_password', { mode: 'boolean' }).default(true),
   active: integer('active', { mode: 'boolean' }).default(true),
@@ -180,7 +181,7 @@ export const votacaoConfig = sqliteTable('votacao_config', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
   ativa: integer('ativa', { mode: 'boolean' }).default(false),
   prazo: text('prazo'),
-  permitirSugestoes: integer('permitir_sugestoes', { mode: 'boolean' }).default(true),
+  permitirSugestoes: integer('permitir_sugestoes', { mode: 'boolean' }).default(false),
   createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
 });
 
@@ -304,6 +305,15 @@ export const dicas = sqliteTable('dicas', {
   imagem: text('imagem'),
   textoCompleto: text('texto_completo'),
   iconName: text('icon_name').default('BookOpen'),
+  autoraNome: text('autora_nome'),
+  curtidas: integer('curtidas').default(0).notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
+});
+
+export const dicasCurtidas = sqliteTable('dicas_curtidas', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  dicaId: text('dica_id').notNull().references(() => dicas.id, { onDelete: 'cascade' }),
+  usuarioEmail: text('usuario_email').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
 });
 
@@ -333,6 +343,7 @@ export const comentarios = sqliteTable('comentarios', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
   livroDoMesId: text('livro_do_mes_id').references(() => livroDoMes.id, { onDelete: 'cascade' }),
   resenhaId: text('resenha_id').references(() => resenhas.id, { onDelete: 'cascade' }),
+  dicaId: text('dica_id').references(() => dicas.id, { onDelete: 'cascade' }),
   autoraNome: text('autora_nome').notNull(),
   autoraEmail: text('autora_email'),
   texto: text('texto').notNull(),
@@ -385,6 +396,17 @@ export const lojinhaConfig = sqliteTable('lojinha_config', {
   id: integer('id').primaryKey(), // ID 1 fixo
   emBreve: integer('em_breve', { mode: 'boolean' }).default(true).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).defaultNow(),
+});
+
+export const conchinhasExtrato = sqliteTable('conchinhas_extrato', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  colaboradoraId: text('colaboradora_id').references(() => colaboradoras.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  acao: text('acao').notNull(),
+  descricao: text('descricao').notNull(),
+  pontos: integer('pontos').notNull(),
+  diaRef: text('dia_ref').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
 });
 
 export const livrosRelations = relations(livros, ({ many }) => ({

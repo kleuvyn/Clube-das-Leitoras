@@ -5,7 +5,7 @@ import { and, asc, eq, desc, inArray, or, sql } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
-import { requireAdminOrColaboradora } from '@/lib/auth';
+import { requireAdmin, requireAdminOrColaboradora } from '@/lib/auth';
 
 // Se possível use o remetente já configurado na conta Resend (mesmo que já esteja validado no DNS)
 function getFromAddress() {
@@ -472,6 +472,40 @@ export async function POST(request: Request) {
     const isEscritora = tipo === 'escritora';
     const isLeitora = tipo === 'leitora';
 
+    // Aviso e bloqueio se a pessoa já saiu do grupo do WhatsApp
+    const telefoneParaBusca = normalizePhone(whatsapp || telefone);
+    if (normalizedEmail || telefoneParaBusca) {
+      const exCandidates = await db
+        .select({
+          email: colaboradoras.email,
+          phone: colaboradoras.phone,
+          status: colaboradoras.status,
+          active: colaboradoras.active,
+        })
+        .from(colaboradoras)
+        .where(eq(colaboradoras.status, 'saiu_grupo'));
+
+      const matchSaiu = exCandidates.some((c) => {
+        const emailMatch = normalizedEmail && (c.email || '').trim().toLowerCase() === normalizedEmail;
+        const cPhone = normalizePhone(c.phone);
+        const phoneMatch =
+          telefoneParaBusca.length >= 8 &&
+          cPhone.length >= 8 &&
+          telefoneParaBusca.slice(-8) === cPhone.slice(-8);
+        return Boolean(emailMatch || phoneMatch);
+      });
+
+      if (matchSaiu) {
+        return NextResponse.json(
+          {
+            error:
+              'Aviso: este cadastro ou WhatsApp consta como ex-integrante que já saiu do grupo do WhatsApp e não possui mais acesso ao clube.',
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const details: string[] = [];
     if (isLeitora) {
       if (birthdate) details.push(`Data de Nascimento: ${birthdate}`);
@@ -765,6 +799,10 @@ export async function PATCH(request: Request) {
 
     const [solicitacao] = await db.select(selectFields).from(solicitacoes).where(eq(solicitacoes.id, id));
     if (!solicitacao) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 });
+
+    if (solicitacao.tipo === 'leitora' || solicitacao.tipo === 'carteirinha') {
+      await requireAdmin(request);
+    }
 
     const isCardUpload = typeof carteirinhaUrl === 'string' && carteirinhaUrl.trim().length > 0;
 
@@ -1071,6 +1109,60 @@ export async function PATCH(request: Request) {
               emailStatus.errors.push(errorMessage);
             }
           }
+        } else if (solicitacao.tipo === 'carteirinha') {
+          try {
+            const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br';
+            const digitalCardUrl = `${siteUrl}/carteirinha`;
+            const normalizedUserEmail = normalizeEmail(solicitacao.email);
+            const [existingUser] = normalizedUserEmail
+              ? await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedUserEmail})`)
+              : [null];
+            const colaboradoraId = existingUser?.id ?? null;
+
+            await dbWrite.update(solicitacoes).set({ carteirinhaUrl: digitalCardUrl }).where(eq(solicitacoes.id, id));
+
+            const existingCards = await db
+              .select()
+              .from(carteirinhas)
+              .where(eq(carteirinhas.solicitacaoId, solicitacao.id))
+              .limit(1);
+
+            if (existingCards.length === 0) {
+              await dbWrite.insert(carteirinhas).values({
+                solicitacaoId: solicitacao.id,
+                colaboradoraId,
+                url: digitalCardUrl,
+              });
+            }
+
+            if (colaboradoraId) {
+              await dbWrite
+                .update(colaboradoras)
+                .set({
+                  carteirinhaUrl: digitalCardUrl,
+                  avatarUrl: existingUser?.avatarUrl || solicitacao.fotoUrl || null,
+                })
+                .where(eq(colaboradoras.id, colaboradoraId));
+            }
+
+            const { cartaCarteirinhaDisponivel } = await import('@/lib/email-templates');
+            await sendEmail({
+              from: getFromAddress(),
+              to: solicitacao.email,
+              subject: 'Sua carteirinha já está disponível – Clube das Leitoras',
+              html: cartaCarteirinhaDisponivel({
+                nome: solicitacao.nome,
+                cartaUrl: digitalCardUrl,
+                siteUrl,
+              }),
+            });
+            emailStatus.user = true;
+            console.log('✅ Carteirinha gerada automaticamente e e-mail enviado para:', solicitacao.email);
+          } catch (err: any) {
+            const errorMessage = err && err instanceof Error ? err.message : String(err);
+            console.error('❌ Erro ao gerar carteirinha automática:', err);
+            emailStatus.errors.push(errorMessage);
+          }
         } else {
           try {
             await sendEmail({
@@ -1171,6 +1263,10 @@ export async function DELETE(request: Request) {
     const [solicitacao] = await db.select().from(solicitacoes).where(eq(solicitacoes.id, id));
     if (!solicitacao) {
       return NextResponse.json({ error: 'Solicitação não encontrada' }, { status: 404 });
+    }
+
+    if (solicitacao.tipo === 'leitora' || solicitacao.tipo === 'carteirinha') {
+      await requireAdmin(request);
     }
 
     try {
