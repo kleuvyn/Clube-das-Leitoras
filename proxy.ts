@@ -55,11 +55,11 @@ export function proxy(request: NextRequest) {
           { status: 503 }
         );
       }
-      return new NextResponse(buildMaintenanceHtml(), {
-        status: 503,
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? request.nextUrl.origin;
+      return new NextResponse(buildMaintenanceHtml(siteUrl), {
+        status: 200,
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
-          'Retry-After': '3600',
           'Cache-Control': 'no-store',
         },
       });
