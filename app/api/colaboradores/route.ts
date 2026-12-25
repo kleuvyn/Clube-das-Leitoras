@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { isAuthError, requireAdmin } from '@/lib/auth';
 import { db, dbWrite } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
 import { and, eq, desc, sql } from 'drizzle-orm';
@@ -32,6 +32,18 @@ function normalizeCollaboratorStatus(value?: string | null) {
 
 export async function GET(request: Request) {
   try {
+    try {
+      await requireAdmin(request);
+    } catch (error) {
+      if (isAuthError(error)) {
+        return NextResponse.json(
+          { error: 'Apenas a administração pode consultar os cadastros' },
+          { status: error.status },
+        );
+      }
+      throw error;
+    }
+
     const { searchParams } = new URL(request.url);
     const emailSearch = searchParams.get('email')?.toLowerCase().trim() || '';
     const statusSearch = searchParams.get('status')?.toLowerCase().trim() || '';
@@ -106,7 +118,10 @@ export async function GET(request: Request) {
     return NextResponse.json({
       data: allLeitoras,
       pagination: { page, limit, total, pages, hasMore: emailSearch ? false : page < pages }
-    }, { status: 200 });
+    }, {
+      status: 200,
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
   } catch (error) {
     console.error('Erro ao buscar leitoras:', error);
     return NextResponse.json({ error: 'Erro ao buscar leitoras' }, { status: 500 });

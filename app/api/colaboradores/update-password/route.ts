@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { db, dbWrite } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
+import { isAuthError, requireMember } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
@@ -19,19 +19,15 @@ export async function POST(request: Request) {
     }
 
     
-    const cookieStore = await cookies();
-    const token = cookieStore.get('clube-sessao')?.value ?? cookieStore.get('clube-admin-token')?.value;
-    if (!token) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
-
-    let tokenData: any;
-    try {
-      tokenData = typeof token === 'string' ? JSON.parse(token) : token;
-    } catch {
-      return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
+    const requestUser = await requireMember().catch(error => {
+      if (isAuthError(error)) return null;
+      throw error;
+    });
+    if (!requestUser) {
+      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
     }
 
-    const [requestUser] = await db.select().from(colaboradoras).where(eq(colaboradoras.email, tokenData.email));
-    if (!requestUser || !requestUser.active) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+    if (!requestUser.active) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
 
     
     if (requestUser.role !== 'admin' && requestUser.id !== userId) {

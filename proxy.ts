@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { ADMIN_ROUTE_PREFIX, CONVIDADA_PROTECTED_ROUTES } from '@/lib/access-config';
 import { buildMaintenanceHtml, isSiteLockedForPublic } from '@/lib/maintenance';
+import { verifySessionToken } from '@/lib/session-token';
 
 function matchesRoute(pathname: string, route: string) {
   return pathname === route || pathname.startsWith(`${route}/`);
@@ -9,12 +10,16 @@ function matchesRoute(pathname: string, route: string) {
 function isAdminAuthenticated(request: NextRequest): boolean {
   const adminToken = request.cookies.get('clube-admin-token')?.value;
   if (!adminToken) return false;
-  try {
-    const parsed = JSON.parse(adminToken);
-    return parsed?.role === 'admin' && parsed?.active !== false;
-  } catch {
-    return false;
-  }
+  return verifySessionToken(adminToken)?.role === 'admin';
+}
+
+function hasValidSession(request: NextRequest): boolean {
+  const adminToken = request.cookies.get('clube-admin-token')?.value;
+  const memberToken = request.cookies.get('clube-sessao')?.value;
+  return Boolean(
+    (adminToken && verifySessionToken(adminToken)) ||
+    (memberToken && verifySessionToken(memberToken))
+  );
 }
 
 const PRE_LAUNCH_ALLOWED_ROUTES = [
@@ -89,23 +94,20 @@ export function proxy(request: NextRequest) {
 
   if (isAdminRoute) {
     const adminToken = request.cookies.get('clube-admin-token')?.value;
-    if (!adminToken) {
+    const session = adminToken ? verifySessionToken(adminToken) : null;
+    if (!session || (session.role !== 'admin' && session.role !== 'colaboradora')) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
   }
 
   if (pathname === '/nova-senha') {
-    const adminToken = request.cookies.get('clube-admin-token')?.value;
-    const convidadaToken = request.cookies.get('clube-sessao')?.value;
-    if (!adminToken && !convidadaToken) {
+    if (!hasValidSession(request)) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
   }
 
   if (isConvidadaProtectedRoute) {
-    const adminToken = request.cookies.get('clube-admin-token')?.value;
-    const convidadaToken = request.cookies.get('clube-sessao')?.value;
-    if (!adminToken && !convidadaToken) {
+    if (!hasValidSession(request)) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
   }

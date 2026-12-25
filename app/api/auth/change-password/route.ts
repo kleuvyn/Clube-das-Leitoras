@@ -1,23 +1,18 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { db, dbWrite } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { getRecentPasswordHistory, insertPasswordHistory, PASSWORD_HISTORY_LIMIT } from '@/lib/password-utils';
+import { isAuthError, requireMember } from '@/lib/auth';
 
 export async function PATCH(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const adminToken = cookieStore.get('clube-admin-token')?.value;
-    const convidadaToken = cookieStore.get('clube-sessao')?.value;
-
-    if (!adminToken && !convidadaToken) {
-      return NextResponse.json(
-        { error: 'Não autorizado' },
-        { status: 401 }
-      );
-    }
+    const requestUser = await requireMember().catch(error => {
+      if (isAuthError(error)) return null;
+      throw error;
+    });
+    if (!requestUser) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
 
     const { email, oldPass, newPass } = await req.json();
 
@@ -29,6 +24,9 @@ export async function PATCH(req: Request) {
     }
 
     const normalizedEmail = String(email).toLowerCase().trim();
+    if (requestUser.email.toLowerCase() !== normalizedEmail) {
+      return NextResponse.json({ error: 'Permissão insuficiente' }, { status: 403 });
+    }
 
     const [user] = await db.select().from(colaboradoras).where(eq(colaboradoras.email, normalizedEmail));
 

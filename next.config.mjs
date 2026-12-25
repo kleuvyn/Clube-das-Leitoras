@@ -11,6 +11,10 @@ const withPWA = nextPWA({
     document: '/offline.html',
   },
   runtimeCaching: [
+    {
+      urlPattern: /\/api\/colaboradores\/?(?:\?.*)?$/,
+      handler: 'NetworkOnly',
+    },
     // API routes: tentar a rede primeiro, fallback no cache
     {
       urlPattern: /\/api\/.*$/,

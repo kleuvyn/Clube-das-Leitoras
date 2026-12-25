@@ -1,0 +1,73 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+const SESSION_DURATION_SECONDS = 7 * 24 * 60 * 60;
+
+export interface SessionTokenData {
+  id: string;
+  email: string;
+  role: string;
+  exp: number;
+}
+
+function getSessionSecret() {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
+    throw new Error('SESSION_SECRET deve conter pelo menos 32 bytes');
+  }
+  return secret;
+}
+
+export function createSessionToken(user: Pick<SessionTokenData, 'id' | 'email' | 'role'>) {
+  const payload: SessionTokenData = {
+    ...user,
+    exp: Math.floor(Date.now() / 1000) + SESSION_DURATION_SECONDS,
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = createHmac('sha256', getSessionSecret())
+    .update(encodedPayload)
+    .digest('base64url');
+
+  return `${encodedPayload}.${signature}`;
+}
+
+export function verifySessionToken(token: string): SessionTokenData | null {
+  const secret = getSessionSecret();
+  if (token.length > 4096) return null;
+
+  const [encodedPayload, encodedSignature, extraPart] = token.split('.');
+  if (!encodedPayload || !encodedSignature || extraPart !== undefined) return null;
+
+  try {
+    const expectedSignature = createHmac('sha256', secret)
+      .update(encodedPayload)
+      .digest();
+    const providedSignature = Buffer.from(encodedSignature, 'base64url');
+    if (
+      providedSignature.length !== expectedSignature.length ||
+      !timingSafeEqual(providedSignature, expectedSignature)
+    ) {
+      return null;
+    }
+
+    const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64url').toString('utf8'),
+    ) as Partial<SessionTokenData>;
+    if (
+      typeof payload.id !== 'string' ||
+      payload.id.length === 0 ||
+      typeof payload.email !== 'string' ||
+      payload.email.length === 0 ||
+      typeof payload.role !== 'string' ||
+      payload.role.length === 0 ||
+      typeof payload.exp !== 'number' ||
+      !Number.isFinite(payload.exp) ||
+      payload.exp <= Math.floor(Date.now() / 1000)
+    ) {
+      return null;
+    }
+
+    return payload as SessionTokenData;
+  } catch {
+    return null;
+  }
+}

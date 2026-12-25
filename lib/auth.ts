@@ -2,15 +2,32 @@ import { cookies } from 'next/headers';
 import { db } from './db';
 import { colaboradoras } from './db/schema';
 import { sql } from 'drizzle-orm';
+import { verifySessionToken } from './session-token';
 
 type AuthError = { status: number; message: string };
+
+export function isAuthError(error: unknown): error is AuthError {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    (error.status === 401 || error.status === 403) &&
+    'message' in error &&
+    typeof error.message === 'string'
+  );
+}
 
 function parseCookieHeader(cookieHeader: string | null | undefined) {
   if (!cookieHeader) return {};
   return cookieHeader.split(';').reduce<Record<string, string>>((acc, cookiePart) => {
     const [name, ...rest] = cookiePart.split('=');
     if (!name) return acc;
-    acc[name.trim()] = decodeURIComponent(rest.join('=').trim());
+    const value = rest.join('=').trim();
+    try {
+      acc[name.trim()] = decodeURIComponent(value);
+    } catch {
+      acc[name.trim()] = value;
+    }
     return acc;
   }, {});
 }
@@ -29,54 +46,37 @@ async function getTokenFromCookieStore(request?: Request) {
   return undefined;
 }
 
-export async function requireAdminOrColaboradora(request?: Request) {
+async function getAuthenticatedUser(request?: Request) {
   const token = await getTokenFromCookieStore(request);
   if (!token) throw { status: 401, message: 'Não autorizado' } as AuthError;
 
-  let tokenData: any;
-  try {
-    tokenData = typeof token === 'string' ? JSON.parse(token) : token;
-  } catch {
-    throw { status: 401, message: 'Token inválido' } as AuthError;
+  const tokenData = verifySessionToken(token);
+  if (!tokenData) throw { status: 401, message: 'Token inválido' } as AuthError;
+
+  const [user] = await db
+    .select()
+    .from(colaboradoras)
+    .where(sql`LOWER(${colaboradoras.email}) = LOWER(${tokenData.email})`);
+  if (!user || user.active === false) {
+    throw { status: 401, message: 'Não autorizado' } as AuthError;
   }
 
-  const [user] = await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${tokenData.email})`);
-  if (!user || user.active === false) throw { status: 401, message: 'Não autorizado' } as AuthError;
+  return user;
+}
+
+export async function requireAdminOrColaboradora(request?: Request) {
+  const user = await getAuthenticatedUser(request);
   if (user.role !== 'admin' && user.role !== 'colaboradora') throw { status: 403, message: 'Permissão insuficiente' } as AuthError;
 
   return user;
 }
 
 export async function requireMember(request?: Request) {
-  const token = await getTokenFromCookieStore(request);
-  if (!token) throw { status: 401, message: 'Não autorizado' } as AuthError;
-
-  let tokenData: any;
-  try {
-    tokenData = typeof token === 'string' ? JSON.parse(token) : token;
-  } catch {
-    throw { status: 401, message: 'Token inválido' } as AuthError;
-  }
-
-  const [user] = await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${tokenData.email})`);
-  if (!user || user.active === false) throw { status: 401, message: 'Não autorizado' } as AuthError;
-
-  return user;
+  return getAuthenticatedUser(request);
 }
 
 export async function requireAdmin(request?: Request) {
-  const token = await getTokenFromCookieStore(request);
-  if (!token) throw { status: 401, message: 'Não autorizado' } as AuthError;
-
-  let tokenData: any;
-  try {
-    tokenData = typeof token === 'string' ? JSON.parse(token) : token;
-  } catch {
-    throw { status: 401, message: 'Token inválido' } as AuthError;
-  }
-
-  const [user] = await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${tokenData.email})`);
-  if (!user || user.active === false) throw { status: 401, message: 'Não autorizado' } as AuthError;
+  const user = await getAuthenticatedUser(request);
   if (user.role !== 'admin') throw { status: 403, message: 'Permissão insuficiente' } as AuthError;
 
   return user;

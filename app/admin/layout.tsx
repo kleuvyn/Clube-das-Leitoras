@@ -1,45 +1,19 @@
 import React from 'react';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { AdminProvider } from '@/lib/admin-context';
-import { db } from '@/lib/db';
-import { colaboradoras } from '@/lib/db/schema';
-import { eq } from 'drizzle-orm';
-import AdminForbidden from './forbidden';
-import { logAdminBlock } from '@/lib/admin-logger';
 import { AdminShell } from '@/components/admin/admin-shell';
+import { isAuthError, requireAdminOrColaboradora } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  let tokenValue: string | null = null;
-
   try {
-    const cookieStore = await cookies();
-    if (cookieStore && typeof (cookieStore as any).get === 'function') {
-      tokenValue = (cookieStore as any).get('clube-admin-token')?.value ?? (cookieStore as any).get('clube-sessao')?.value ?? null;
+    await requireAdminOrColaboradora();
+  } catch (error) {
+    if (isAuthError(error)) {
+      redirect(error.status === 403 ? '/' : '/login');
     }
-  } catch (err) {
-    tokenValue = null;
-  }
-
-  if (!tokenValue) {
-    redirect('/admin/login');
-  }
-
-  
-  try {
-    const userData = typeof tokenValue === 'string' ? JSON.parse(tokenValue) : tokenValue;
-    const [user] = await db.select().from(colaboradoras).where(eq(colaboradoras.email, userData.email));
-    if (!user || user.active === false) {
-      redirect('/admin/login');
-    }
-
-    if (user.role !== 'admin' && user.role !== 'colaboradora') {
-      redirect('/');
-    }
-  } catch (err) {
-    redirect('/admin/login');
+    throw error;
   }
 
   return (

@@ -1,41 +1,30 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { getRecentPasswordHistory, insertPasswordHistory, PASSWORD_HISTORY_LIMIT } from '@/lib/password-utils';
+import { isAuthError, requireMember } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 // Endpoint exclusivo para leitoras que precisam definir a primeira senha
 // (mustChangePassword = true). Não exige a senha antiga.
 export async function POST(req: Request) {
-  const cookieStore = await cookies();
-  const rawToken = cookieStore.get('clube-sessao')?.value ?? cookieStore.get('clube-admin-token')?.value;
-
-  if (!rawToken) {
-    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
-  }
-
-  let tokenData: any;
-  try {
-    tokenData = JSON.parse(rawToken);
-  } catch {
-    return NextResponse.json({ error: 'Sessão inválida' }, { status: 401 });
-  }
-
-  if (!tokenData || !['convidada', 'colaboradora', 'admin'].includes(tokenData.role)) {
-    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
-  }
-
-  const [user] = await db
-    .select()
-    .from(colaboradoras)
-    .where(eq(colaboradoras.email, tokenData.email));
-
+  const user = await requireMember().catch(error => {
+    if (isAuthError(error)) return null;
+    throw error;
+  });
   if (!user) {
-    return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 });
+    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  }
+
+  if (
+    user.role !== 'convidada' &&
+    user.role !== 'colaboradora' &&
+    user.role !== 'admin'
+  ) {
+    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
   }
 
   if (!user.mustChangePassword) {

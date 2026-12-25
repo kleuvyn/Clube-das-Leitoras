@@ -5,6 +5,7 @@ import { sql, eq } from 'drizzle-orm';
 import * as bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import { concederConchinhas } from '@/lib/conchinhas';
+import { createSessionToken } from '@/lib/session-token';
 
 async function ensureTempPasswordExpiresAtColumn() {
   try {
@@ -96,24 +97,31 @@ export async function POST(request: Request) {
     }
 
     const { password: _, ...userWithoutPassword } = user;
+    const sessionToken = createSessionToken({
+      id: user.id,
+      email,
+      role: user.role ?? 'leitora',
+    });
 
     const cookieStore = await cookies();
     const isAdminOrColaboradora = user.role === 'admin' || user.role === 'colaboradora';
 
     if (isAdminOrColaboradora) {
-      cookieStore.set('clube-admin-token', JSON.stringify(userWithoutPassword), {
+      cookieStore.set('clube-admin-token', sessionToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
+        maxAge: 7 * 24 * 60 * 60,
       });
       cookieStore.delete('clube-sessao');
     } else {
-      cookieStore.set('clube-sessao', JSON.stringify(userWithoutPassword), {
+      cookieStore.set('clube-sessao', sessionToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
+        maxAge: 7 * 24 * 60 * 60,
       });
       cookieStore.delete('clube-admin-token');
     }
