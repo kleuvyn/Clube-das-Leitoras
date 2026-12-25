@@ -25,7 +25,6 @@ const MEMBER_LINKS: NavLinkItem[] = [
   { label: "Eventos", href: "/eventos" },
   { label: "Roda de Vozes", href: "/roda-vozes" },
   { label: "Roda On-line", href: "/rodaonline" },
-  { label: "Caderno dos Lobos", href: "/leitura/lobos" },
   { label: "O livro deste mês será:", href: "/votacao" },
   { label: "Eu vou ganhar", href: "/sorteios" },
   { label: "Folhas Literárias", href: "/folhasliterarias" },
