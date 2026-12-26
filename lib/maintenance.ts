@@ -3,7 +3,7 @@ export const LAUNCH_AT_ISO = '2027-01-01T00:00:00-03:00';
 export const LAUNCH_AT_MS = new Date(LAUNCH_AT_ISO).getTime();
 
 /** Quando `true`, força modo manutenção mesmo após a data de lançamento. */
-export const MAINTENANCE_MODE = false;
+export const MAINTENANCE_MODE = true;
 
 export function isSiteLockedForPublic(nowMs = Date.now()): boolean {
   if (MAINTENANCE_MODE) return true;
