@@ -479,7 +479,7 @@ export default function UsuarioPage() {
 
         {showCard && (user?.carteirinhaData || user?.carteirinhaUrl) && (
           <div
-            className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#122D34]/85 backdrop-blur-sm p-4 overflow-y-auto"
+            className="fixed inset-0 z-[1000] flex items-start justify-center bg-[#122D34]/85 backdrop-blur-sm p-4 overflow-y-auto sm:items-center"
             onClick={() => setShowCard(false)}
           >
             <div
@@ -501,6 +501,7 @@ export default function UsuarioPage() {
                     email: user?.email,
                   }
                 }
+                fullScreen
               />
             </div>
           </div>

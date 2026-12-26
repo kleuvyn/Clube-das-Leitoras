@@ -15,9 +15,15 @@ interface Props {
   dados: CarteirinhaDados;
   onExpand?: () => void;
   compact?: boolean;
+  fullScreen?: boolean;
 }
 
-export function CarteirinhaDigital({ dados, onExpand, compact = false }: Props) {
+export function CarteirinhaDigital({
+  dados,
+  onExpand,
+  compact = false,
+  fullScreen = false,
+}: Props) {
   const [lado, setLado] = useState<"frente" | "verso">("frente");
 
   const nomeFormatado = (dados.nome || "LEITORA DO CLUBE").trim().toUpperCase();
@@ -32,10 +38,17 @@ export function CarteirinhaDigital({ dados, onExpand, compact = false }: Props) 
       <div
         onClick={onExpand}
         className={`relative w-full ${
-          compact ? "max-w-[270px]" : "max-w-[330px]"
+          fullScreen ? "max-w-none" : compact ? "max-w-[270px]" : "max-w-[330px]"
         } aspect-[575/1000] rounded-3xl overflow-hidden shadow-[0_22px_55px_rgba(18,45,52,0.22)] border-4 border-white select-none ${
           onExpand ? "cursor-pointer transition-transform hover:scale-[1.01]" : ""
         }`}
+        style={
+          fullScreen
+            ? {
+                width: "min(calc(100vw - 2rem), 520px)",
+              }
+            : undefined
+        }
       >
         {lado === "frente" ? (
           <>

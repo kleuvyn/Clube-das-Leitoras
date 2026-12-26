@@ -10,11 +10,15 @@ export interface SessionTokenData {
 }
 
 function getSessionSecret() {
-  const secret = process.env.SESSION_SECRET;
+  const secret = process.env.SESSION_SECRET ?? process.env.DATA_ENCRYPTION_KEY;
   if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
-    throw new Error('SESSION_SECRET deve conter pelo menos 32 bytes');
+    throw new Error(
+      'Configure SESSION_SECRET ou DATA_ENCRYPTION_KEY com pelo menos 32 bytes',
+    );
   }
-  return secret;
+  return createHmac('sha256', secret)
+    .update('clube-das-leitoras:session-signing:v1')
+    .digest();
 }
 
 export function createSessionToken(user: Pick<SessionTokenData, 'id' | 'email' | 'role'>) {

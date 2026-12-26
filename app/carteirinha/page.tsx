@@ -384,7 +384,7 @@ export default function CarteirinhaPage() {
 
       {showCard && (user?.carteirinhaData || user?.carteirinhaUrl) && (
         <div
-          className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#122D34]/90 backdrop-blur-md p-4 overflow-y-auto"
+          className="fixed inset-0 z-[1000] flex items-start justify-center bg-[#122D34]/90 backdrop-blur-md p-4 overflow-y-auto sm:items-center"
           onClick={closeCard}
         >
           <div
@@ -407,6 +407,7 @@ export default function CarteirinhaPage() {
                   email: user?.email,
                 }
               }
+              fullScreen
             />
           </div>
         </div>
