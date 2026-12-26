@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     siteName: 'Clube das Leitoras',
     images: [
       {
-        url: '/og-image.png',
+        url: '/og-image.png?v=2027',
         width: 1200,
         height: 630,
         alt: 'Cadastro no Clube das Leitoras',

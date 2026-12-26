@@ -108,7 +108,7 @@ function SecaoReflexoesLobos({
         toast.success("Anotação salva no Caderno de Leitura!");
         if (data?.conchinhas?.awarded) {
           toast.success(
-            `+${data.conchinhas.pontos} Folhas Literárias pela anotação!`
+            `+${data.conchinhas.pontos} Páginas Literárias pela anotação!`
           );
         }
         setTexto("");
@@ -128,7 +128,7 @@ function SecaoReflexoesLobos({
           Caderno de Reflexões — {temaNome}
         </p>
         <span className="text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-[#D5EFED] text-[#2E6F73]">
-          +15 Folhas Literárias
+          +15 Páginas Literárias
         </span>
       </div>
 
@@ -242,7 +242,7 @@ export default function PaginaLeituraLobos() {
 
   return (
     <div
-      className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden"
+      className="min-h-screen pb-20 pt-2 relative overflow-hidden"
       style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}
     >
       <AquaHeader

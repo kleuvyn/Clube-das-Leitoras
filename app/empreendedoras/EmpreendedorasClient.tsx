@@ -181,7 +181,7 @@ export default function EmpreendedorasClient({
 
   return (
     <div
-      className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden"
+      className="min-h-screen pb-20 pt-2 relative overflow-hidden"
       style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}
     >
       <AquaHeader

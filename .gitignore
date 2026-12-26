@@ -25,7 +25,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 
-# copilot / editor
+# arquivos locais de ferramentas
 skills-lock.json
 .agents/
 next-env.d.ts

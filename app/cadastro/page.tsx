@@ -23,9 +23,11 @@ export default function CadastroLeitoraPage() {
   const [cartaMimo, setCartaMimo] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [registrationError, setRegistrationError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRegistrationError('');
     if (!email || !name || !phone || !birthdate) {
       toast.error('Por favor preencha todos os campos obrigatórios.');
       return;
@@ -63,6 +65,7 @@ export default function CadastroLeitoraPage() {
       setSubmitted(true);
       setTimeout(() => router.push('/login'), 2500);
     } catch (err: any) {
+      setRegistrationError(err.message ?? 'Não foi possível enviar o cadastro.');
       toast.error(err.message ?? 'Não foi possível enviar o cadastro.');
     } finally {
       setSubmitting(false);
@@ -89,7 +92,7 @@ export default function CadastroLeitoraPage() {
       </svg>
 
       {/* Faixa superior editorial */}
-      <header className="w-full px-5 md:px-10 lg:px-14 pt-8 pb-12 bg-[#86C7C6] relative z-10 overflow-hidden">
+      <header className="w-full px-5 md:px-10 lg:px-14 pt-6 pb-12 bg-[#86C7C6] relative z-10 overflow-hidden">
         <div className="pointer-events-none absolute -top-10 right-10 w-40 h-40 rounded-full bg-[#D5EFED]/70" />
         <svg
           className="pointer-events-none absolute bottom-0 left-0 w-full h-8 md:h-10"
@@ -104,7 +107,7 @@ export default function CadastroLeitoraPage() {
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-xs">
               <Image
-                src="/logo-clube-leitoras.png"
+                src="/logo-clube-leitoras-completa.png"
                 alt="Clube das Leitoras"
                 width={38}
                 height={38}
@@ -161,8 +164,8 @@ export default function CadastroLeitoraPage() {
                     <Award size={15} />
                   </span>
                   <div>
-                    <p className="text-xs font-extrabold text-[#122D34]">Folhas Literárias</p>
-                    <p className="text-[11px] text-[#122D34]/70">Acumule pontos e participe do Leilão de Fim de Ano.</p>
+                    <p className="text-xs font-extrabold text-[#122D34]">Páginas Literárias</p>
+                    <p className="text-[11px] text-[#122D34]/70">Ganhe Páginas Literárias ao participar do site.</p>
                   </div>
                 </div>
 
@@ -182,6 +185,14 @@ export default function CadastroLeitoraPage() {
           {/* COLUNA DIREITA: FORMULÁRIO COMPLETO */}
           <section className="lg:col-span-8 bg-white rounded-3xl border border-[#2E6F73]/15 p-6 md:p-10 shadow-sm">
             <form onSubmit={handleSubmit} className="space-y-8">
+              <p className="rounded-2xl bg-[#F2FAF9] p-4 text-sm text-[#122D34]/80">
+                Para se cadastrar, seu número de WhatsApp com DDD precisa estar na lista atual do grupo do clube.
+              </p>
+              {registrationError && (
+                <p role="alert" className="rounded-2xl border border-[#C88196]/30 bg-[#C88196]/10 p-4 text-sm text-[#122D34]">
+                  {registrationError}
+                </p>
+              )}
               <div className="space-y-5">
                 <div className="flex items-center justify-between border-b border-[#122D34]/10 pb-3">
                   <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#2E6F73]">

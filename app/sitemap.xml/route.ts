@@ -6,14 +6,14 @@ export async function GET() {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
   const staticPages = [
     '/',
-    '/livro-do-mes',
-    '/dicas',
-    '/parcerias',
+    '/livros-do-mes',
+    '/a-gente-falou-na-roda',
+    '/nossas-parcerias',
     '/podcast',
-    '/votacao',
+    '/o-livro-deste-mes-sera',
     '/login',
     '/cadastro',
-    '/roda-vozes'
+    '/quero-falar-na-roda'
   ];
 
   const today = new Date().toISOString();

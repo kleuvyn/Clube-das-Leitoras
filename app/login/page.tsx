@@ -42,7 +42,7 @@ export default function LoginCafeFuncional() {
       const role = data?.user?.role;
       if (data?.user?.mustChangePassword) window.location.href = '/nova-senha';
       else if (role === 'admin' || role === 'colaboradora') window.location.href = '/admin';
-      else window.location.href = '/livro-do-mes';
+      else window.location.href = '/livros-do-mes';
     } catch (err: any) {
       setErro(err.message ?? 'Credenciais incorretas.');
     } finally {
@@ -126,7 +126,7 @@ export default function LoginCafeFuncional() {
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center">
                   <Image
-                    src="/logo-clube-leitoras.png"
+                    src="/logo-clube-leitoras-completa.png"
                     alt="Clube das Leitoras"
                     width={32}
                     height={32}

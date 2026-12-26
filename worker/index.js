@@ -6,8 +6,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "Clube das Leitoras";
   const options = {
     body: data.body || "Nova notificação!",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: "/icon-192.png?v=2027",
+    badge: "/icon-192.png?v=2027",
     vibrate: [100, 50, 100],
     data: {
       url: data.url || "/",

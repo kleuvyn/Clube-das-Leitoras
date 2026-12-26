@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     const cacheHeaders = {
-      'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+      'Cache-Control': 'private, no-store',
     };
 
     const { searchParams } = new URL(request.url);

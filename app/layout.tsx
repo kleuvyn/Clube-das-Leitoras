@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s | Clube das Leitoras",
   },
   description:
-    "Clube das Leitoras em Brasília: leituras compartilhadas, livro do mês, encontros, rodas e Folhas Literárias.",
+    "Clube das Leitoras em Brasília: leituras compartilhadas, livro do mês, encontros, rodas e Páginas Literárias.",
   metadataBase: new URL(siteUrl),
   applicationName: "Clube das Leitoras",
   robots: {
@@ -36,10 +36,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/pwa-icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/pwa-icon-512.png", type: "image/png", sizes: "512x512" },
+      { url: "/pwa-icon-192.png?v=2027", type: "image/png", sizes: "192x192" },
+      { url: "/pwa-icon-512.png?v=2027", type: "image/png", sizes: "512x512" },
     ],
-    apple: [{ url: "/pwa-icon-180.png", sizes: "180x180" }],
+    apple: [{ url: "/pwa-icon-180.png?v=2027", sizes: "180x180" }],
     other: [{ rel: "manifest", url: "/manifest.webmanifest" }],
   },
   openGraph: {
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     locale: "pt_BR",
     images: [
       {
-        url: "/og-image.png",
+        url: "/og-image.png?v=2027",
         width: 1200,
         height: 630,
         alt: "Clube das Leitoras",
@@ -64,7 +64,7 @@ export const metadata: Metadata = {
     title: "Clube das Leitoras",
     description:
       "Onde a última página é apenas o convite para um café e uma boa conversa. Livro do mês, encontros em Brasília e rodas de leitura.",
-    images: ["/og-image.png"],
+    images: ["/og-image.png?v=2027"],
   },
 };
 

@@ -216,7 +216,7 @@ export default function EscritorasAdmin() {
       <header className="flex justify-between items-center border-b pb-6" style={{ borderColor: 'var(--page-color-30)' }}>
         <div>
           <h1 className="font-serif text-4xl italic text-slate-900">
-            Escritoras <span style={{ color: rosaPrincipal }}>do Clube</span>
+            Escritoras
           </h1>
           <p className="text-slate-500 mt-1 font-medium italic">
             Gerencie o espaço dedicado às leitoras autoras.

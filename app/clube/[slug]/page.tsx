@@ -18,7 +18,7 @@ export default function ConteudoClubeLayout({ params }: { params: { slug: string
       
 
       
-      <header className="max-w-5xl mx-auto pt-40 pb-24 px-6 relative z-10">
+      <header className="max-w-5xl mx-auto pt-6 pb-24 px-6 relative z-10">
         <div className="flex flex-col items-center text-center">
           
           <Link href="/" className="inline-flex items-center text-[9px] font-bold uppercase tracking-[0.5em] mb-12 transition-all hover:-translate-x-2 group" style={{ color: corDestaque }}>

@@ -35,18 +35,19 @@ export function Footer() {
           
           <div className="md:col-span-1 space-y-6">
             <div className="flex items-center space-x-4 group">
-               <div className="relative w-24 h-24 shrink-0 rounded-2xl bg-white p-2 border border-[#2E6F73]/15 shadow-xs flex items-center justify-center">
+               <div className="relative w-28 h-28 shrink-0 rounded-2xl bg-white p-2 border border-[#2E6F73]/15 shadow-xs flex items-center justify-center">
                   <Image
-                    src="/logo-clube-leitoras.png" 
+                    src="/logo-clube-leitoras-completa.png"
                     alt="Logo Clube das Leitoras"
-                    width={84}
-                    height={84}
+                    width={773}
+                    height={768}
                     className="w-full h-full object-contain group-hover:rotate-6 transition-transform duration-500"
                   />
                </div>
                <div className="flex flex-col">
-                 <span className="text-2xl font-extrabold leading-none text-[#122D34] whitespace-nowrap">
-                    Clube das <span className="block mt-1" style={{ color: rosaGabi }}>Leitoras</span>
+                 <span className="text-2xl font-extrabold leading-none whitespace-nowrap">
+                    <span className="text-[#C88196]">Clube das</span>{" "}
+                    <span className="block mt-1" style={{ color: rosaGabi }}>Leitoras</span>
                  </span>
                </div>
             </div>
@@ -72,15 +73,15 @@ export function Footer() {
             <h3 className="font-bold text-[10px] uppercase tracking-[0.3em] mb-8 text-black/40">Explorar</h3>
             <ul className="space-y-3">
               <li>
-                <Link href="/livro-do-mes" className="text-sm hover:translate-x-1 transition-all flex items-center group font-medium italic text-black">
+                <Link href="/livros-do-mes" className="text-sm hover:translate-x-1 transition-all flex items-center group font-medium italic text-black">
                   Livros do Mês <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 ml-1 transition-all" />
                 </Link>
               </li>
               <li>
-                <Link href="/dicas" className="text-sm hover:translate-x-1 transition-all font-medium italic text-black">A gente falou na roda</Link>
+                <Link href="/a-gente-falou-na-roda" className="text-sm hover:translate-x-1 transition-all font-medium italic text-black">A gente falou na roda</Link>
               </li>
               <li>
-                <Link href="/parcerias" className="text-sm hover:translate-x-1 transition-all font-medium italic text-black">Nossas Parcerias</Link>
+                <Link href="/nossas-parcerias" className="text-sm hover:translate-x-1 transition-all font-medium italic text-black">Nossas Parcerias</Link>
               </li>
               <li>
                 <Link href="/empreendedoras" className="text-sm font-bold hover:opacity-70 transition-all flex items-center gap-2 uppercase tracking-widest text-[10px] pt-2" style={{ color: rosaGabi }}>

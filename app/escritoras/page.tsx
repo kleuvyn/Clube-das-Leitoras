@@ -152,7 +152,7 @@ export default function EscritorasPage() {
   /* ─── VISTA DETALHE (Quando clica em um livro) ─── */
   if (ativa) {
     return (
-      <div className="min-h-screen pb-24 pt-20 lg:pt-24 relative animate-in fade-in duration-500" style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}>
+      <div className="min-h-screen pb-24 pt-6 relative animate-in fade-in duration-500" style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}>
         <div className="w-full px-5 md:px-10 lg:px-14 pb-6 relative z-10">
           <button
             onClick={() => setAtiva(null)}
@@ -263,7 +263,7 @@ export default function EscritorasPage() {
 
   /* ─── VISTA LISTA PRINCIPAL ─── */
   return (
-    <div className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden" style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}>
+    <div className="min-h-screen pb-20 pt-2 relative overflow-hidden" style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}>
       <AquaHeader
         eyebrow="BRASÍLIA · PALCO LITERÁRIO DO CLUBE"
         badge="Autoras da Nossa Comunidade"

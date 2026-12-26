@@ -25,6 +25,7 @@ function normalizeCollaboratorStatus(value?: string | null) {
     bloqueda: 'bloqueada',
     excluida: 'excluida',
     excluido: 'excluida',
+    retornou_grupo: 'retornou_grupo',
   };
 
   return aliases[normalized] || '';
@@ -202,7 +203,7 @@ export async function PATCH(request: Request) {
       const normalized = normalizeCollaboratorStatus(status);
       if (normalized) {
         newStatus = normalized;
-        newActive = normalized === 'ativa';
+        newActive = normalized === 'ativa' || normalized === 'retornou_grupo';
       }
     } else if (typeof active === 'boolean') {
       newActive = active;

@@ -24,17 +24,17 @@ const routeColors: Record<string, string> = {
   "/admin": "#397F82",
   "/": "#77C4C3",
   "/cronograma": "#967BB6",
-  "/dicas": "#5B7C99",
+  "/a-gente-falou-na-roda": "#5B7C99",
   "/empreendedoras": "#967BB6",
   "/eventos": "#CC7222",
-  "/livro-do-mes": "#397F82",
+  "/livros-do-mes": "#397F82",
   "/lojinha": "#397F82",
   "/login": "#EFF7F5",
-  "/parcerias": "#77C4C3",
+  "/nossas-parcerias": "#77C4C3",
   "/podcast": "#C08081",
   "/resenhas": "#E9C46A",
-  "/rodaonline": "#4F5E46",
-  "/votacao": "#397F82",
+  "/roda-on-line": "#4F5E46",
+  "/o-livro-deste-mes-sera": "#397F82",
 };
 
 function getPageColor(pathname?: string | null) {
@@ -155,10 +155,10 @@ export default function RootClient({
     >
       <div className={`fixed inset-0 z-[-1] pointer-events-none flex items-center justify-center scale-125 ${pathname === "/lojinha" ? "opacity-[0.02]" : "opacity-[0.06]"}`}>
         <Image
-          src="/logo.png"
+          src="/logo-clube-leitoras-completa.png"
           alt="Logo"
-          width={900}
-          height={900}
+          width={451}
+          height={590}
           loading="eager"
           priority
           style={{ width: 275, height: 'auto' }}

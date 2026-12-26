@@ -167,7 +167,7 @@ export default function CarteirinhaPage() {
 
   return (
     <div
-      className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden"
+      className="min-h-screen pb-20 pt-2 relative overflow-hidden"
       style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}
     >
       <AquaHeader
@@ -378,6 +378,9 @@ export default function CarteirinhaPage() {
               <li>• A carteirinha é personalizada e serve como identificação oficial no clube.</li>
               <li>• A carteirinha é 100% virtual e pode ser apresentada em tela cheia (frente e verso) diretamente pelo site.</li>
             </ul>
+            <p className="rounded-2xl border border-[#C88196]/30 bg-[#C88196]/10 p-4 text-sm leading-relaxed text-[#122D34]/85">
+              <strong className="text-[#C88196]">Atenção:</strong> a permanência no grupo oficial do WhatsApp é necessária para manter o acesso às áreas privadas e à carteirinha. Ao sair do grupo, esses acessos serão suspensos; as páginas públicas do site continuarão disponíveis.
+            </p>
           </aside>
         </div>
       </main>

@@ -39,7 +39,7 @@ export function CarteirinhaDigital({
         onClick={onExpand}
         className={`relative w-full ${
           fullScreen ? "max-w-none" : compact ? "max-w-[270px]" : "max-w-[330px]"
-        } aspect-[575/1000] rounded-3xl overflow-hidden shadow-[0_22px_55px_rgba(18,45,52,0.22)] border-4 border-white select-none ${
+        } aspect-[591/1004] rounded-3xl overflow-hidden shadow-[0_22px_55px_rgba(18,45,52,0.22)] ring-4 ring-white select-none ${
           onExpand ? "cursor-pointer transition-transform hover:scale-[1.01]" : ""
         }`}
         style={
@@ -55,7 +55,7 @@ export function CarteirinhaDigital({
             <img
               src="/carteirinha-frente.png"
               alt="Frente da carteirinha"
-              className="absolute inset-0 w-full h-full object-cover"
+              className="absolute inset-0 w-full h-full"
             />
 
             {/* Nome da leitora */}
@@ -69,13 +69,13 @@ export function CarteirinhaDigital({
               </p>
             </div>
 
-            {/* Foto dentro da tela do celular */}
-            <div className="absolute left-[7.4%] top-[30.8%] w-[34.4%] h-[41.2%] rounded-[14px] overflow-hidden bg-[#86C7C6] z-10">
+            {/* Foto com uma pequena margem para a borda do celular */}
+            <div className="absolute left-[8.4%] top-[31.2%] w-[32.7%] h-[40.5%] rounded-[14%/7%] overflow-hidden bg-[#86C7C6] z-10">
               {dados.fotoUrl ? (
                 <img
                   src={dados.fotoUrl}
                   alt={dados.nome}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-center"
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-white/80">
@@ -148,7 +148,7 @@ export function CarteirinhaDigital({
 
                 <div className="flex flex-col items-end shrink-0">
                   <img
-                    src="/logo-clube-leitoras.png"
+                    src="/logo-clube-leitoras-completa.png"
                     alt="Clube das Leitoras"
                     className="w-8 h-8 object-contain"
                   />

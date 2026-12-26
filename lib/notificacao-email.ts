@@ -31,7 +31,7 @@ const CONFIG: Record<SecaoNotificacao, {
     titulo: 'Novidade em A gente falou na roda!',
     intro: 'Tem resenha e conversa nova esperando por você no blog do clube. Venha ler e deixar o seu comentário!',
     subject: 'Novidade em A gente falou na roda — Clube das Leitoras',
-    path: '/dicas',
+    path: '/a-gente-falou-na-roda',
   },
   'livro-do-mes': {
     cor: '#2E6F73',
@@ -39,7 +39,7 @@ const CONFIG: Record<SecaoNotificacao, {
     titulo: 'O Livro do Mês chegou!',
     intro: 'Escolhemos a nossa próxima leitura! Mal podemos esperar para mergulharmos juntas nessa história.',
     subject: 'O Livro do Mês chegou — Clube das Leitoras',
-    path: '/livro-do-mes',
+    path: '/livros-do-mes',
   },
   'cronograma': {
     cor: '#2E6F73',
@@ -47,7 +47,7 @@ const CONFIG: Record<SecaoNotificacao, {
     titulo: 'Novidade no Clube!',
     intro: 'Tem novidade especial esperando por você no portal do Clube das Leitoras.',
     subject: 'Novidade no Clube das Leitoras',
-    path: '/livro-do-mes',
+    path: '/livros-do-mes',
   },
   'rodaonline': {
     cor: '#2E6F73',
@@ -55,7 +55,7 @@ const CONFIG: Record<SecaoNotificacao, {
     titulo: 'Nova Roda On-line criada!',
     intro: 'Uma nova Roda On-line foi criada e você está convidada para conversar e refletir conosco.',
     subject: 'Nova Roda On-line — Clube das Leitoras',
-    path: '/rodaonline',
+    path: '/roda-on-line',
   },
   'leitura': {
     cor: '#2E6F73',
@@ -87,7 +87,7 @@ const CONFIG: Record<SecaoNotificacao, {
     titulo: 'O livro deste mês será: votação aberta!',
     intro: 'Chegou a hora de escolher juntas! Vote na sua opção favorita (1 voto por perfil).',
     subject: 'O livro deste mês será: vote agora!',
-    path: '/votacao',
+    path: '/o-livro-deste-mes-sera',
   },
 };
 
@@ -133,7 +133,7 @@ export function gerarHtmlNotificacao(params: {
           <tr>
             <td width="76" valign="middle" style="padding-right:18px;">
               <div style="width:68px;height:68px;background-color:#FFFFFF;border-radius:18px;border:3px solid #D5EFED;text-align:center;line-height:68px;">
-                <img src="${siteUrl}/logo-clube-leitoras.png" alt="Clube das Leitoras" width="46" style="display:inline-block;vertical-align:middle;width:46px;height:auto;" />
+                <img src="${siteUrl}/logo-clube-leitoras-completa.png" alt="Clube das Leitoras" width="46" style="display:inline-block;vertical-align:middle;width:46px;height:auto;" />
               </div>
             </td>
             <td valign="middle">

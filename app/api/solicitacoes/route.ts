@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
-import { client, db, dbWrite, isWriteBlockedError } from '@/lib/db';
+import { client, db, dbWrite, isWriteBlockedError, writeClient } from '@/lib/db';
 import { solicitacoes, colaboradoras, carteirinhas, empreendedoras, escritoras, parcerias } from '@/lib/db/schema';
 import { and, asc, eq, desc, inArray, or, sql } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
+import { normalizeWhatsAppPhone } from '@/lib/whatsapp-phone';
+import { checkWhatsAppRoster, whatsAppRegistrationError } from '@/lib/whatsapp-roster';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import { requireAdmin, requireAdminOrColaboradora } from '@/lib/auth';
@@ -472,6 +474,13 @@ export async function POST(request: Request) {
     const isEscritora = tipo === 'escritora';
     const isLeitora = tipo === 'leitora';
 
+    if (isLeitora) {
+      const rosterError = whatsAppRegistrationError(await checkWhatsAppRoster(writeClient, whatsapp || telefone));
+      if (rosterError) {
+        return NextResponse.json({ error: rosterError.error }, { status: rosterError.status });
+      }
+    }
+
     // Aviso e bloqueio se a pessoa já saiu do grupo do WhatsApp
     const telefoneParaBusca = normalizePhone(whatsapp || telefone);
     if (normalizedEmail || telefoneParaBusca) {
@@ -483,15 +492,18 @@ export async function POST(request: Request) {
           active: colaboradoras.active,
         })
         .from(colaboradoras)
-        .where(eq(colaboradoras.status, 'saiu_grupo'));
+        .where(
+          and(
+            inArray(colaboradoras.status, ['saiu_grupo', 'retornou_grupo']),
+            eq(colaboradoras.active, false),
+          ),
+        );
 
       const matchSaiu = exCandidates.some((c) => {
         const emailMatch = normalizedEmail && (c.email || '').trim().toLowerCase() === normalizedEmail;
-        const cPhone = normalizePhone(c.phone);
-        const phoneMatch =
-          telefoneParaBusca.length >= 8 &&
-          cPhone.length >= 8 &&
-          telefoneParaBusca.slice(-8) === cPhone.slice(-8);
+        const cPhone = normalizeWhatsAppPhone(c.phone);
+        const requestedPhone = normalizeWhatsAppPhone(whatsapp || telefone);
+        const phoneMatch = Boolean(requestedPhone && cPhone && requestedPhone === cPhone);
         return Boolean(emailMatch || phoneMatch);
       });
 
@@ -499,7 +511,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              'Aviso: este cadastro ou WhatsApp consta como ex-integrante que já saiu do grupo do WhatsApp e não possui mais acesso ao clube.',
+              'Este cadastro consta no histórico de saída do grupo. Para solicitar retorno ao clube, envie um novo cadastro de leitora para análise da curadoria.',
           },
           { status: 403 }
         );
@@ -990,7 +1002,11 @@ export async function PATCH(request: Request) {
     const apiKey = process.env.BREVO_API_KEY ?? process.env.RESEND_API_KEY;
 
     if (isResend) {
-      if (!solicitacao.carteirinhaUrl) {
+      const currentDigitalCard = solicitacao.tipo === 'carteirinha' && solicitacao.status === 'aprovada';
+      const cardUrl = currentDigitalCard
+        ? `${process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br'}/carteirinha`
+        : solicitacao.carteirinhaUrl;
+      if (!cardUrl) {
         return NextResponse.json({ error: 'Não há carteirinha cadastrada para reenviar.' }, { status: 400 });
       }
 
@@ -1011,7 +1027,7 @@ export async function PATCH(request: Request) {
               subject: 'Sua carteirinha já está disponível – Clube das Leitoras',
               html: cartaCarteirinhaDisponivel({
                 nome: solicitacao.nome,
-                cartaUrl: solicitacao.carteirinhaUrl,
+                cartaUrl: cardUrl,
                 siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br',
               }),
             });
@@ -1078,8 +1094,10 @@ export async function PATCH(request: Request) {
             } else if (existingUser.status?.toLowerCase() !== 'excluida') {
               const shouldReactivate = existingUser.active === false || existingUser.status?.toLowerCase() !== 'ativa';
               if (shouldReactivate) {
-                await dbWrite.update(colaboradoras).set({ active: true, status: 'ativa' }).where(eq(colaboradoras.id, existingUser.id));
-                existingUser = { ...existingUser, active: true, status: 'ativa' };
+                const exitHistory = ['saiu_grupo', 'retornou_grupo'].includes(existingUser.status?.toLowerCase() ?? '');
+                const newStatus = exitHistory ? 'retornou_grupo' : 'ativa';
+                await dbWrite.update(colaboradoras).set({ active: true, status: newStatus }).where(eq(colaboradoras.id, existingUser.id));
+                existingUser = { ...existingUser, active: true, status: newStatus };
               }
             }
 

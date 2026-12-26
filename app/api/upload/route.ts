@@ -80,13 +80,23 @@ export async function POST(request: Request) {
 
     // Vercel Blob server-side (para arquivos menores via FormData, quando o token está disponível)
     if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const { put } = await import('@vercel/blob');
-      const blob = await put(safeName, file, {
-        access: 'public',
-        contentType: file.type,
-        store: process.env.BLOB_STORE_ID,
-      });
-      return NextResponse.json({ url: blob.url }, { status: 201 });
+      const { put, BlobAccessError } = await import('@vercel/blob');
+      try {
+        const blob = await put(safeName, file, {
+          access: 'public',
+          contentType: file.type,
+        });
+        return NextResponse.json({ url: blob.url }, { status: 201 });
+      } catch (error) {
+        if (error instanceof BlobAccessError) {
+          console.error('Erro de acesso ao Vercel Blob:', error);
+          return NextResponse.json(
+            { error: 'O armazenamento recusou o acesso. Verifique o token e as permissões do Vercel Blob.' },
+            { status: 503 }
+          );
+        }
+        throw error;
+      }
     }
 
     // Fallback: sistema de arquivos local (apenas em desenvolvimento)

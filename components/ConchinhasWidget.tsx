@@ -30,7 +30,7 @@ export function ConchinhasWidget() {
     }
 
     let cancelado = false;
-    fetch("/api/folhasliterarias", { cache: "no-store" })
+    fetch("/api/paginasliterarias", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((res) => {
         if (cancelado || !res?.meuPerfil) return;
@@ -51,11 +51,11 @@ export function ConchinhasWidget() {
 
   return (
     <Link
-      href="/folhasliterarias"
+      href="/paginas-literarias"
       title="Ver suas Conchinhas Literárias, Ranking e Regras"
       className="group fixed bottom-5 right-5 z-40 flex items-center gap-3 rounded-2xl rounded-tr-none border-2 border-[#2E6F73]/30 bg-[#FFFDF8] px-4 py-3 shadow-[0_14px_34px_rgba(18,45,52,0.16)] transition-all hover:-translate-y-1 hover:border-[#2E6F73]"
     >
-      {/* Dobra de folha literária no canto superior direito */}
+      {/* Dobra decorativa no canto superior direito */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -top-0.5 -right-0.5 h-4 w-4 bg-[#86C7C6] shadow-xs"
@@ -70,7 +70,7 @@ export function ConchinhasWidget() {
       {/* Contador de Conchinhas na folha */}
       <div className="pr-1 leading-tight space-y-1">
         <span className="block text-[9px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">
-          Folha Literária
+          Páginas Literárias
         </span>
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1 text-lg font-extrabold text-[#122D34] tabular-nums">

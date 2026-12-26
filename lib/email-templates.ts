@@ -10,7 +10,7 @@ function escapeHtml(s: string) {
     .replace(/'/g, '&#39;');
 }
 
-const LOGO_FILENAME = 'logo-clube-leitoras.png';
+const LOGO_FILENAME = 'logo-clube-leitoras-completa.png';
 
 function getLogoSrc(siteUrl: string) {
   const normalizedUrl = (siteUrl || 'https://clubedasleitoras.com.br').trim().replace(/\/+$/, '');

@@ -6,7 +6,7 @@ export default function Head() {
     '@type': 'Organization',
     name: 'Clube das Leitoras',
     url: siteUrl,
-    logo: `${siteUrl}/logo.png`,
+    logo: `${siteUrl}/logo-clube-leitoras-completa.png`,
     sameAs: ['https://instagram.com/elaeasviagens'],
   };
 

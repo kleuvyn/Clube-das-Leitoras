@@ -37,11 +37,11 @@ export default async function ResenhaByIdPage({ params }: { params: Promise<{ id
 
   const imageSrc = r.imageUrl
     ? r.imageUrl.startsWith('http') ? r.imageUrl : `${process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'}${r.imageUrl}`
-    : '/og-image.png';
+    : '/og-image.png?v=2027';
 
   return (
     <div className="min-h-screen font-alice pb-40 relative overflow-hidden" style={{ background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')` }}>
-      <header className="max-w-5xl mx-auto pt-32 pb-16 px-6 text-center border-b border-black/5">
+      <header className="max-w-5xl mx-auto pt-6 pb-16 px-6 text-center border-b border-black/5">
         <div className="flex items-center justify-center gap-4 mb-8 opacity-40">
           <div className="h-px w-10 bg-black" />
           <span className="text-[10px] font-bold uppercase tracking-[0.6em] text-black italic">Crítica & Memória • Clube das Leitoras</span>

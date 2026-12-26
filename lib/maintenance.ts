@@ -23,7 +23,7 @@ function resolveSiteOrigin(rawUrl?: string): string {
 
 export function buildMaintenanceHtml(siteUrl?: string) {
   const origin = resolveSiteOrigin(siteUrl);
-  const ogImageUrl = `${origin}/og-image.png`;
+  const ogImageUrl = `${origin}/og-image.png?v=2027`;
   const title = 'Clube das Leitoras';
   const description =
     'Onde a última página é apenas o convite para um café e uma boa conversa. Livro do mês, encontros em Brasília e rodas de leitura.';
@@ -41,8 +41,8 @@ export function buildMaintenanceHtml(siteUrl?: string) {
     <title>${title} - Em breve</title>
     <meta name="description" content="${description}" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-icon-192.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/pwa-icon-180.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-icon-192.png?v=2027" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/pwa-icon-180.png?v=2027" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:site_name" content="${title}" />
@@ -194,7 +194,7 @@ export function buildMaintenanceHtml(siteUrl?: string) {
     <div class="page">
       <header class="header">
         <div class="brand">
-          <img src="/logo-clube-leitoras.png" alt="" width="48" height="48" />
+          <img src="/logo-clube-leitoras-completa.png" alt="" width="48" height="48" />
           <div class="brand-name">Clube das <span>Leitoras</span></div>
         </div>
         <span class="location">Brasília · DF</span>

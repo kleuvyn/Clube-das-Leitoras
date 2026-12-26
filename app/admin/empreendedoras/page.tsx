@@ -142,7 +142,7 @@ export default function EmpreendedorasAdmin() {
       <header className="flex justify-between items-center border-b pb-6" style={{ borderColor: 'var(--page-color-30)' }}>
         <div>
           <h1 className="font-serif text-4xl italic text-slate-900">
-            Vitrine <span style={{ color: lavandaPrincipal }}>Criativa</span>
+            Empreendedoras
           </h1>
           <p className="text-slate-500 mt-1 font-medium italic">Gerencie o espaço dedicado às nossas leitoras empreendedoras.</p>
         </div>

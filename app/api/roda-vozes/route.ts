@@ -163,7 +163,7 @@ export async function POST(request: Request) {
 
     if (roda.status !== 'ativa') {
       return NextResponse.json(
-        { success: false, error: 'Roda de Vozes está desativada' },
+        { success: false, error: 'A roda está desativada e não aceita novas inscrições.' },
         { status: 403 }
       );
     }
@@ -214,7 +214,7 @@ export async function POST(request: Request) {
         await concederConchinhas({
           email: member.email,
           acao: 'roda_vozes',
-          descricao: 'Participação na Roda de Vozes',
+          descricao: 'Participação na roda',
         });
       }
     } catch {

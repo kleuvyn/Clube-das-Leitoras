@@ -297,7 +297,7 @@ export default function LojinhaPage() {
     <>
       <main
         id="inicio"
-        className="min-h-screen relative overflow-hidden pb-20 pt-18 lg:pt-20"
+        className="min-h-screen relative overflow-hidden pb-20 pt-2"
         style={{
           backgroundColor: '#F2FAF9',
           color: '#122D34',
@@ -344,11 +344,11 @@ export default function LojinhaPage() {
             <figure className="relative max-w-sm mx-auto md:ml-auto w-full">
               <div className="overflow-hidden rounded-3xl border border-[#122D34]/10 bg-white p-3 shadow-[0_14px_34px_rgba(18,45,52,0.10)]">
                 <Image
-                  src="/logo.png"
+                  src="/logo-clube-leitoras-completa.png"
                   alt="Logo do Clube das Leitoras"
-                  width={560}
-                  height={560}
-                  className="h-auto w-full rounded-2xl object-cover"
+                  width={451}
+                  height={590}
+                  className="h-auto w-full rounded-2xl object-contain"
                   priority
                 />
               </div>

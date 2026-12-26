@@ -175,7 +175,7 @@ export default function ResenhasClient({ initialResenhas }: { initialResenhas: R
       style={{ background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')` }}
     >
       
-      <header className="max-w-5xl mx-auto pt-32 pb-24 px-6 relative z-10 text-center border-b border-black/5">
+      <header className="max-w-5xl mx-auto pt-6 pb-24 px-6 relative z-10 text-center border-b border-black/5">
         <div className="flex items-center justify-center gap-4 mb-8">
           <div className="h-px w-12 bg-[#2C3E50]/20" />
           <span className="text-[10px] font-mono font-bold uppercase tracking-[0.7em] text-[#2C3E50] opacity-60">
@@ -299,7 +299,7 @@ function ResenhaCard({ resenha: r, periodo, aberta, onToggle }: {
           {(r.book || r.author) && (
             <p className="text-lg italic opacity-50 text-black leading-relaxed">
               {r.book && (
-                <Link href={`/livro-do-mes?q=${encodeURIComponent(String(r.book))}`} className="underline">
+                <Link href={`/livros-do-mes?q=${encodeURIComponent(String(r.book))}`} className="underline">
                   {r.book}
                 </Link>
               )}

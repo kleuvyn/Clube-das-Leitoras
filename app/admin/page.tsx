@@ -74,7 +74,7 @@ export default async function DashboardPage() {
       value: stats.livroDoMes,
       accent: 'border-l-[#2E6F73]',
       icon: Book,
-      href: '/admin/livro-do-mes',
+      href: '/admin/livros-do-mes',
       desc: 'Acervo e Timeline',
     },
     {
@@ -82,7 +82,7 @@ export default async function DashboardPage() {
       value: stats.dicas,
       accent: 'border-l-[#86C7C6]',
       icon: MessageSquare,
-      href: '/admin/dicas',
+      href: '/admin/a-gente-falou-na-roda',
       desc: 'Blog literário do clube',
     },
     {
@@ -90,7 +90,7 @@ export default async function DashboardPage() {
       value: stats.votacoes,
       accent: 'border-l-[#122D34]',
       icon: Vote,
-      href: '/admin/votacao',
+      href: '/admin/o-livro-deste-mes-sera',
       desc: 'Votos na urna atual',
     },
     {
@@ -98,7 +98,7 @@ export default async function DashboardPage() {
       value: stats.sorteios,
       accent: 'border-l-[#2E6F73]',
       icon: Gift,
-      href: '/admin/sorteios',
+      href: '/admin/eu-vou-ganhar',
       desc: 'Sorteios e prêmios',
     },
     {
@@ -106,7 +106,7 @@ export default async function DashboardPage() {
       value: stats.eventos,
       accent: 'border-l-[#86C7C6]',
       icon: Calendar,
-      href: '/admin/cronograma/eventos',
+      href: '/admin/eventos',
       desc: 'Encontros e RSVPs',
     },
     {
@@ -157,7 +157,7 @@ export default async function DashboardPage() {
             Olá, <span className="text-[#2E6F73]">Curadoria.</span>
           </h1>
           <p className="text-sm text-[#122D34]/70 mt-2 font-medium">
-            Tudo atualizado com a nova fase Aqua Splash, Folhas Literárias e sincronização do WhatsApp.
+            Tudo atualizado com a nova fase Aqua Splash, Páginas Literárias e sincronização do WhatsApp.
           </p>
         </div>
 
@@ -169,11 +169,11 @@ export default async function DashboardPage() {
             Sincronizar WhatsApp
           </Link>
           <Link
-            href="/folhasliterarias"
+            href="/paginas-literarias"
             target="_blank"
             className="px-4 py-2.5 rounded-full bg-[#F2FAF9] border border-[#D5EFED] text-[#2E6F73] text-[11px] font-bold uppercase tracking-wider hover:bg-[#D5EFED] transition-colors inline-flex items-center gap-1.5"
           >
-            <Leaf size={13} /> Folhas Literárias
+            <Leaf size={13} /> Páginas Literárias
           </Link>
           <a
             href="https://umapenca.com/clubedasleitoras/"

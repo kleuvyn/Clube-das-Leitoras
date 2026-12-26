@@ -36,7 +36,7 @@ export async function GET(request: Request) {
     const offset = hasPagination ? (page - 1) * limit : 0;
 
     const cacheHeaders = {
-      'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+      'Cache-Control': 'private, no-store',
     };
 
     const [rows, countResult] = await Promise.all([

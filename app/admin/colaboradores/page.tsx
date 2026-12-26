@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { 
   UserPlus, Mail, User, Trash2, Edit3, Search, Loader2, Send, X, Save, ShieldCheck, ShieldOff, MessageCircle
@@ -19,6 +19,7 @@ export default function LeitorasAdmin() {
   const [lista, setLista] = useState<any[]>([]);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [invitePhone, setInvitePhone] = useState('');
   const [inviteRole, setInviteRole] = useState('convidada');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('todas');
@@ -27,6 +28,18 @@ export default function LeitorasAdmin() {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, pages: 0, hasMore: false });
   const [whatsPhones, setWhatsPhones] = useState('');
+  const [whatsFile, setWhatsFile] = useState<File | null>(null);
+  const [whatsPreview, setWhatsPreview] = useState<{
+    participantesImportados: number;
+    totalVerificadas: number;
+    encontradasCount: number;
+    semTelefone: number;
+    removidasCount: number;
+    retornaramCount: number;
+    removidas: Array<{ email: string; name: string | null; phone: string | null }>;
+    retornaram: Array<{ email: string; name: string | null; phone: string | null }>;
+  } | null>(null);
+  const whatsFileInputRef = useRef<HTMLInputElement>(null);
   const [syncingWhats, setSyncingWhats] = useState(false);
   const limit = 15;
 
@@ -66,14 +79,14 @@ export default function LeitorasAdmin() {
   };
 
   const handleInvite = async () => {
-    if (!email || !name) return toast.error('Nome e E-mail são obrigatórios para o convite');
+    if (!email || !name || !invitePhone) return toast.error('Nome, e-mail e WhatsApp com DDD são obrigatórios para o convite.');
     setLoading(true);
     try {
       const res = await fetch('/api/colaboradores/invite', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name, role: inviteRole }),
+        body: JSON.stringify({ email, name, phone: invitePhone, role: inviteRole }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error);
@@ -86,7 +99,7 @@ export default function LeitorasAdmin() {
       } else {
         toast.success(`Convite enviado para ${name}!`);
       }
-      setEmail(''); setName(''); setInviteRole('convidada');
+      setEmail(''); setName(''); setInvitePhone(''); setInviteRole('convidada');
       scrollTop();
       await load(1);
     } catch (err: any) {
@@ -123,7 +136,12 @@ export default function LeitorasAdmin() {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: u.id, status: 'ativa' }),
+        body: JSON.stringify({
+          id: u.id,
+          status: u.status === 'saiu_grupo' || u.status === 'retornou_grupo'
+            ? 'retornou_grupo'
+            : 'ativa',
+        }),
       });
       if (!res.ok) throw new Error((await res.json()).error || 'Falha ao desbloquear');
       toast.success(`${u.name} reativada com sucesso.`);
@@ -210,34 +228,75 @@ export default function LeitorasAdmin() {
     }
   };
 
-  const handleSyncWhatsapp = async () => {
+  const getWhatsappSyncRequest = (action: 'preview' | 'sync') => {
+    if (whatsFile) {
+      const body = new FormData();
+      body.append('action', action);
+      body.append('file', whatsFile);
+      return { body, headers: undefined };
+    }
+
     const phones = whatsPhones
       .split(/[\n,;]+/)
       .map((p) => p.trim())
-      .filter((p) => p.replace(/\D/g, '').length >= 8);
+      .filter(Boolean);
 
     if (phones.length === 0) {
-      return toast.error('Cole pelo menos um telefone válido (um por linha ou separados por vírgula).');
+      throw new Error('Selecione um arquivo ou cole os telefones atuais do grupo.');
     }
 
-    if (!confirm(`Confirmar sincronização? Leitoras ativas com telefone que NÃO estiverem entre os ${phones.length} números serão marcadas como "Saiu do WhatsApp" e perderão acesso ao site.`)) {
-      return;
-    }
+    return {
+      body: JSON.stringify({ action, participantes: phones }),
+      headers: { 'Content-Type': 'application/json' },
+    };
+  };
 
+  const handlePreviewWhatsapp = async () => {
     setSyncingWhats(true);
     try {
+      const options = getWhatsappSyncRequest('preview');
       const res = await fetch('/api/whatsapp/sync', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'sync', phones }),
+        ...options,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Erro ao conferir a lista');
+      setWhatsPreview(data);
+    } catch (err: any) {
+      toast.error(err.message || 'Erro ao conferir a lista do WhatsApp.');
+      setWhatsPreview(null);
+    } finally {
+      setSyncingWhats(false);
+    }
+  };
+
+  const handleSyncWhatsapp = async () => {
+    if (!whatsPreview) return toast.error('Confira a lista antes de aplicar a sincronização.');
+    if (!confirm(
+      `A lista contém ${whatsPreview.participantesImportados} telefones. ` +
+      `${whatsPreview.removidasCount} contas serão suspensas das áreas privadas e da carteirinha. ` +
+      `Os cadastros serão mantidos e o site público continuará acessível. Aplicar?`,
+    )) return;
+
+    setSyncingWhats(true);
+    try {
+      const options = getWhatsappSyncRequest('sync');
+      const res = await fetch('/api/whatsapp/sync', {
+        method: 'POST',
+        credentials: 'include',
+        ...options,
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Erro ao sincronizar WhatsApp');
       toast.success(
-        `Sincronizado! ${data.removed ?? 0} removida(s) do acesso por saída do grupo.`
+        `Concluído: ${data.removidasCount ?? 0} acesso(s) privado(s) suspenso(s); ` +
+        `${data.retornaramCount ?? 0} ex-integrante(s) identificada(s) novamente no grupo.`,
       );
       setWhatsPhones('');
+      setWhatsFile(null);
+      if (whatsFileInputRef.current) whatsFileInputRef.current.value = '';
+      setWhatsPreview(null);
       await load(1);
     } catch (err: any) {
       toast.error(err.message || 'Erro ao sincronizar grupo do WhatsApp.');
@@ -256,14 +315,14 @@ export default function LeitorasAdmin() {
         </div>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="space-y-8">
         
         
-        <aside className="lg:col-span-1 space-y-4">
+        <aside className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
 
           
           {editing && (
-            <div className="bg-[#F2FAF9] p-7 rounded-3xl border-2 border-[#86C7C6] shadow-sm space-y-5">
+            <div className="lg:col-span-2 bg-[#F2FAF9] p-7 rounded-3xl border-2 border-[#86C7C6] shadow-sm space-y-5">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-[#2E6F73] flex items-center gap-2">
                   <Edit3 size={14} /> Editando
@@ -351,13 +410,25 @@ export default function LeitorasAdmin() {
               </div>
 
               <div className="space-y-1">
+                <label htmlFor="invite-phone" className="text-[10px] font-bold text-[#2E6F73]/80 uppercase ml-2 tracking-widest">WhatsApp com DDD</label>
+                <input
+                  id="invite-phone"
+                  type="tel"
+                  value={invitePhone}
+                  onChange={(e) => setInvitePhone(e.target.value)}
+                  placeholder="(61) 99999-8888"
+                  className="w-full p-3.5 bg-[#F2FAF9] border border-[#D5EFED] rounded-2xl text-sm outline-none focus:bg-white transition-all"
+                />
+              </div>
+
+              <div className="space-y-1">
                 <label className="text-[10px] font-bold text-[#2E6F73]/80 uppercase ml-2 tracking-widest">Nível de Acesso</label>
                 <select
                   value={inviteRole}
                   onChange={e => setInviteRole(e.target.value)}
                   className="w-full p-3.5 bg-[#F2FAF9] border border-[#D5EFED] rounded-2xl text-sm outline-none focus:bg-white transition-all"
                 >
-                  {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  {ROLES.filter(r => r.value !== 'admin').map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
               </div>
 
@@ -371,7 +442,7 @@ export default function LeitorasAdmin() {
                   {loading ? <Loader2 className="animate-spin" /> : <><Send size={14} className="mr-2" /> Enviar Convite com Senha</>}
                 </Button>
                 <p className="text-[10px] text-center text-[#122D34]/60 mt-3">
-                  A leitora receberá os dados de login por e-mail.
+                  O número deve estar na lista sincronizada. O acesso é criado e os dados de login são enviados por e-mail.
                 </p>
               </div>
             </div>
@@ -382,27 +453,82 @@ export default function LeitorasAdmin() {
               <MessageCircle size={14} /> Sincronizar Grupo WhatsApp
             </h3>
             <p className="text-xs text-[#122D34]/70 leading-relaxed">
-              Cole os telefones atuais do grupo (um por linha). Quem não estiver na lista será removida automaticamente do site com aviso de saída.
+              Envie uma lista completa do grupo em Excel (.xlsx) ou Word (.docx), ou cole os telefones com DDD. Após confirmar, ela será usada também para permitir novos cadastros e convites. Quem não estiver nela terá o acesso privado e a carteirinha suspensos; o cadastro fica salvo e as páginas públicas continuam acessíveis.
             </p>
+            <input
+              ref={whatsFileInputRef}
+              type="file"
+              accept=".xlsx,.docx"
+              onChange={(event) => {
+                setWhatsFile(event.target.files?.[0] ?? null);
+                setWhatsPhones('');
+                setWhatsPreview(null);
+              }}
+              className="w-full rounded-2xl border border-[#D5EFED] bg-[#F2FAF9] p-3 text-xs"
+            />
             <textarea
               value={whatsPhones}
-              onChange={(e) => setWhatsPhones(e.target.value)}
+              onChange={(e) => {
+                setWhatsPhones(e.target.value);
+                setWhatsFile(null);
+                if (whatsFileInputRef.current) whatsFileInputRef.current.value = '';
+                setWhatsPreview(null);
+              }}
               rows={4}
-              placeholder={"61999998888\n61988887777"}
+              placeholder={"61999998888\n61988887777\nUse DDD e informe a lista completa"}
               className="w-full p-3.5 bg-[#F2FAF9] border border-[#D5EFED] rounded-2xl text-xs font-mono outline-none focus:bg-white transition-all"
             />
+            {whatsPreview && (
+              <div className="rounded-2xl border border-[#D5EFED] bg-[#F2FAF9] p-4 text-xs leading-relaxed text-[#122D34]">
+                <p><strong>{whatsPreview.participantesImportados}</strong> telefones encontrados no arquivo/lista.</p>
+                <p><strong>{whatsPreview.encontradasCount}</strong> contas ativas conferem; <strong>{whatsPreview.removidasCount}</strong> serão suspensas.</p>
+                {whatsPreview.retornaramCount > 0 && (
+                  <p><strong>{whatsPreview.retornaramCount}</strong> ex-integrante(s) voltaram a constar no grupo; a reativação do acesso continua dependendo da administração.</p>
+                )}
+                {whatsPreview.removidas.length > 0 && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer font-bold">Ver quem terá o acesso suspenso</summary>
+                    <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto pl-4">
+                      {whatsPreview.removidas.map((pessoa) => (
+                        <li key={pessoa.email}>{pessoa.name || pessoa.email}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {whatsPreview.retornaram.length > 0 && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer font-bold">Ver ex-integrantes reconhecidas no grupo</summary>
+                    <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto pl-4">
+                      {whatsPreview.retornaram.map((pessoa) => (
+                        <li key={pessoa.email}>{pessoa.name || pessoa.email}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {whatsPreview.semTelefone > 0 && (
+                  <p className="mt-2 text-amber-800">{whatsPreview.semTelefone} conta(s) ativa(s) sem telefone válido não serão comparadas.</p>
+                )}
+              </div>
+            )}
+            <Button
+              onClick={handlePreviewWhatsapp}
+              disabled={syncingWhats}
+              className="w-full h-11 rounded-2xl border border-[#2E6F73] bg-white text-[#2E6F73] font-bold uppercase text-[10px] tracking-widest hover:bg-[#F2FAF9]"
+            >
+              {syncingWhats ? <Loader2 className="animate-spin" size={14} /> : 'Conferir Lista'}
+            </Button>
             <Button
               onClick={handleSyncWhatsapp}
-              disabled={syncingWhats}
+              disabled={syncingWhats || !whatsPreview}
               className="w-full h-11 rounded-2xl bg-[#122D34] hover:bg-[#2E6F73] text-white font-bold uppercase text-[10px] tracking-widest"
             >
-              {syncingWhats ? <Loader2 className="animate-spin" size={14} /> : 'Sincronizar Participantes'}
+              {syncingWhats ? <Loader2 className="animate-spin" size={14} /> : 'Aplicar Sincronização'}
             </Button>
           </div>
         </aside>
 
         
-        <section className="lg:col-span-2 space-y-4">
+        <section className="space-y-4">
           <div className="bg-white p-6 rounded-3xl border-2 border-[#D5EFED] shadow-sm overflow-hidden">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 mb-6 gap-3">
               <div className="relative w-full max-w-xs">
@@ -415,7 +541,7 @@ export default function LeitorasAdmin() {
                 />
               </div>
               <div className="flex flex-wrap gap-1.5 items-center">
-                {['todas', 'ativa', 'saiu_grupo', 'bloqueada', 'excluida'].map(status => (
+                {['todas', 'ativa', 'saiu_grupo', 'retornou_grupo', 'bloqueada', 'excluida'].map(status => (
                   <button
                     key={status}
                     onClick={() => setStatusFilter(status)}
@@ -427,6 +553,8 @@ export default function LeitorasAdmin() {
                       ? 'Ativas'
                       : status === 'saiu_grupo'
                       ? 'Saiu do WhatsApp'
+                      : status === 'retornou_grupo'
+                      ? 'Voltou ao grupo'
                       : status === 'bloqueada'
                       ? 'Bloqueadas'
                       : 'Excluídas'}
@@ -462,17 +590,23 @@ export default function LeitorasAdmin() {
                     </span>
                     
                     {!u.active && (
-                      <span className="px-2 py-1 rounded-full text-[8px] font-black uppercase tracking-widest bg-rose-50 text-rose-400">Pendente</span>
+                      <span className="px-2 py-1 rounded-full text-[8px] font-black uppercase tracking-widest bg-rose-50 text-rose-400">
+                        {u.status === 'saiu_grupo'
+                          ? 'Acesso suspenso · saiu do WhatsApp'
+                          : u.status === 'retornou_grupo'
+                          ? 'Voltou ao grupo · aguardando reativação'
+                          : 'Pendente'}
+                      </span>
                     )}
-                    {u.active && u.status !== 'ativa' && (
+                    {u.active && u.status === 'retornou_grupo' && (
                       <span className="px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 whitespace-nowrap">
-                        {u.status === 'saiu_grupo' ? 'Saiu do WhatsApp' : u.status || 'ativa'}
+                        Voltou ao grupo
                       </span>
                     )}
 
                     {u.email !== 'clubedasleitorasbsb@gmail.com' && (
                       <div className="w-full flex flex-wrap gap-1 opacity-100 transition-opacity justify-start lg:w-auto lg:justify-end lg:ml-0">
-                        {u.status !== 'ativa' && (
+                        {!u.active && (
                           <button
                             onClick={() => handleUnblock(u)}
                             className="p-2 text-green-500 hover:text-emerald-600 transition-colors"

@@ -13,9 +13,9 @@ interface NavLinkItem {
 }
 
 const PUBLIC_LINKS: NavLinkItem[] = [
-  { label: "Livros do Mês", href: "/livro-do-mes" },
-  { label: "A gente falou na roda", href: "/dicas" },
-  { label: "Nossas Parcerias", href: "/parcerias" },
+  { label: "Livros do Mês", href: "/livros-do-mes" },
+  { label: "A gente falou na roda", href: "/a-gente-falou-na-roda" },
+  { label: "Nossas Parcerias", href: "/nossas-parcerias" },
   { label: "Empreendedoras", href: "/empreendedoras" },
   { label: "Escritoras", href: "/escritoras" },
 ];
@@ -23,11 +23,11 @@ const PUBLIC_LINKS: NavLinkItem[] = [
 const MEMBER_LINKS: NavLinkItem[] = [
   ...PUBLIC_LINKS,
   { label: "Eventos", href: "/eventos" },
-  { label: "Roda de Vozes", href: "/roda-vozes" },
-  { label: "Roda On-line", href: "/rodaonline" },
-  { label: "O livro deste mês será:", href: "/votacao" },
-  { label: "Eu vou ganhar", href: "/sorteios" },
-  { label: "Folhas Literárias", href: "/folhasliterarias" },
+  { label: "Quero falar na roda", href: "/quero-falar-na-roda" },
+  { label: "Roda On-line", href: "/roda-on-line" },
+  { label: "O livro deste mês será:", href: "/o-livro-deste-mes-sera" },
+  { label: "Eu vou ganhar", href: "/eu-vou-ganhar" },
+  { label: "Páginas Literárias", href: "/paginas-literarias" },
   { label: "Carteirinha", href: "/carteirinha" },
 ];
 
@@ -86,7 +86,7 @@ export function Navigation() {
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-100 transition-all duration-300 ${
+      className={`sticky top-0 z-100 transition-colors duration-300 ${
         scrolled || isMenuOpen
           ? "bg-[#F2FAF9]/95 backdrop-blur-md py-2 border-b border-[#2E6F73]/15 shadow-sm"
           : "bg-[#86C7C6]/95 backdrop-blur-sm py-2.5 border-b border-[#122D34]/10"
@@ -101,20 +101,20 @@ export function Navigation() {
             className="flex items-center gap-3 group shrink-0"
             onClick={() => setIsMenuOpen(false)}
           >
-            <div className="relative w-10 h-10 shrink-0">
+            <div className="relative w-14 h-14 sm:w-20 sm:h-20 shrink-0">
               <Image
-                src="/logo-clube-leitoras.png"
+                src="/logo-clube-leitoras-completa.png"
                 alt="Logo Clube das Leitoras"
-                width={40}
-                height={40}
-                style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: "100%" }}
-                className="object-contain transition-transform group-hover:scale-105"
+                width={773}
+                height={768}
+                className="h-full w-full object-contain transition-transform group-hover:scale-105"
                 priority
               />
             </div>
             <div className="flex flex-col">
-              <span className="font-alice font-extrabold text-base md:text-lg leading-none whitespace-nowrap tracking-tight text-[#122D34]">
-                Clube das <span className="text-[#2E6F73]">Leitoras</span>
+              <span className="font-alice font-extrabold text-base md:text-lg leading-none whitespace-nowrap tracking-tight">
+                <span className="text-[#C88196]">Clube das</span>{" "}
+                <span className="text-[#2E6F73]">Leitoras</span>
               </span>
               <span className="text-[9px] uppercase tracking-[0.28em] mt-0.5 font-bold whitespace-nowrap text-[#122D34]/65">
                 {isLojinhaPage ? "LOJA · BRASÍLIA · DF" : "BRASÍLIA · DF"}
@@ -136,7 +136,7 @@ export function Navigation() {
             {isLogged ? (
               <>
                 <Link
-                  href="/usuario"
+                  href="/meu-perfil"
                   className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#122D34] bg-white/85 hover:bg-white px-3.5 py-2 rounded-full border border-[#2E6F73]/15 transition-colors whitespace-nowrap"
                 >
                   Meu Perfil
@@ -190,6 +190,8 @@ export function Navigation() {
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="p-2 rounded-full bg-white/70 text-[#122D34] hover:bg-white transition-colors"
               aria-label={isMenuOpen ? "Fechar menu" : "Abrir menu"}
+              aria-expanded={isMenuOpen}
+              aria-controls="mobile-navigation"
             >
               {isMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
@@ -219,7 +221,7 @@ export function Navigation() {
 
       {/* MENU MOBILE (SEM SUBMENUS) */}
       {isMenuOpen && (
-        <div className="lg:hidden absolute top-full left-0 w-full bg-[#F2FAF9] border-t border-[#2E6F73]/15 shadow-2xl overflow-y-auto max-h-[82vh]">
+        <div id="mobile-navigation" className="lg:hidden absolute top-full left-0 w-full bg-[#F2FAF9] border-t border-[#2E6F73]/15 shadow-2xl overflow-y-auto max-h-[75dvh]">
           <div className="p-5 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {links.map((item) => {
@@ -251,7 +253,7 @@ export function Navigation() {
                   )}
                   <div className="grid grid-cols-2 gap-2.5">
                     <Link
-                      href="/usuario"
+                      href="/meu-perfil"
                       onClick={() => setIsMenuOpen(false)}
                       className="inline-flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#122D34] bg-white py-3 rounded-full border border-[#2E6F73]/20"
                     >

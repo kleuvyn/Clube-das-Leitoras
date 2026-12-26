@@ -38,8 +38,8 @@ export async function GET() {
       .orderBy(desc(solicitacoes.createdAt))
       .limit(1);
 
-    const resolvedCardUrl = card?.url ?? user.carteirinhaUrl ?? solCarteirinha?.carteirinhaUrl ?? (solCarteirinha ? '/carteirinha' : null);
-    const temCarteirinha = Boolean(resolvedCardUrl || solCarteirinha);
+    const temCarteirinha = Boolean(card?.url || user.carteirinhaUrl || solCarteirinha);
+    const resolvedCardUrl = temCarteirinha ? '/carteirinha' : null;
 
     const carteirinhaData = temCarteirinha
       ? {

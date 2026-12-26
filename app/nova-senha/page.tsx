@@ -48,7 +48,7 @@ function NovaSenhaForm() {
       }
 
       setSucesso(true);
-      const destino = (data.role === 'admin' || data.role === 'colaboradora') ? '/admin' : '/livro-do-mes';
+      const destino = (data.role === 'admin' || data.role === 'colaboradora') ? '/admin' : '/livros-do-mes';
       setTimeout(() => router.push(destino), 2000);
     } catch {
       setErro('Erro de conexão. Tente novamente.');

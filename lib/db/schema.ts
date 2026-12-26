@@ -86,6 +86,11 @@ export const colaboradoras = sqliteTable('colaboradoras', {
   lastLogin: integer('last_login', { mode: 'timestamp' }),
 });
 
+export const whatsappGrupoLista = sqliteTable('whatsapp_grupo_lista', {
+  id: integer('id').primaryKey(),
+  telefones: text('telefones').notNull(),
+});
+
 export const colaboradorasPasswordHistory = sqliteTable('colaboradoras_password_history', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
   colaboradoraId: text('colaboradora_id').notNull().references(() => colaboradoras.id, { onDelete: 'cascade' }),

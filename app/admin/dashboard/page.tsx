@@ -40,9 +40,9 @@ export default async function DashboardPage() {
   };
 
   const cards = [
-    { label: 'Obras do Mês', value: stats.livros, color: 'border-l-[#B04D4A]', icon: Book, href: '/admin/livro-do-mes' },
-    { label: 'Rodas Digitais', value: stats.encontros, color: 'border-l-[#4F5E46]', icon: Calendar, href: '/admin/rodaonline' },
-    { label: 'Comunidade', value: stats.leitoras, color: 'border-l-[#967BB6]', icon: Users, href: '/admin/colaboradores' },
+    { label: 'Livros do Mês', value: stats.livros, color: 'border-l-[#B04D4A]', icon: Book, href: '/admin/livros-do-mes' },
+    { label: 'Roda On-line', value: stats.encontros, color: 'border-l-[#4F5E46]', icon: Calendar, href: '/admin/roda-on-line' },
+    { label: 'Leitoras & WhatsApp', value: stats.leitoras, color: 'border-l-[#967BB6]', icon: Users, href: '/admin/colaboradores' },
   ];
 
   // Tema escuro para rosagabi
@@ -94,13 +94,13 @@ export default async function DashboardPage() {
           <section className="lg:col-span-2 space-y-8">
             <h2 className="text-[10px] font-mono font-bold uppercase tracking-[0.5em] text-[#2C3E50] opacity-20 ml-4">Ações Rápidas</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Link href="/admin/livro-do-mes">
+              <Link href="/admin/livros-do-mes">
                 <button className="w-full h-20 flex items-center justify-center text-white rounded-[2rem] font-bold uppercase text-[10px] tracking-[0.4em] shadow-xl hover:brightness-110 transition-all active:scale-95"
                         style={{ backgroundColor: rosaGabi }}>
                   + Nova Obra do Mês
                 </button>
               </Link>
-              <Link href="/admin/rodaonline">
+              <Link href="/admin/roda-on-line">
                 <button className="w-full h-20 flex items-center justify-center bg-white border border-black/10 text-[#2C3E50] rounded-[2rem] font-bold uppercase text-[10px] tracking-[0.4em] hover:bg-black/5 transition-all active:scale-95">
                   Agendar Próxima Roda
                 </button>
@@ -115,11 +115,11 @@ export default async function DashboardPage() {
                     <Vote size={14} style={{ color: rosaGabi }} />
                   </div>
                   <div>
-                    <p className="text-[10px] font-mono font-bold uppercase tracking-[0.4em] text-[#2C3E50] opacity-40">Urna Literária</p>
+                    <p className="text-[10px] font-mono font-bold uppercase tracking-[0.4em] text-[#2C3E50] opacity-40">O livro deste mês será:</p>
                     <p className="text-xs italic text-[#8C7A66] opacity-60">{totalVotosAtual} voto{totalVotosAtual !== 1 ? 's' : ''} registrados</p>
                   </div>
                 </div>
-                <Link href="/admin/votacao" className="text-[9px] font-mono font-bold uppercase tracking-widest opacity-30 hover:opacity-70 transition-opacity flex items-center gap-1" style={{ color: rosaGabi }}>
+                <Link href="/admin/o-livro-deste-mes-sera" className="text-[9px] font-mono font-bold uppercase tracking-widest opacity-30 hover:opacity-70 transition-opacity flex items-center gap-1" style={{ color: rosaGabi }}>
                   Gerenciar <ArrowRight size={10}/>
                 </Link>
               </div>
@@ -226,7 +226,7 @@ export default async function DashboardPage() {
               </div>
             )}
 
-            <Link href="/admin/livro-do-mes" className="mt-6 flex items-center gap-1.5 text-[9px] font-mono font-bold uppercase tracking-widest opacity-25 hover:opacity-60 transition-opacity" style={{ color: rosaGabi }}>
+            <Link href="/admin/livros-do-mes" className="mt-6 flex items-center gap-1.5 text-[9px] font-mono font-bold uppercase tracking-widest opacity-25 hover:opacity-60 transition-opacity" style={{ color: rosaGabi }}>
               Ver todos <ArrowRight size={9}/>
             </Link>
           </section>

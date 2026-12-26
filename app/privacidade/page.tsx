@@ -2,9 +2,8 @@ import Link from 'next/link';
 
 export default function PrivacidadePage() {
   return (
-    /* pt-32 para descer o conteúdo da Navbar. mesmo estilo de fundo que a home. */
     <main
-      className="min-h-screen pt-20 pb-20"
+      className="min-h-screen pt-6 pb-20"
       style={{ backgroundColor: "#F2FAF9", color: "#122D34" }}
     >
       <div className="w-full px-5 md:px-10 lg:px-14 max-w-5xl mx-auto prose prose-slate prose-quoteless">
@@ -13,7 +12,7 @@ export default function PrivacidadePage() {
             Política de Privacidade
           </h1>
           <p className="text-xs font-bold text-[#2E6F73] uppercase tracking-wider">
-            Atualizado em 31 de Março de 2026
+            Atualizado em 26 de dezembro de 2026
           </p>
         </header>
 
@@ -47,6 +46,10 @@ export default function PrivacidadePage() {
                 Curadoria e entrega de mimos literários (endereço e preferências).
               </li>
             </ul>
+            <p>
+              A curadoria mantém a lista atual de números do grupo oficial do WhatsApp para conferir
+              cadastros, convites e acesso às áreas privadas. A lista é substituída a cada sincronização confirmada.
+            </p>
           </div>
 
           <div className="grid md:grid-cols-2 gap-8 py-4">

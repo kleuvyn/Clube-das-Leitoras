@@ -1,20 +1,126 @@
 import { NextResponse } from 'next/server';
-import { db, dbWrite } from '@/lib/db';
+import { db, dbWrite, writeClient } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { requireAdmin } from '@/lib/auth';
+import { extractWhatsAppPhones, WhatsAppImportError } from '@/lib/whatsapp-import';
+import { normalizeWhatsAppPhone } from '@/lib/whatsapp-phone';
+import { CREATE_WHATSAPP_ROSTER, saveWhatsAppRosterStatement } from '@/lib/whatsapp-roster';
+import type { InStatement } from '@libsql/client';
 
 export const dynamic = 'force-dynamic';
 
-function normalizeDigits(value?: string | null) {
-  return (value || '').replace(/\D/g, '');
+function phoneMatches(a?: string | null, b?: string | null) {
+  const phoneA = normalizeWhatsAppPhone(a);
+  const phoneB = normalizeWhatsAppPhone(b);
+  return Boolean(phoneA && phoneB && phoneA === phoneB);
 }
 
-function phoneMatches(a?: string | null, b?: string | null) {
-  const da = normalizeDigits(a);
-  const dbDigits = normalizeDigits(b);
-  if (da.length < 8 || dbDigits.length < 8) return false;
-  return da.slice(-8) === dbDigits.slice(-8);
+async function readSyncInput(request: Request, jsonBody?: any) {
+  const contentType = request.headers.get('content-type') ?? '';
+
+  if (contentType.includes('multipart/form-data')) {
+    const formData = await request.formData();
+    const file = formData.get('file');
+    if (!(file instanceof File)) {
+      throw new WhatsAppImportError('Selecione um arquivo .xlsx ou .docx.');
+    }
+    return {
+      action: String(formData.get('action') ?? ''),
+      participants: await extractWhatsAppPhones(file),
+    };
+  }
+
+  const body = jsonBody === undefined ? await request.json() : jsonBody;
+  const values = body?.participantes ?? body?.phones;
+  if (!Array.isArray(values)) {
+    throw new WhatsAppImportError('Envie uma lista de telefones para conferir.');
+  }
+
+  const participants = values.map((value: unknown) =>
+    normalizeWhatsAppPhone(String(value ?? '')),
+  );
+  if (participants.some((phone: string) => !phone)) {
+    throw new WhatsAppImportError(
+      'Todos os telefones precisam incluir DDD e ter 10 ou 11 dígitos.',
+    );
+  }
+  if (participants.length === 0) {
+    throw new WhatsAppImportError('A lista não contém telefones válidos.');
+  }
+
+  return {
+    action: String(body?.action ?? ''),
+    participants: [...new Set(participants)],
+  };
+}
+
+async function compareParticipants(participants: string[], apply: boolean) {
+  const listaGrupo = new Set(participants.map(normalizeWhatsAppPhone).filter(Boolean));
+  const leitorasAtivas = await db
+    .select({
+      id: colaboradoras.id,
+      email: colaboradoras.email,
+      name: colaboradoras.name,
+      phone: colaboradoras.phone,
+      role: colaboradoras.role,
+    })
+    .from(colaboradoras)
+    .where(eq(colaboradoras.active, true));
+
+  const elegiveis = leitorasAtivas.filter(
+    (leitora) => leitora.role !== 'admin' && normalizeWhatsAppPhone(leitora.phone),
+  );
+  const semTelefone = leitorasAtivas.filter(
+    (leitora) => leitora.role !== 'admin' && !normalizeWhatsAppPhone(leitora.phone),
+  ).length;
+  const removidas = elegiveis.filter(
+    (leitora) => !listaGrupo.has(normalizeWhatsAppPhone(leitora.phone)),
+  );
+  const retornadas = await db
+    .select({
+      id: colaboradoras.id,
+      name: colaboradoras.name,
+      email: colaboradoras.email,
+      phone: colaboradoras.phone,
+    })
+    .from(colaboradoras)
+    .where(
+      and(
+        eq(colaboradoras.active, false),
+        eq(colaboradoras.status, 'saiu_grupo'),
+      ),
+    );
+  const encontradasNovamente = retornadas.filter((pessoa) =>
+    listaGrupo.has(normalizeWhatsAppPhone(pessoa.phone)),
+  );
+
+  if (apply) {
+    const statements: InStatement[] = [
+      CREATE_WHATSAPP_ROSTER,
+      saveWhatsAppRosterStatement([...listaGrupo]),
+      ...removidas.map((leitora) => ({
+        sql: "UPDATE colaboradoras SET active = 0, status = 'saiu_grupo' WHERE id = ? AND active = 1 AND (role IS NULL OR role != 'admin')",
+        args: [leitora.id],
+      })),
+      ...encontradasNovamente.map((pessoa) => ({
+        sql: "UPDATE colaboradoras SET status = 'retornou_grupo' WHERE id = ? AND active = 0 AND status = 'saiu_grupo'",
+        args: [pessoa.id],
+      })),
+    ];
+    await writeClient.batch(statements, 'write');
+  }
+
+  return {
+    totalVerificadas: elegiveis.length,
+    participantesImportados: listaGrupo.size,
+    encontradasCount: elegiveis.length - removidas.length,
+    semTelefone,
+    removidasCount: removidas.length,
+    retornaramCount: encontradasNovamente.length,
+    removidas: removidas.map(({ email, name, phone }) => ({ email, name, phone })),
+    retornaram: encontradasNovamente.map(({ email, name, phone }) => ({ email, name, phone })),
+  };
 }
 
 async function authorizeWebhookOrAdmin(request: Request) {
@@ -39,7 +145,7 @@ export async function GET(request: Request) {
         status: colaboradoras.status,
       })
       .from(colaboradoras)
-      .where(eq(colaboradoras.status, 'saiu_grupo'));
+      .where(inArray(colaboradoras.status, ['saiu_grupo', 'retornou_grupo']));
 
     return NextResponse.json({
       success: true,
@@ -57,7 +163,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     await authorizeWebhookOrAdmin(request);
-    const body = await request.json();
+    const contentType = request.headers.get('content-type') ?? '';
+    const body = contentType.includes('multipart/form-data')
+      ? null
+      : await request.json();
 
     // Suporte a webhook estilo Evolution API / Z-API (saída de participante do grupo)
     const rawEvent = String(body?.event || body?.action || '').toLowerCase();
@@ -75,6 +184,18 @@ export async function POST(request: Request) {
 
       const removidos: string[] = [];
       if (participantesEvento.length > 0) {
+        await writeClient.execute(CREATE_WHATSAPP_ROSTER);
+        for (const numero of participantesEvento) {
+          const telefone = normalizeWhatsAppPhone(String(numero));
+          if (telefone) {
+            await writeClient.execute({
+              sql: `UPDATE whatsapp_grupo_lista
+                    SET telefones = (SELECT json_group_array(value) FROM json_each(telefones) WHERE value != ?)
+                    WHERE id = 1`,
+              args: [telefone],
+            });
+          }
+        }
         const ativas = await db
           .select({ id: colaboradoras.id, email: colaboradoras.email, phone: colaboradoras.phone, role: colaboradoras.role })
           .from(colaboradoras)
@@ -99,61 +220,47 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, removidos });
     }
 
-    // Sincronização em lote: recebe lista de telefones atualmente no grupo do WhatsApp
-    if (body?.action === 'sync' && Array.isArray(body?.participantes)) {
-      const listaGrupo: string[] = body.participantes.map((p: unknown) => String(p || ''));
-      const leitorasAtivas = await db
-        .select({
-          id: colaboradoras.id,
-          email: colaboradoras.email,
-          name: colaboradoras.name,
-          phone: colaboradoras.phone,
-          role: colaboradoras.role,
-        })
-        .from(colaboradoras)
-        .where(eq(colaboradoras.active, true));
-
-      const removidas: Array<{ email: string; name: string | null; phone: string | null }> = [];
-      for (const leitora of leitorasAtivas) {
-        if (leitora.role === 'admin' || !leitora.phone) continue;
-        const estaNoGrupo = listaGrupo.some((num) => phoneMatches(leitora.phone, num));
-        if (!estaNoGrupo) {
-          await dbWrite
-            .update(colaboradoras)
-            .set({ active: false, status: 'saiu_grupo' })
-            .where(eq(colaboradoras.id, leitora.id));
-          removidas.push({
-            email: leitora.email,
-            name: leitora.name,
-            phone: leitora.phone,
-          });
-        }
-      }
-
-      return NextResponse.json({
-        success: true,
-        totalVerificadas: leitorasAtivas.length,
-        removidasCount: removidas.length,
-        removidas,
-      });
-    }
-
     // Reativação manual pela Admin caso volte ao grupo
     if (body?.action === 'reativar' && body?.email) {
       await requireAdmin(request);
       const emailLimpo = String(body.email).trim().toLowerCase();
+      const [user] = await db
+        .select({ id: colaboradoras.id, status: colaboradoras.status })
+        .from(colaboradoras)
+        .where(sql`LOWER(${colaboradoras.email}) = ${emailLimpo}`);
+      if (!user) {
+        return NextResponse.json({ error: 'Usuária não encontrada.' }, { status: 404 });
+      }
       await dbWrite
         .update(colaboradoras)
-        .set({ active: true, status: 'aprovada' })
-        .where(sql`LOWER(${colaboradoras.email}) = ${emailLimpo}`);
+        .set({
+          active: true,
+          status: user.status === 'saiu_grupo' || user.status === 'retornou_grupo'
+            ? 'retornou_grupo'
+            : 'aprovada',
+        })
+        .where(eq(colaboradoras.id, user.id));
       return NextResponse.json({ success: true });
+    }
+
+    const { action, participants } = await readSyncInput(request, body);
+    if (action === 'preview' || action === 'sync') {
+      if (action === 'preview') {
+        await requireAdmin(request);
+      }
+      const result = await compareParticipants(participants, action === 'sync');
+      return NextResponse.json({ success: true, ...result });
     }
 
     return NextResponse.json({ error: 'Ação inválida.' }, { status: 400 });
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message || 'Erro ao sincronizar WhatsApp' },
-      { status: err?.status || 500 }
+      {
+        status: err instanceof WhatsAppImportError
+          ? 400
+          : err?.status || 500,
+      }
     );
   }
 }

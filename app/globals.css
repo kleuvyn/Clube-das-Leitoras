@@ -16,6 +16,7 @@
   --color-aqua-deep: #2E6F73;
   --color-aqua-ink: #122D34;
   --color-beach-sand: #F7F1E6;
+  --color-rosa-literario: #C88196;
 
   --color-border: rgba(18, 45, 52, 0.12);
 }
@@ -23,6 +24,13 @@
 @layer base {
   html {
     min-height: 100%;
+    scroll-padding-top: 7rem;
+  }
+
+  @media (min-width: 64rem) {
+    html {
+      scroll-padding-top: 11rem;
+    }
   }
 
   body {
@@ -51,10 +59,13 @@
     font-family: var(--font-jakarta), sans-serif;
   }
 
-  
   * {
     border-color: rgba(0, 0, 0, 0.1);
   }
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: #C88196 !important;
 }
 
 .perspective {

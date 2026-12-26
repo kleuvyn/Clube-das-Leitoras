@@ -43,9 +43,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     {
       category: 'O Clube',
       items: [
-        { href: '/admin/livro-do-mes', label: 'Livros do Mês', icon: BookOpen },
-        { href: '/admin/dicas', label: 'A gente falou na roda', icon: Sparkles },
-        { href: '/admin/parcerias', label: 'Parcerias', icon: Handshake },
+        { href: '/admin/livros-do-mes', label: 'Livros do Mês', icon: BookOpen },
+        { href: '/admin/a-gente-falou-na-roda', label: 'A gente falou na roda', icon: Sparkles },
+        { href: '/admin/nossas-parcerias', label: 'Nossas Parcerias', icon: Handshake },
         { href: '/admin/empreendedoras', label: 'Empreendedoras', icon: ShoppingBag },
         { href: '/admin/escritoras', label: 'Escritoras', icon: Feather },
       ],
@@ -54,17 +54,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       category: 'Espaço de Leitura',
       items: [
         { href: '/admin/leitura', label: 'Caderno de Leitura', icon: BookOpen },
-        { href: '/admin/rodaonline', label: 'Roda On-line', icon: Users },
-        { href: '/admin/roda-vozes', label: 'Roda de Vozes', icon: Mic },
-        { href: '/admin/votacao', label: 'O livro deste mês será:', icon: Vote },
+        { href: '/admin/roda-on-line', label: 'Roda On-line', icon: Users },
+        { href: '/admin/quero-falar-na-roda', label: 'Quero falar na roda', icon: Mic },
+        { href: '/admin/o-livro-deste-mes-sera', label: 'O livro deste mês será:', icon: Vote },
       ],
     },
     {
       category: 'Momentos do Clube',
       items: [
-        { href: '/admin/cronograma/eventos', label: 'Eventos', icon: Calendar },
-        { href: '/admin/sorteios', label: 'Eu vou ganhar', icon: Gift },
-        { href: '/folhasliterarias', label: 'Folhas Literárias', icon: Leaf, external: true },
+        { href: '/admin/eventos', label: 'Eventos', icon: Calendar },
+        { href: '/admin/eu-vou-ganhar', label: 'Eu vou ganhar', icon: Gift },
+        { href: '/paginas-literarias', label: 'Páginas Literárias', icon: Leaf, external: true },
       ],
     },
     {
@@ -72,7 +72,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       items: [
         { href: '/admin/colaboradores', label: 'Leitoras & WhatsApp', icon: Users },
         { href: '/admin/solicitacoes', label: 'Solicitações', icon: Sparkles },
-        { href: '/admin/carteirinha', label: 'Carteirinhas', icon: ImageIcon },
+        { href: '/admin/carteirinha', label: 'Carteirinha', icon: ImageIcon },
         {
           href: 'https://umapenca.com/clubedasleitoras/',
           label: 'Loja (Umapenca)',
@@ -194,7 +194,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
-            <Link href="/usuario">
+            <Link href="/meu-perfil">
               <Button
                 variant="outline"
                 className="text-[10px] font-bold uppercase tracking-widest border-[#D5EFED] text-[#2E6F73] hover:bg-[#F2FAF9] rounded-full px-4"

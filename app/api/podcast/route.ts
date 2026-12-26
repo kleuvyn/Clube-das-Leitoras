@@ -43,7 +43,7 @@ export async function GET(request: Request) {
       return NextResponse.json(rows, {
         status: 200,
         headers: {
-          'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+          'Cache-Control': 'private, no-store',
         },
       });
     }
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
     }, {
       status: 200,
       headers: {
-        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+        'Cache-Control': 'private, no-store',
       },
     });
   } catch (err) {

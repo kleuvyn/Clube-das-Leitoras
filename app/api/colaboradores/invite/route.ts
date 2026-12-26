@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { db, dbWrite, client } from '@/lib/db';
+import { db, dbWrite, client, writeClient } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
 import { sql, eq } from 'drizzle-orm';
 import { requireAdmin } from '@/lib/auth';
 import { gerarSenhaTemporaria, TEMP_PASSWORD_VALIDITY_MS } from '@/lib/password-utils';
+import { checkWhatsAppRoster, whatsAppRegistrationError } from '@/lib/whatsapp-roster';
+import { normalizeWhatsAppPhone } from '@/lib/whatsapp-phone';
 
 async function ensureTempPasswordExpiresAtColumn() {
   try {
@@ -44,6 +46,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'E-mail é obrigatório' }, { status: 400 });
     }
 
+    const phone = typeof body.phone === 'string' ? body.phone : '';
+    const rosterError = whatsAppRegistrationError(await checkWhatsAppRoster(writeClient, phone));
+    if (rosterError) {
+      return NextResponse.json({ error: rosterError.error }, { status: rosterError.status });
+    }
+
     const name: string = body.name?.trim() || email.split('@')[0];
     const role = body.role === 'admin' ? 'colaboradora' : (body.role ?? 'convidada');
     const tempPassword = gerarSenhaTemporaria();
@@ -62,6 +70,7 @@ export async function POST(req: Request) {
       role,
       password: hashedPassword,
       name,
+      phone: normalizeWhatsAppPhone(phone),
       active: true,
       mustChangePassword: true,
       tempPasswordExpiresAt: new Date(Date.now() + TEMP_PASSWORD_VALIDITY_MS),

@@ -6,6 +6,7 @@ import { uploadFile } from '@/lib/upload-client';
 import { toast } from 'sonner';
 import { Loader2, RefreshCw, Mail, Phone, Calendar, MapPin, Instagram, ArrowUpRight, Search } from 'lucide-react';
 import { normalizeDateValue } from '@/lib/utils';
+import { CarteirinhaDigital } from '@/components/CarteirinhaDigital';
 
 type Solicitacao = {
   id: string;
@@ -153,7 +154,11 @@ export default function AdminCarteirinhaPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Falha ao reenviar e-mail');
-      toast.success('E-mail reenviado com sucesso.', { id: loadingToast });
+      if (data.emailStatus?.sent) {
+        toast.success('E-mail reenviado com sucesso.', { id: loadingToast });
+      } else {
+        toast.warning(data.emailStatus?.errors?.join(' ') || 'Não foi possível enviar o e-mail.', { id: loadingToast });
+      }
       await load(page);
     } catch (err: any) {
       toast.error(err.message || 'Erro ao reenviar e-mail.', { id: loadingToast });
@@ -206,8 +211,8 @@ export default function AdminCarteirinhaPage() {
     <div className="max-w-6xl mx-auto p-6 md:p-12 space-y-8 font-sans">
       <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-4xl font-serif italic text-slate-900">Carteirinhas</h1>
-          <p className="text-slate-500 text-sm mt-1">Esta página mostra apenas solicitações de carteirinha. Selecione uma solicitação aprovada e faça upload do arquivo para enviar por email e deixá-la disponível no perfil.</p>
+          <h1 className="text-4xl font-serif italic text-slate-900">Carteirinha</h1>
+          <p className="text-slate-500 text-sm mt-1">As carteirinhas aprovadas usam automaticamente a arte oficial atual no perfil de cada leitora.</p>
         </div>
         <Button onClick={() => load(1)} variant="ghost" className="gap-2 text-slate-400 hover:text-slate-900">
           <RefreshCw size={16} className={carregando ? 'animate-spin' : ''} /> Atualizar
@@ -368,7 +373,19 @@ export default function AdminCarteirinhaPage() {
                       }`}>
                         {item.status}
                       </div>
-                      {item.carteirinhaUrl && (
+                      {item.status === 'aprovada' ? (
+                        <div className="mt-4">
+                          <CarteirinhaDigital
+                            compact
+                            dados={{
+                              nome: item.nome,
+                              whatsapp: item.whatsapp || item.telefone,
+                              fotoUrl: item.fotoUrl,
+                              approvedAt: item.approvedAt,
+                            }}
+                          />
+                        </div>
+                      ) : item.carteirinhaUrl && (
                         <div className="mt-4 space-y-3 text-left">
                           <a href={item.carteirinhaUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-rosa-gabi hover:text-[#8C3A3F]">
                             Abrir carteirinha
@@ -393,7 +410,7 @@ export default function AdminCarteirinhaPage() {
                           </div>
                         </div>
                       )}
-                      {!item.carteirinhaUrl && item.status !== 'rejeitada' && (
+                      {!item.carteirinhaUrl && item.status !== 'rejeitada' && item.status !== 'aprovada' && (
                         <div className="space-y-3 text-left">
                           <label className="grid gap-2 text-slate-500">
                             <span className="text-[11px] uppercase tracking-[0.2em]">Upload da carteirinha</span>

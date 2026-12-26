@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { client, db, dbWrite } from '@/lib/db';
+import { client, db, dbWrite, writeClient } from '@/lib/db';
 import { colaboradoras, solicitacoes } from '@/lib/db/schema';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { normalizeWhatsAppPhone } from '@/lib/whatsapp-phone';
+import { checkWhatsAppRoster, whatsAppRegistrationError } from '@/lib/whatsapp-roster';
 
 const ADMIN_EMAIL = 'clubedasleitorasbsb@gmail.com';
 
@@ -48,43 +50,44 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Nome, e-mail, telefone e data de nascimento são obrigatórios.' }, { status: 400 });
     }
 
+    const rosterError = whatsAppRegistrationError(await checkWhatsAppRoster(writeClient, phone));
+    if (rosterError) {
+      return NextResponse.json({ error: rosterError.error }, { status: rosterError.status });
+    }
+
     const normalizedEmail = normalizeEmail(email);
     const normalizedPhone = normalizePhone(phone);
     const normalizedName = name.toLowerCase().trim();
+    let isReturnRequest = false;
 
     if (normalizedEmail) {
       const [existingColaboradora] = await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedEmail})`);
       if (existingColaboradora) {
-        if (existingColaboradora.status === 'saiu_grupo') {
-          return NextResponse.json(
-            {
-              error:
-                'Aviso: este e-mail consta como ex-integrante que já saiu do grupo do WhatsApp e não possui mais acesso ao clube.',
-            },
-            { status: 403 }
-          );
+        const leftOrReturned = ['saiu_grupo', 'retornou_grupo'].includes(existingColaboradora.status ?? '');
+        if (!existingColaboradora.active && leftOrReturned) {
+          isReturnRequest = true;
+        } else {
+          return NextResponse.json({ error: 'Este e-mail já está cadastrado no sistema. Use o acesso existente ou contate a curadoria.' }, { status: 409 });
         }
-        return NextResponse.json({ error: 'Este e-mail já está cadastrado no sistema. Use o acesso existente ou contate a curadoria.' }, { status: 409 });
       }
     }
 
-    if (normalizedPhone.length >= 8) {
+    const phoneForMatch = normalizeWhatsAppPhone(phone);
+    if (phoneForMatch) {
       const exGrupo = await db
         .select({ phone: colaboradoras.phone })
         .from(colaboradoras)
-        .where(eq(colaboradoras.status, 'saiu_grupo'));
+        .where(
+          and(
+            inArray(colaboradoras.status, ['saiu_grupo', 'retornou_grupo']),
+            eq(colaboradoras.active, false),
+          ),
+        );
       const saiuPorTelefone = exGrupo.some((c) => {
-        const p = normalizePhone(c.phone);
-        return p.length >= 8 && p.slice(-8) === normalizedPhone.slice(-8);
+        return normalizeWhatsAppPhone(c.phone) === phoneForMatch;
       });
       if (saiuPorTelefone) {
-        return NextResponse.json(
-          {
-            error:
-              'Aviso: este número de WhatsApp consta como ex-integrante que já saiu do grupo do WhatsApp.',
-          },
-          { status: 403 }
-        );
+        isReturnRequest = true;
       }
     }
 
@@ -95,17 +98,19 @@ export async function POST(request: Request) {
 
     if (duplicateConditions.length > 0) {
       const duplicateWhere = duplicateConditions.length === 1 ? duplicateConditions[0] : or(...duplicateConditions);
+      const duplicateFilters = [eq(solicitacoes.tipo, 'leitora'), duplicateWhere];
+      if (isReturnRequest) duplicateFilters.push(eq(solicitacoes.status, 'pendente'));
       const [existingSolicitacao] = await db
         .select({ id: solicitacoes.id })
         .from(solicitacoes)
-        .where(and(eq(solicitacoes.tipo, 'leitora'), duplicateWhere));
+        .where(and(...duplicateFilters));
       if (existingSolicitacao) {
         return NextResponse.json({ error: 'Já existe um cadastro em análise com este e-mail, telefone ou nome. Aguarde a aprovação antes de enviar novamente.' }, { status: 409 });
       }
     }
 
     // Monta mensagem completa para curadoria
-    const mensagem = `Novo cadastro de leitora:\n\nNome completo: ${name}\nE-mail: ${email}\nWhatsApp: ${phone}\nData de nascimento: ${birthdate}\nTempo no clube: ${tempoClube || 'Não informado'}\nEndereço para mimos: ${enderecoCompleto || 'Não informado'}\nCarta/mimo: ${cartaMimo ? 'Sim' : 'Não'}`;
+    const mensagem = `${isReturnRequest ? 'Solicitação de retorno de ex-integrante. A conta anterior permanece inativa até a aprovação da curadoria.' : 'Novo cadastro de leitora:'}\n\nNome completo: ${name}\nE-mail: ${email}\nWhatsApp: ${phone}\nData de nascimento: ${birthdate}\nTempo no clube: ${tempoClube || 'Não informado'}\nEndereço para mimos: ${enderecoCompleto || 'Não informado'}\nCarta/mimo: ${cartaMimo ? 'Sim' : 'Não'}`;
 
     const placeholderPassword = `clube-${Math.random().toString(36).slice(2, 10)}`;
     const hashedPassword = await bcrypt.hash(placeholderPassword, 10);
@@ -195,12 +200,14 @@ export async function POST(request: Request) {
         await sendEmail({
           from: getFromAddress(),
           to: ADMIN_EMAIL,
-          subject: 'Nova Solicitação de Leitora',
+          subject: isReturnRequest
+            ? 'Solicitação de retorno de ex-integrante'
+            : 'Nova Solicitação de Leitora',
           html: (await import('@/lib/email-templates')).cartaNotificacaoAdmin({
             tipo: 'leitora',
             nome: name,
             data: requestDate,
-            detalhesHtml: adminDetailsHtml,
+            detalhesHtml: `${isReturnRequest ? '<p><strong>Retorno:</strong> esta pessoa já consta no histórico de saída do grupo do WhatsApp. A conta anterior continua inativa até aprovação.</p>' : ''}${adminDetailsHtml}`,
             siteUrl,
           }),
         });
@@ -212,7 +219,13 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, message: 'Cadastro recebido! Aguarde aprovação da curadoria.', emailStatus }, { status: 201 });
+    return NextResponse.json({
+      success: true,
+      message: isReturnRequest
+        ? 'Solicitação de retorno recebida. Aguarde a análise da curadoria.'
+        : 'Cadastro recebido! Aguarde aprovação da curadoria.',
+      emailStatus,
+    }, { status: 201 });
   } catch (error) {
     console.error('Erro no cadastro público:', error);
     return NextResponse.json({ error: 'Erro ao processar cadastro.' }, { status: 500 });

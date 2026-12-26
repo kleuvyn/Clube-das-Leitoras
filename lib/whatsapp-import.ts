@@ -1,0 +1,75 @@
+import ExcelJS from 'exceljs';
+import * as mammoth from 'mammoth';
+import { normalizeWhatsAppPhone } from './whatsapp-phone';
+
+const MAX_IMPORT_SIZE = 8 * 1024 * 1024;
+const PHONE_PATTERN =
+  /(?<!\d)(?:\+?55[\s().-]*)?\(?\d{2}\)?[\s().-]*\d{4,5}[\s.-]?\d{4}(?!\d)/g;
+
+export class WhatsAppImportError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'WhatsAppImportError';
+  }
+}
+
+function extractPhones(text: string) {
+  const phones = new Set<string>();
+  for (const match of text.matchAll(PHONE_PATTERN)) {
+    const phone = normalizeWhatsAppPhone(match[0]);
+    if (phone) phones.add(phone);
+  }
+  return [...phones];
+}
+
+export async function extractWhatsAppPhones(file: File) {
+  if (file.size === 0) {
+    throw new WhatsAppImportError('O arquivo está vazio.');
+  }
+  if (file.size > MAX_IMPORT_SIZE) {
+    throw new WhatsAppImportError('O arquivo deve ter no máximo 8 MB.');
+  }
+
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  const extension = file.name.toLowerCase().split('.').pop();
+  let text: string;
+
+  try {
+    if (extension === 'xlsx') {
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(arrayBuffer);
+      const cells: string[] = [];
+
+      workbook.eachSheet((worksheet) => {
+        worksheet.eachRow((row) => {
+          row.eachCell((cell) => {
+            if (cell.text) cells.push(cell.text);
+            if (typeof cell.value === 'number') cells.push(String(cell.value));
+          });
+        });
+      });
+      text = cells.join('\n');
+    } else if (extension === 'docx') {
+      const result = await mammoth.extractRawText({ buffer });
+      text = result.value;
+    } else {
+      throw new WhatsAppImportError('Formato não aceito. Envie um arquivo .xlsx ou .docx.');
+    }
+  } catch (error) {
+    if (error instanceof WhatsAppImportError) throw error;
+    throw new WhatsAppImportError('Não foi possível ler o arquivo. Confira se ele está íntegro e tente novamente.');
+  }
+
+  const phones = extractPhones(text);
+  if (phones.length === 0) {
+    throw new WhatsAppImportError(
+      'Não encontrei números com DDD. Inclua telefones brasileiros completos, com DDD, no arquivo.',
+    );
+  }
+  if (phones.length > 10000) {
+    throw new WhatsAppImportError('O arquivo contém mais de 10.000 telefones.');
+  }
+
+  return phones;
+}

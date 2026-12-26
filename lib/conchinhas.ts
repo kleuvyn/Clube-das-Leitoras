@@ -77,7 +77,7 @@ export const CONCHINHAS_REGRAS: ConchinhaRegra[] = [
   },
   {
     acao: 'roda_vozes',
-    titulo: 'Participar da Roda de Vozes',
+    titulo: 'Quero falar na roda',
     descricao: 'Entrar na fila de partilha para compartilhar sua voz na roda.',
     pontos: 20,
     limiteDiario: 1,
@@ -161,7 +161,7 @@ export const CONCHINHAS_SELOS: SeloLeitora[] = [
     codigo: 'sereia-da-leitura',
     nome: 'Sereia da Leitura',
     minimo: 700,
-    descricao: 'Poder máximo para os lances no Leilão de Fim de Ano!',
+    descricao: 'Reconhecimento máximo pela sua participação no Clube!',
   },
 ];
 

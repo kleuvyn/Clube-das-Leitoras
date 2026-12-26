@@ -118,7 +118,7 @@ export default function HomeJornalClubeLeitoras() {
 
   return (
     <div
-      className="min-h-screen font-inter pb-12 pt-18 lg:pt-20 relative overflow-hidden"
+      className="min-h-screen font-inter pb-12 pt-2 relative overflow-hidden"
       style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}
     >
       {/* ONDAS CLARAS NO FUNDO (PRAIA / MAR) */}
@@ -177,7 +177,7 @@ export default function HomeJornalClubeLeitoras() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pb-6">
             <div className="lg:col-span-8">
               <h1 className="text-4xl sm:text-5xl lg:text-[68px] font-extrabold uppercase leading-[0.9] tracking-[-0.045em] text-[#122D34]">
-                Clube das
+                <span className="text-[#C88196]">Clube das</span>
                 <span className="block text-white mt-1.5">Leitoras</span>
               </h1>
             </div>
@@ -270,7 +270,7 @@ export default function HomeJornalClubeLeitoras() {
 
                 <div className="pt-1">
                   <a
-                    href="/livro-do-mes"
+                    href="/livros-do-mes"
                     className="inline-flex items-center gap-3 rounded-full bg-[#122D34] text-white px-6 py-3 font-bold text-[10px] uppercase tracking-[0.22em] hover:bg-[#2E6F73] transition-colors"
                   >
                     Jornada de Leitura <ArrowRight size={14} />

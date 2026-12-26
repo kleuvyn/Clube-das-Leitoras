@@ -93,7 +93,7 @@ export default function RecuperarSenhaPage() {
             <div className="bg-[#86C7C6] px-6 py-5 flex items-center gap-3 border-b border-[#122D34]/10">
               <div className="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center">
                 <Image
-                  src="/logo-clube-leitoras.png"
+                  src="/logo-clube-leitoras-completa.png"
                   alt="Clube das Leitoras"
                   width={32}
                   height={32}

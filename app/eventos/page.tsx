@@ -222,7 +222,7 @@ export default function EventosPage() {
   /* ─── VISTA DETALHE — AQUA SPLASH ─── */
   if (ativo) {
     return (
-      <div className="min-h-screen pb-24 pt-20 lg:pt-24 relative overflow-hidden" style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}>
+      <div className="min-h-screen pb-24 pt-6 relative overflow-hidden" style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}>
         <div className="w-full px-5 md:px-10 lg:px-14 pb-6">
           <button
             onClick={fecharDetalhe}
@@ -430,7 +430,7 @@ export default function EventosPage() {
   const demaisEventos = destaque ? eventos.slice(1) : eventos;
 
   return (
-    <div className="min-h-screen pb-20 pt-18 lg:pt-20 relative overflow-hidden" style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}>
+    <div className="min-h-screen pb-20 pt-2 relative overflow-hidden" style={{ backgroundColor: '#F2FAF9', color: '#122D34' }}>
       <AquaHeader
         eyebrow="PAUSAS NECESSÁRIAS & ENCONTROS"
         badge={`Agenda do Clube · ${new Date().getFullYear()}`}
