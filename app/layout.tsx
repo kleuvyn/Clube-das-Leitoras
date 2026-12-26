@@ -36,10 +36,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+      { url: "/pwa-icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/pwa-icon-512.png", type: "image/png", sizes: "512x512" },
     ],
-    apple: [{ url: "/icon-180.png", sizes: "180x180" }],
+    apple: [{ url: "/pwa-icon-180.png", sizes: "180x180" }],
     other: [{ rel: "manifest", url: "/manifest.webmanifest" }],
   },
   openGraph: {
