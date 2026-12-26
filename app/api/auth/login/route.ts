@@ -5,7 +5,7 @@ import { sql, eq } from 'drizzle-orm';
 import * as bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import { concederConchinhas } from '@/lib/conchinhas';
-import { createSessionToken } from '@/lib/session-token';
+import { createSessionToken, SessionConfigurationError } from '@/lib/session-token';
 
 async function ensureTempPasswordExpiresAtColumn() {
   try {
@@ -162,6 +162,13 @@ export async function POST(request: Request) {
     }, { status: 200 });
 
   } catch (error) {
+    if (error instanceof SessionConfigurationError) {
+      console.error('Login indisponível: chave de sessão não configurada');
+      return NextResponse.json(
+        { error: 'O acesso administrativo está temporariamente indisponível.' },
+        { status: 503 },
+      );
+    }
     console.error('Erro interno no Login Clube das Leitoras:', error);
     return NextResponse.json({ error: 'Erro interno no servidor' }, { status: 500 });
   }

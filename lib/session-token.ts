@@ -9,12 +9,17 @@ export interface SessionTokenData {
   exp: number;
 }
 
-function getSessionSecret() {
+export class SessionConfigurationError extends Error {
+  constructor() {
+    super('Configure SESSION_SECRET ou DATA_ENCRYPTION_KEY com pelo menos 32 bytes');
+    this.name = 'SessionConfigurationError';
+  }
+}
+
+function getSessionKey() {
   const secret = process.env.SESSION_SECRET ?? process.env.DATA_ENCRYPTION_KEY;
   if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
-    throw new Error(
-      'Configure SESSION_SECRET ou DATA_ENCRYPTION_KEY com pelo menos 32 bytes',
-    );
+    return null;
   }
   return createHmac('sha256', secret)
     .update('clube-das-leitoras:session-signing:v1')
@@ -22,12 +27,15 @@ function getSessionSecret() {
 }
 
 export function createSessionToken(user: Pick<SessionTokenData, 'id' | 'email' | 'role'>) {
+  const sessionKey = getSessionKey();
+  if (!sessionKey) throw new SessionConfigurationError();
+
   const payload: SessionTokenData = {
     ...user,
     exp: Math.floor(Date.now() / 1000) + SESSION_DURATION_SECONDS,
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const signature = createHmac('sha256', getSessionSecret())
+  const signature = createHmac('sha256', sessionKey)
     .update(encodedPayload)
     .digest('base64url');
 
@@ -35,14 +43,15 @@ export function createSessionToken(user: Pick<SessionTokenData, 'id' | 'email' |
 }
 
 export function verifySessionToken(token: string): SessionTokenData | null {
-  const secret = getSessionSecret();
+  const sessionKey = getSessionKey();
+  if (!sessionKey) return null;
   if (token.length > 4096) return null;
 
   const [encodedPayload, encodedSignature, extraPart] = token.split('.');
   if (!encodedPayload || !encodedSignature || extraPart !== undefined) return null;
 
   try {
-    const expectedSignature = createHmac('sha256', secret)
+    const expectedSignature = createHmac('sha256', sessionKey)
       .update(encodedPayload)
       .digest();
     const providedSignature = Buffer.from(encodedSignature, 'base64url');
