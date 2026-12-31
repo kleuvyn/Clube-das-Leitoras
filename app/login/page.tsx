@@ -37,6 +37,10 @@ export default function LoginCafeFuncional() {
         }),
       });
       const data = await res.json();
+      if (res.status === 403 && data?.maintenance) {
+        window.location.href = '/';
+        return;
+      }
       if (!res.ok) throw new Error(data?.error || 'Credenciais incorretas.');
 
       const role = data?.user?.role;

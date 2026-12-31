@@ -54,10 +54,14 @@ export async function GET() {
     const resolvedAvatarUrl = user.avatarUrl ?? solCarteirinha?.fotoUrl ?? null;
 
     const { password: _, ...userWithoutPassword } = user;
+    const { ensureConchinhasSchema, getSaldoPaginas } = await import('@/lib/conchinhas');
+    await ensureConchinhasSchema();
+    const saldo = await getSaldoPaginas(user.id);
     return NextResponse.json(
       {
         user: {
           ...userWithoutPassword,
+          conchinhas: saldo,
           avatarUrl: resolvedAvatarUrl,
           carteirinhaUrl: resolvedCardUrl,
           carteirinhaData,

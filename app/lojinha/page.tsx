@@ -297,69 +297,60 @@ export default function LojinhaPage() {
     <>
       <main
         id="inicio"
-        className="min-h-screen relative overflow-hidden pb-20 pt-2"
+        className="min-h-screen font-alice relative overflow-hidden pb-24 pt-32 text-[#4A443F]"
         style={{
-          backgroundColor: '#F2FAF9',
-          color: '#122D34',
+          background: `#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')`,
         }}
       >
-        <section className="w-full px-5 md:px-10 lg:px-14 pt-6 pb-12 md:pt-8 md:pb-14 mb-10 bg-[#86C7C6] relative overflow-hidden">
-          <div className="pointer-events-none absolute -top-12 right-10 w-44 h-44 rounded-full bg-[#D5EFED]/70" />
-          <svg
-            className="pointer-events-none absolute bottom-0 left-0 w-full h-8 md:h-11"
-            viewBox="0 0 1440 60"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path d="M0,26 C240,62 480,0 720,30 C960,60 1200,4 1440,34 L1440,60 L0,60 Z" fill="#F2FAF9" />
-          </svg>
-          <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12 relative z-10 pb-4">
-            <div className="max-w-xl space-y-5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#122D34]/80">Feito por leitoras, para leitoras</p>
-              <h1 className="max-w-lg text-4xl sm:text-5xl lg:text-6xl font-extrabold uppercase tracking-[-0.04em] leading-[0.94] text-[#122D34]">
-                Mimos para
+        <section className="mx-auto w-full max-w-6xl px-4 pt-2 md:px-6 md:pt-4 lg:pt-6">
+          <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
+            <div className="max-w-xl space-y-8">
+              <p className="text-[11px] uppercase tracking-[0.28em] text-azul-curadoria">Feito por leitoras, para leitoras</p>
+              <h1 className="max-w-lg font-alice text-5xl leading-[1.05] text-[#3F5B74] md:text-6xl lg:text-7xl">
+                <span className="text-[#2C3E50]">Mimos para</span>
                 <br />
-                <span className="text-white">quem ama ler.</span>
+                <span className="italic text-azul-curadoria">quem ama ler.</span>
               </h1>
-              <p className="max-w-md text-sm md:text-base leading-relaxed text-[#122D34]/85 font-medium">
+              <div className="h-px w-full max-w-md bg-[#DDD4C9]" />
+              <p className="max-w-md text-[15px] leading-8 text-[#6C5E52] md:text-lg">
                 Uma curadoria especial de itens selecionados com carinho para deixar seus momentos de leitura
                 ainda mais aconchegantes.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <a
                   href="#produtos"
-                  className="inline-flex items-center rounded-full bg-[#122D34] px-6 py-3 text-[10px] font-bold uppercase tracking-[0.22em] text-white transition hover:bg-[#2E6F73]"
+                  className="inline-flex items-center rounded-full bg-azul-curadoria px-7 py-3 text-[11px] uppercase tracking-[0.22em] text-white transition hover:brightness-95"
                 >
                   Ver produtos
                 </a>
                 <a
                   href="/"
-                  className="inline-flex items-center rounded-full bg-white px-6 py-3 text-[10px] font-bold uppercase tracking-[0.22em] text-[#122D34] transition hover:bg-[#D5EFED]"
+                  className="inline-flex items-center rounded-full border border-[#DDD4C9] bg-white px-7 py-3 text-[11px] uppercase tracking-[0.22em] text-[#3F5B74] transition hover:border-azul-curadoria hover:text-azul-curadoria"
                 >
                   Conhecer o clube
                 </a>
               </div>
             </div>
 
-            <figure className="relative max-w-sm mx-auto md:ml-auto w-full">
-              <div className="overflow-hidden rounded-3xl border border-[#122D34]/10 bg-white p-3 shadow-[0_14px_34px_rgba(18,45,52,0.10)]">
+            <figure className="relative">
+              <div className="overflow-hidden rounded-[1.8rem] border border-[#D9CCBB] bg-[#F7F1E6] p-2 shadow-[0_14px_50px_-24px_rgba(108,94,82,0.4)]">
                 <Image
-                  src="/logo-clube-leitoras-completa.png"
+                  src="/logo.png"
                   alt="Logo do Clube das Leitoras"
-                  width={451}
-                  height={590}
-                  className="h-auto w-full rounded-2xl object-contain"
+                  width={720}
+                  height={720}
+                  className="h-auto w-full rounded-3xl object-cover"
                   priority
                 />
               </div>
-              <figcaption className="mt-3 text-center text-xs font-bold uppercase tracking-[0.2em] text-[#122D34]/75">
+              <figcaption className="mt-4 text-center font-alice text-lg italic text-azul-curadoria">
                 Cada capítulo merece um cantinho aconchegante.
               </figcaption>
             </figure>
           </div>
         </section>
 
-        <section id="produtos" className="w-full px-5 md:px-10 lg:px-14 py-8 md:py-12">
+        <section id="produtos" className="mx-auto w-full max-w-6xl px-4 py-12 md:px-6 md:py-20">
           {emBreve ? (
             <div className="py-20 flex flex-col items-center justify-center text-center bg-white rounded-[3rem] border border-[#DDD4C9]/50 shadow-sm px-6">
               <div className="space-y-6 max-w-lg">

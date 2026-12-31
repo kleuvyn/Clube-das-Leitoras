@@ -109,6 +109,7 @@ export default function SorteiosPage() {
 
       setNome("");
       setParticipantes((prev) => [{ id: data.id, nome: limpo }, ...prev]);
+      window.dispatchEvent(new Event('missoes:atualizadas'));
       toast.success("Adicionada à urna com sucesso!");
       carregarDados();
     } catch (err: any) {

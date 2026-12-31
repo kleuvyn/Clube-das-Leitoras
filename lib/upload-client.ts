@@ -1,7 +1,7 @@
 'use client';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/jpg'];
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
 
 /**
  * Faz upload de arquivo para o servidor ou Vercel Blob.
@@ -14,7 +14,7 @@ export async function uploadFile(file: File): Promise<string> {
   }
 
   if (file.size > MAX_IMAGE_SIZE) {
-    throw new Error('Imagem muito grande. Use uma imagem com menos de 5 MB.');
+    throw new Error('Imagem muito grande. Use uma imagem com menos de 10 MB.');
   }
 
   if (process.env.NEXT_PUBLIC_USE_BLOB_CLIENT === 'true') {
@@ -56,7 +56,8 @@ export async function uploadFile(file: File): Promise<string> {
 export async function uploadAudio(file: File): Promise<string> {
   if (process.env.NEXT_PUBLIC_USE_BLOB_CLIENT === 'true') {
     const { upload } = await import('@vercel/blob/client');
-    const blob = await upload(file.name, file, {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const blob = await upload(`audios/${safeName}`, file, {
       access: 'public',
       handleUploadUrl: '/api/upload',
     });

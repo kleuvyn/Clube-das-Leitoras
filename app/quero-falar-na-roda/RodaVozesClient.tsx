@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Plus, Play, Pause, RotateCcw, ChevronRight, Quote, Timer, Scale, Hand } from 'lucide-react';
 import { AquaHeader } from '@/components/AquaHeader';
+import { toast } from 'sonner';
+import { carregarEncontrosMissao, nomeEncontroMissao, type EncontroMissao } from '@/lib/missoes-encontros-client';
 
 interface Participante {
   id: string;
@@ -11,6 +13,14 @@ interface Participante {
   falou: boolean;
   tempoUtilizado: number;
   minutosAdicionaisUsados: number;
+}
+
+interface ConfirmacaoPendente {
+  colaboradoraId: string;
+  tipo: string;
+  encontroId: string;
+  nome: string;
+  titulo: string;
 }
 
 interface ActiveBook {
@@ -26,6 +36,9 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
   const participantesRef = useRef<Participante[]>([]);
   const [rodaStatus, setRodaStatus] = useState<'ativa' | 'pausada' | 'encerrada'>('ativa');
   const [novoNome, setNovoNome] = useState('');
+  const [encontrosMissao, setEncontrosMissao] = useState<EncontroMissao[]>([]);
+  const [encontroMissao, setEncontroMissao] = useState('');
+  const [podeVincularMissao, setPodeVincularMissao] = useState(false);
   const [falandoId, setFalandoId] = useState<string | null>(null);
   const [falandoAvulso, setFalandoAvulso] = useState<string | null>(null);
   const [nomeMaoLevantada, setNomeMaoLevantada] = useState('');
@@ -36,6 +49,40 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
   const [carregando, setCarregando] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [erro, setErro] = useState('');
+  const [confirmacoes, setConfirmacoes] = useState<ConfirmacaoPendente[]>([]);
+  const [ausentes, setAusentes] = useState<{ id: string; nome: string }[]>([]);
+  const [registrandoAusencia, setRegistrandoAusencia] = useState<string | null>(null);
+
+  const carregarConfirmacoes = async () => {
+    const response = await fetch('/api/roda-vozes/confirmacoes', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Não foi possível carregar as confirmações de participação.');
+    const data = await response.json();
+    setConfirmacoes(data.pendentes);
+  };
+
+  useEffect(() => {
+    if (isAdmin) carregarConfirmacoes().catch((error) => {
+      console.error('[roda] Erro ao carregar confirmações:', error);
+      setErro(error.message);
+    });
+  }, [isAdmin]);
+
+  const confirmarParticipacao = async (item: ConfirmacaoPendente) => {
+    try {
+      const response = await fetch('/api/roda-vozes/confirmacoes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ colaboradoraId: item.colaboradoraId, encontro: `${item.tipo}:${item.encontroId}` }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível confirmar a participação.');
+      await carregarConfirmacoes();
+      toast.success(data.premiado ? 'Participação confirmada e bônus liberado!' : 'Participação confirmada!');
+    } catch (error) {
+      console.error('[roda] Erro ao confirmar participação:', error);
+      toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar a participação.');
+    }
+  };
 
   const setParticipantesState = (next: Participante[] | ((prev: Participante[]) => Participante[])) => {
     setParticipantes((prev) => {
@@ -67,13 +114,46 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
   };
 
   useEffect(() => {
-    carregarParticipantes();
+    const controller = new AbortController();
+    fetch('/api/auth/me', { cache: 'no-store', signal: controller.signal }).then(async (response) => {
+      if (response.status === 401) return;
+      if (!response.ok) throw new Error('Não foi possível verificar seu acesso aos controles da roda.');
+      const data = await response.json();
+      if (!data.user) throw new Error('Resposta inválida ao verificar seu acesso.');
+      setPodeVincularMissao(true);
+      setIsAdmin(data.user.role === 'admin');
+      setEncontrosMissao(await carregarEncontrosMissao(true));
+    }).catch((error) => {
+      if (!controller.signal.aborted) {
+        console.error('[roda] Erro ao verificar acesso:', error);
+        setErro(error instanceof Error ? error.message : 'Não foi possível carregar os dados da roda.');
+      }
+    });
+    return () => controller.abort();
   }, []);
 
-  const carregarParticipantes = async () => {
+  useEffect(() => {
+    setParticipantesState([]);
+    setAusentes([]);
+    setFalandoId(null);
+    setFalandoAvulso(null);
+    setFilaMaoLevantada([]);
+    setRodando(false);
+    setTempo(120);
+    setMinutosAdicionais(0);
+    if (!encontroMissao) {
+      setCarregando(false);
+      return;
+    }
+    const controller = new AbortController();
+    void carregarParticipantes(encontroMissao, controller.signal);
+    return () => controller.abort();
+  }, [encontroMissao]);
+
+  const carregarParticipantes = async (encontro: string, signal: AbortSignal) => {
     try {
       setCarregando(true);
-      const res = await fetch('/api/roda-vozes', { cache: 'no-store' });
+      const res = await fetch(`/api/roda-vozes?encontro=${encodeURIComponent(encontro)}`, { cache: 'no-store', signal });
       if (!res.ok) {
         const errorText = await res.text();
         let message = errorText;
@@ -90,14 +170,15 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
         throw new Error(data?.error || 'Erro ao buscar participantes');
       }
       setParticipantesState(reorderParticipants(data.participantes || []));
+      setAusentes(data.ausentes || []);
       setRodaStatus(data.roda?.status || 'ativa');
-      setIsAdmin(Boolean(data.isAdmin));
       setErro('');
     } catch (err: any) {
+      if (signal.aborted) return;
       console.error('Erro:', err);
       setErro(err.message?.includes('Erro') ? err.message : 'Erro ao carregar participantes');
     } finally {
-      setCarregando(false);
+      if (!signal.aborted) setCarregando(false);
     }
   };
 
@@ -158,17 +239,13 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
   const adicionarParticipante = async () => {
     const nomeLimpo = novoNome.trim();
     if (nomeLimpo === '') return;
-
-    if (rodaStatus !== 'ativa') {
-      setErro('A roda está desativada e não aceita novas inscrições.');
+    if (!encontroMissao) {
+      setErro('Escolha o encontro antes de entrar na fila.');
       return;
     }
 
-    const jaExiste = participantesRef.current.some(
-      (p) => (p.nome || '').trim().toLowerCase() === nomeLimpo.toLowerCase(),
-    );
-    if (jaExiste) {
-      setErro('Este nome já está inscrito na roda. É permitida apenas 1 inscrição por participante.');
+    if (rodaStatus !== 'ativa') {
+      setErro('A roda está desativada e não aceita novas inscrições.');
       return;
     }
 
@@ -176,7 +253,7 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
       const res = await fetch('/api/roda-vozes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome: nomeLimpo }),
+        body: JSON.stringify({ nome: nomeLimpo, encontro: encontroMissao }),
       });
 
       if (!res.ok) {
@@ -192,12 +269,17 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
       }
 
       const data = await res.json();
-      setParticipantesState(reorderParticipants([...participantesRef.current, data.participante]));
+      if (data.jaInscrita) toast.success('Encontro vinculado à sua inscrição na roda!');
+      window.dispatchEvent(new Event('missoes:atualizadas'));
+      setParticipantesState(reorderParticipants([
+        ...participantesRef.current.filter((item) => item.id !== data.participante.id),
+        data.participante,
+      ]));
       setNovoNome('');
       setErro('');
     } catch (err: any) {
       console.error('Erro:', err);
-      setErro(err.message?.includes('Erro') ? err.message : 'Erro ao adicionar participante');
+      setErro(err instanceof Error ? err.message : 'Erro ao adicionar participante');
     }
   };
 
@@ -285,6 +367,40 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
     }
   };
 
+  const marcarAusente = async (id: string) => {
+    if (registrandoAusencia) return;
+    setRegistrandoAusencia(id);
+    try {
+      const response = await fetch('/api/roda-vozes', {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ participanteId: id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível registrar a ausência.');
+      const restantes = participantesRef.current.filter((item) => item.id !== id);
+      const ausente = participantesRef.current.find((item) => item.id === id);
+      setParticipantesState(restantes);
+      if (ausente) setAusentes((items) => [...items, { id, nome: ausente.nome }]);
+      if (falandoId === id) {
+        setRodando(false);
+        setFalandoId(null);
+        setTempo(120);
+        setMinutosAdicionais(0);
+        if (filaMaoLevantada.length) chamarProximaMaoLevantada();
+        else {
+          const proxima = restantes.find((item) => !item.falou);
+          if (proxima) iniciarFala(proxima.id);
+        }
+      }
+      toast.success('Ausência registrada; participante retirada da fila.');
+    } catch (error) {
+      console.error('[roda] Erro ao registrar ausência:', error);
+      toast.error(error instanceof Error ? error.message : 'Não foi possível registrar a ausência.');
+    } finally {
+      setRegistrandoAusencia(null);
+    }
+  };
+
   const formatarTempo = (segundos: number) => {
     const mins = Math.floor(segundos / 60);
     const segs = segundos % 60;
@@ -313,6 +429,20 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
       />
 
       <main className="w-full px-5 md:px-10 lg:px-14 space-y-10 relative z-10">
+        {isAdmin && confirmacoes.length > 0 && (
+          <section className="bg-white rounded-3xl border border-[#2E6F73]/15 p-6 space-y-4">
+            <h2 className="text-xl font-bold">Confirmar participação nos encontros</h2>
+            <p className="text-sm">Confirme somente após verificar que a leitora participou do encontro indicado.</p>
+            {confirmacoes.map((item) => (
+              <div key={`${item.colaboradoraId}:${item.tipo}:${item.encontroId}`} className="flex flex-wrap items-center justify-between gap-3">
+                <span>{item.nome} — {item.titulo} ({item.tipo === 'online' ? 'on-line' : 'presencial'})</span>
+                <button type="button" onClick={() => confirmarParticipacao(item)} className="rounded-full bg-[#2E6F73] px-4 py-2 text-sm font-bold text-white">
+                  Confirmar participação
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
         {activeBook && (
           <section className="bg-white rounded-3xl border border-[#2E6F73]/15 p-6 md:p-8 shadow-sm flex flex-col md:flex-row items-center gap-8">
             <div className="w-32 md:w-36 shrink-0 p-2.5 bg-[#E2F3F1] rounded-2xl">
@@ -370,7 +500,7 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
                 key={idx}
                 className="p-6 rounded-3xl bg-white border border-[#2E6F73]/15 flex flex-col gap-3 shadow-xs"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="w-10 h-10 rounded-full bg-[#D5EFED] text-[#2E6F73] grid place-items-center">
                     <Icon size={18} />
                   </span>
@@ -412,6 +542,17 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
             </span>
           </div>
 
+          {podeVincularMissao && (
+            <div className="space-y-2">
+              <label htmlFor="encontro-missao" className="text-sm font-bold text-[#2E6F73]">Escolha a roda e o encontro</label>
+              <select id="encontro-missao" value={encontroMissao} disabled={registrandoAusencia !== null} onChange={(event) => setEncontroMissao(event.target.value)} className="w-full min-w-0 rounded-xl border border-[#2E6F73]/20 bg-white px-4 py-3 text-sm">
+                <option value="">Selecione um encontro</option>
+                {encontrosMissao.map((encontro) => <option key={encontro.chave} value={encontro.chave}>{nomeEncontroMissao(encontro)}</option>)}
+              </select>
+              <p className="text-xs text-[#122D34]/70">Cada encontro tem sua própria fila, disponível somente no mês em que acontece. As missões contam a partir de 2027.</p>
+            </div>
+          )}
+          {!podeVincularMissao && <p className="text-sm">Entre na sua conta para escolher um encontro e participar da fila.</p>}
           <div className="flex flex-col sm:flex-row gap-3">
             <input
               type="text"
@@ -419,12 +560,12 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
               value={novoNome}
               onChange={(e) => setNovoNome(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && adicionarParticipante()}
-              disabled={rodaStatus !== 'ativa'}
-              className="flex-1 px-5 py-3.5 rounded-full border border-[#2E6F73]/20 bg-[#F2FAF9] text-sm text-[#122D34] outline-none focus:border-[#2E6F73] disabled:opacity-50"
+              disabled={rodaStatus !== 'ativa' || !encontroMissao}
+              className="w-full min-w-0 flex-1 px-5 py-3.5 rounded-full border border-[#2E6F73]/20 bg-[#F2FAF9] text-sm text-[#122D34] outline-none focus:border-[#2E6F73] disabled:opacity-50"
             />
             <button
               onClick={adicionarParticipante}
-              disabled={rodaStatus !== 'ativa'}
+              disabled={rodaStatus !== 'ativa' || !encontroMissao || carregando}
               className="px-7 py-3.5 rounded-full bg-[#122D34] hover:bg-[#2E6F73] text-white font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Plus size={16} />
@@ -434,7 +575,7 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <section className={`${isAdmin ? 'lg:col-span-6' : 'lg:col-span-12'} bg-white rounded-3xl border border-[#2E6F73]/15 p-6 md:p-8 shadow-sm space-y-5`}>
+          <section className={`${isAdmin ? 'lg:col-span-6' : 'lg:col-span-12'} min-w-0 bg-white rounded-3xl border border-[#2E6F73]/15 p-4 sm:p-6 md:p-8 shadow-sm space-y-5`}>
             <div className="flex items-center justify-between border-b border-[#122D34]/10 pb-3">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73] block">
@@ -455,12 +596,9 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
                 {participantes.map((participante) => {
                   const estaFalando = isAdmin && falandoId === participante.id;
                   return (
-                    <button
+                    <div
                       key={participante.id}
-                      type="button"
-                      disabled={!isAdmin || participante.falou}
-                      onClick={() => isAdmin && !participante.falou && iniciarFala(participante.id)}
-                      className={`w-full text-left px-4 py-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                      className={`w-full min-w-0 text-left px-3 py-3 rounded-2xl border transition-all flex flex-wrap items-center gap-2 ${
                         estaFalando
                           ? 'bg-[#86C7C6] border-[#2E6F73] text-[#122D34] shadow-sm'
                           : participante.falou
@@ -470,16 +608,14 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
                               : 'bg-[#F2FAF9] border-[#2E6F73]/15 cursor-default'
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <button type="button" disabled={!isAdmin || participante.falou} onClick={() => iniciarFala(participante.id)} className="flex flex-1 items-center gap-2 min-w-0 text-left disabled:cursor-default">
                         <span className="w-8 h-8 rounded-full bg-white text-[#2E6F73] text-xs font-extrabold flex items-center justify-center shrink-0">
                           {String(participante.ordem).padStart(2, '0')}
                         </span>
-                        <span className="text-sm md:text-base font-bold text-[#122D34] truncate">
+                        <span className="flex-1 text-sm md:text-base font-bold text-[#122D34] truncate">
                           {participante.nome}
                         </span>
-                      </div>
-
-                      {estaFalando ? (
+                        {estaFalando ? (
                         <span className="px-3 py-1 rounded-full bg-[#122D34] text-white text-[9px] font-bold uppercase tracking-[0.18em] shrink-0">
                           Falando
                         </span>
@@ -495,8 +631,14 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
                         <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#2E6F73]/75 shrink-0">
                           Na fila
                         </span>
+                        )}
+                      </button>
+                      {isAdmin && !participante.falou && (
+                        <button type="button" disabled={registrandoAusencia !== null} onClick={() => marcarAusente(participante.id)} className="rounded-full border border-rose-300 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50" aria-label={`Marcar ${participante.nome} como ausente`}>
+                          {registrandoAusencia === participante.id ? 'Registrando...' : 'Ausente'}
+                        </button>
                       )}
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -512,17 +654,24 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
                 Próxima pessoa
               </button>
             )}
+            {isAdmin && ausentes.length > 0 && (
+              <div className="text-sm text-rose-700">
+                <p className="font-bold">Não vieram</p>
+                <ul>{ausentes.map((item) => <li key={item.id}>{item.nome}</li>)}</ul>
+              </div>
+            )}
           </section>
 
           {isAdmin && (
-          <section className="lg:col-span-6 bg-white rounded-3xl border border-[#2E6F73]/15 p-6 md:p-8 shadow-sm space-y-6">
+          <section className="lg:col-span-6 min-w-0 bg-white rounded-3xl border border-[#2E6F73]/15 p-4 sm:p-6 md:p-8 shadow-sm space-y-6">
             <div className="border-b border-[#122D34]/10 pb-3">
               <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73] block">
                 Tempo de partilha
               </span>
               <h2 className="text-2xl font-extrabold text-[#122D34] tracking-tight">
-                Cronômetro
+                Controle da roda · Cronômetro
               </h2>
+              {!encontroMissao && <p className="text-sm mt-2">Selecione um encontro para controlar sua fila.</p>}
             </div>
 
             {(falandoAtual || falandoAvulso) && (
@@ -530,14 +679,19 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
                 <p className="text-[10px] uppercase tracking-[0.24em] font-bold text-[#2E6F73]">
                   Falando agora · {falandoAvulso ? 'Mão levantada na hora' : 'Lista de inscrição'}
                 </p>
-                <p className="text-2xl md:text-3xl font-extrabold text-[#122D34]">
+                <p className="break-words text-2xl md:text-3xl font-extrabold text-[#122D34]">
                   {falandoAvulso || falandoAtual?.nome}
                 </p>
               </div>
             )}
+            {falandoAtual && (
+              <button type="button" disabled={registrandoAusencia !== null} onClick={() => marcarAusente(falandoAtual.id)} className="w-full rounded-full border border-rose-300 px-4 py-3 text-sm font-bold text-rose-700 disabled:opacity-50">
+                Não veio — retirar da fila e chamar a próxima
+              </button>
+            )}
 
             <div
-              className={`p-8 md:p-10 rounded-3xl border text-center font-mono font-extrabold text-5xl md:text-6xl transition-all ${
+              className={`p-4 sm:p-8 md:p-10 rounded-3xl border text-center font-mono font-extrabold text-4xl sm:text-5xl md:text-6xl transition-all ${
                 tempo === 0
                   ? 'bg-rose-50 border-rose-300 animate-pulse'
                   : 'bg-[#E2F3F1] border-[#2E6F73]/20'
@@ -553,7 +707,7 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
               </p>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 onClick={() => setRodando((r) => !r)}
                 className="py-3.5 rounded-full bg-[#122D34] hover:bg-[#2E6F73] text-white font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-colors"
@@ -589,14 +743,14 @@ export default function RodaDeVozes({ activeBook }: { activeBook: ActiveBook | n
                 Fila de mãos levantadas
               </p>
 
-              <div className="flex gap-2 flex-col sm:flex-row">
+              <div className="flex flex-wrap gap-2">
                 <input
                   type="text"
                   placeholder="Nome de quem levantou a mão..."
                   value={nomeMaoLevantada}
                   onChange={(e) => setNomeMaoLevantada(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && adicionarMaoLevantada()}
-                  className="flex-1 px-4 py-2.5 rounded-full border border-[#2E6F73]/20 bg-[#F2FAF9] text-sm text-[#122D34] outline-none focus:border-[#2E6F73]"
+                  className="w-full min-w-0 flex-1 basis-full xl:basis-auto px-4 py-2.5 rounded-full border border-[#2E6F73]/20 bg-[#F2FAF9] text-sm text-[#122D34] outline-none focus:border-[#2E6F73]"
                 />
                 <button
                   type="button"

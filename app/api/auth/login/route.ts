@@ -6,6 +6,8 @@ import * as bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import { concederConchinhas } from '@/lib/conchinhas';
 import { createSessionToken, SessionConfigurationError } from '@/lib/session-token';
+import { isSiteLockedForPublic } from '@/lib/maintenance';
+import { contaPodeAcessar } from '@/lib/acesso-conta';
 
 async function ensureTempPasswordExpiresAtColumn() {
   try {
@@ -40,29 +42,8 @@ export async function POST(request: Request) {
       .where(sql`LOWER(${colaboradoras.email}) = ${email}`)
       .limit(1);
 
-    if (!user || user.active === false || !user.password) {
+    if (!user || !contaPodeAcessar(user) || !user.password) {
       return NextResponse.json({ error: 'Credenciais inválidas ou conta desativada' }, { status: 401 });
-    }
-
-    const consentimento = body.consentimento === true;
-    const consentimentoVersao = body.consentimentoVersao ?? '1.0';
-    const consentimentoFinalidade = body.consentimentoFinalidade ?? 'Acesso e uso do serviço';
-
-    if (consentimento) {
-      try {
-        await dbWrite.update(colaboradoras).set({
-          gdprConsentido: true,
-          gdprConsentidoEm: new Date(),
-          gdprConsentimentoVersao: consentimentoVersao,
-          gdprConsentimentoFinalidade: consentimentoFinalidade,
-        }).where(eq(colaboradoras.id, user.id));
-      } catch (err) {
-        if (isWriteBlockedError(err)) {
-          console.info('Consentimento não gravado: banco em modo somente leitura');
-        } else {
-          console.warn('Falha ao gravar consentimento:', err);
-        }
-      }
     }
 
     let passwordMatch = false;
@@ -76,6 +57,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Credenciais inválidas ou expirada' }, { status: 401 });
     }
 
+    if (isSiteLockedForPublic() && user.role !== 'admin') {
+      return NextResponse.json({ error: 'Voltamos em 1º de janeiro de 2027!', maintenance: true }, { status: 403 });
+    }
+
+    if (body.consentimento === true) {
+      try {
+        await dbWrite.update(colaboradoras).set({
+          gdprConsentido: true,
+          gdprConsentidoEm: new Date(),
+          gdprConsentimentoVersao: body.consentimentoVersao ?? '1.0',
+          gdprConsentimentoFinalidade: body.consentimentoFinalidade ?? 'Acesso e uso do serviço',
+        }).where(eq(colaboradoras.id, user.id));
+      } catch (err) {
+        if (isWriteBlockedError(err)) {
+          console.info('Consentimento não gravado: banco em modo somente leitura');
+        } else {
+          console.warn('Falha ao gravar consentimento:', err);
+        }
+      }
+    }
     const currentTime = new Date();
     const expiresAt = user.tempPasswordExpiresAt ? new Date(user.tempPasswordExpiresAt) : null;
     const expiresAtValid = expiresAt && !Number.isNaN(expiresAt.getTime());

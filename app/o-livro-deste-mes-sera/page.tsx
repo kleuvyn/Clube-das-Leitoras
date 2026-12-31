@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { Book, ChevronDown, ChevronUp, CheckCircle2, History, ShoppingCart, Lock } from "lucide-react";
+import { Book, CheckCircle2, History, ShoppingCart, Lock } from "lucide-react";
 import { toast } from 'sonner';
 import { AquaHeader } from '@/components/AquaHeader';
 
@@ -34,7 +34,6 @@ interface VotacaoState {
   prazo: string;
   livros: Livro[];
   historico: Historico[];
-  permitirSugestoes: boolean;
   isLogged?: boolean;
   votoUsuario?: string | null;
 }
@@ -47,9 +46,6 @@ export default function VotacaoPage() {
   const limit = 10;
   const [votando, setVotando] = useState(false);
   const [votoAtual, setVotoAtual] = useState<string | null>(null);
-  const [showSugestao, setShowSugestao] = useState(false);
-  const [enviandoSugestao, setEnviandoSugestao] = useState(false);
-  const [sugestao, setSugestao] = useState({ titulo: '', autor: '', capaUrl: '', indicadoPor: '' });
 
   const carregar = useCallback(async () => {
     try {
@@ -88,39 +84,13 @@ export default function VotacaoPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Erro ao votar');
       setVotoAtual(livroId);
+      window.dispatchEvent(new Event('missoes:atualizadas'));
       toast.success('Voto registrado no seu perfil!');
       await carregar();
     } catch (err: any) {
       toast.error(err.message);
     } finally {
       setVotando(false);
-    }
-  };
-
-  const enviarSugestao = async () => {
-    if (!dados?.permitirSugestoes) {
-      return toast.error('Indicações estão fechadas no momento.');
-    }
-    if (!sugestao.titulo.trim() || !sugestao.autor.trim()) return toast.error('Preencha os campos.');
-    setEnviandoSugestao(true);
-    try {
-      const res = await fetch('/api/livros', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...sugestao, isVotacao: true }),
-      });
-      if (!res.ok) {
-        const error = await res.json().catch(() => null);
-        throw new Error(error?.error || 'Erro ao indicar');
-      }
-      toast.success('Sugestão enviada!');
-      setSugestao({ titulo: '', autor: '', capaUrl: '', indicadoPor: '' });
-      setShowSugestao(false);
-      await carregar();
-    } catch (err: any) {
-      toast.error(err.message);
-    } finally {
-      setEnviandoSugestao(false);
     }
   };
 
@@ -395,53 +365,6 @@ export default function VotacaoPage() {
             </div>
           )}
         </section>
-
-        {/* ÁREA DE SUGESTÃO (EXIBIDA APENAS QUANDO O ADMIN ABRIR) */}
-        {dados?.permitirSugestoes && (
-          <section>
-            <div className="bg-[#F7F1E6]/80 border border-[#2E6F73]/15 rounded-3xl overflow-hidden">
-              <button
-                onClick={() => !votoAtual && setShowSugestao(!showSugestao)}
-                className={`w-full p-6 md:p-8 text-left transition-colors ${votoAtual ? 'cursor-default opacity-50' : 'hover:bg-[#F7F1E6]'}`}
-              >
-                <div className="flex justify-between items-center">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2E6F73] block mb-1">
-                      Indicação de Leitura
-                    </span>
-                    <h3 className="text-xl md:text-2xl font-extrabold text-[#122D34]">Alguma sugestão em mente?</h3>
-                  </div>
-                  {!votoAtual && (showSugestao ? <ChevronUp size={20} className="text-[#2E6F73]" /> : <ChevronDown size={20} className="text-[#2E6F73]" />)}
-                </div>
-              </button>
-              {showSugestao && !votoAtual && (
-                <div className="px-6 md:px-8 pb-8 space-y-4 pt-2 animate-in slide-in-from-top-2">
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <input
-                      placeholder="Título *"
-                      className="p-3.5 rounded-xl border border-[#2E6F73]/20 bg-white text-sm text-[#122D34] outline-none"
-                      value={sugestao.titulo}
-                      onChange={e => setSugestao({ ...sugestao, titulo: e.target.value })}
-                    />
-                    <input
-                      placeholder="Autor(a) *"
-                      className="p-3.5 rounded-xl border border-[#2E6F73]/20 bg-white text-sm text-[#122D34] outline-none"
-                      value={sugestao.autor}
-                      onChange={e => setSugestao({ ...sugestao, autor: e.target.value })}
-                    />
-                  </div>
-                  <button
-                    onClick={enviarSugestao}
-                    disabled={enviandoSugestao}
-                    className="bg-[#2E6F73] hover:bg-[#122D34] text-white px-7 py-3 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] transition-colors"
-                  >
-                    {enviandoSugestao ? 'Enviando...' : 'Registrar Indicação'}
-                  </button>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
 
         {/* HISTÓRICO */}
         {dados?.historico && dados.historico.length > 0 && (

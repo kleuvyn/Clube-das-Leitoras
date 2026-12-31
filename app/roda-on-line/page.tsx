@@ -44,6 +44,7 @@ interface ReflexaoRoda {
   autoraEmail?: string | null;
   texto: string;
   likes?: number;
+  curtiu?: boolean;
   replyToId?: string | null;
   createdAt: string | number | Date;
 }
@@ -57,17 +58,15 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
   const [replyToReflectionId, setReplyToReflectionId] = useState<string | null>(null);
   const [replyTexto, setReplyTexto] = useState('');
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userName, setUserName] = useState<string | null>(null);
   const [editingReflectionId, setEditingReflectionId] = useState<string | null>(null);
   const [editingReflectionText, setEditingReflectionText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [savingLike, setSavingLike] = useState<string | null>(null);
-  const [likedReflectionIds, setLikedReflectionIds] = useState<Set<string>>(new Set());
 
   const carregar = async () => {
     setLoadingR(true);
     try {
-      const res = await fetch(`/api/rodaonline/reflexoes?rodaId=${rodaId}`);
+      const res = await fetch(`/api/rodaonline/reflexoes?rodaId=${rodaId}`, { cache: 'no-store' });
       const data = await res.json();
       setReflexoes(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -86,24 +85,12 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
     const email = getCookie('clube-user-email');
     const uName = getCookie('clube-user-name');
     setUserEmail(email);
-    setUserName(uName);
     if (uName) setNome(uName);
-
-    try {
-      const stored = window.localStorage.getItem('likedReflexoes');
-      if (stored) {
-        const ids = JSON.parse(stored) as string[];
-        setLikedReflectionIds(new Set(Array.isArray(ids) ? ids : []));
-      }
-    } catch {
-      setLikedReflectionIds(new Set());
-    }
   }, []);
 
   const canEditReflection = (reflexao: ReflexaoRoda) => {
     const emailMatch = reflexao.autoraEmail && userEmail && reflexao.autoraEmail.trim().toLowerCase() === userEmail.trim().toLowerCase();
-    const nameMatch = !reflexao.autoraEmail && userName && reflexao.autoraNome.trim().toLowerCase() === userName.trim().toLowerCase();
-    return Boolean(emailMatch || nameMatch);
+    return Boolean(emailMatch);
   };
 
   const startEditingReflection = (reflexao: ReflexaoRoda) => {
@@ -140,14 +127,6 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
     }
   };
 
-  const persistLikedReflexoes = (ids: Set<string>) => {
-    try {
-      window.localStorage.setItem('likedReflexoes', JSON.stringify(Array.from(ids)));
-    } catch {
-      // ignore
-    }
-  };
-
   const likeReflection = async (reflexaoId: string) => {
     setSavingLike(reflexaoId);
     try {
@@ -160,13 +139,7 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
       if (!res.ok) {
         toast.error(data.error || 'Erro ao curtir reflexão.');
       } else {
-        setReflexoes(prev => prev.map(r => r.id === reflexaoId ? { ...r, likes: data.likes ?? (r.likes || 0) + 1 } : r));
-        setLikedReflectionIds(prev => {
-          const next = new Set(prev);
-          next.add(reflexaoId);
-          persistLikedReflexoes(next);
-          return next;
-        });
+        setReflexoes(prev => prev.map(r => r.id === reflexaoId ? { ...r, likes: data.likes, curtiu: data.curtiu } : r));
       }
     } catch (err) {
       toast.error('Erro de conexão.');
@@ -199,6 +172,8 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
         toast.error(data.error || 'Erro ao enviar resposta.');
       } else {
         toast.success('Resposta publicada!');
+        window.dispatchEvent(new Event('missoes:atualizadas'));
+        if (data.premiosMissao?.length) toast.success('Missão concluída! Suas Páginas Literárias foram atualizadas.');
         setReplyTexto('');
         setReplyToReflectionId(null);
         carregar();
@@ -225,6 +200,8 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
       if (!res.ok) toast.error(data.error || 'Erro ao enviar.');
       else {
         toast.success('Reflexão compartilhada!');
+        window.dispatchEvent(new Event('missoes:atualizadas'));
+        if (data.premiosMissao?.length) toast.success('Missão concluída! Suas Páginas Literárias foram atualizadas.');
         if (data?.conchinhas?.awarded) {
           toast.success(`+${data.conchinhas.pontos} Páginas Literárias pela reflexão!`);
         }
@@ -272,14 +249,14 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
                   <button
                     type="button"
                     onClick={() => likeReflection(r.id)}
-                    disabled={savingLike === r.id}
+                    disabled={savingLike === r.id || r.curtiu}
                     className={`inline-flex items-center gap-1 text-xs font-bold hover:opacity-80 disabled:opacity-40 ${
-                      likedReflectionIds.has(r.id) ? 'text-rose-500' : 'text-[#122D34]/65'
+                      r.curtiu ? 'text-rose-500' : 'text-[#122D34]/65'
                     }`}
                   >
                     <Heart
                       size={14}
-                      className={likedReflectionIds.has(r.id) ? 'fill-rose-500 text-rose-500' : ''}
+                      className={r.curtiu ? 'fill-rose-500 text-rose-500' : ''}
                     />
                     {savingLike === r.id ? '...' : `${r.likes ?? 0}`}
                   </button>

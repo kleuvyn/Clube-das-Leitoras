@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, DM_Sans } from "next/font/google";
 import "./globals.css";
 import RootClient from "./RootClient";
+import { DEFAULT_DESCRIPTION, DEFAULT_OG_IMAGE, jsonLd, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -13,25 +14,22 @@ const dmSans = DM_Sans({
   variable: "--font-dm-sans",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://clubedasleitoras.com.br";
-
-export const metadataBase = new URL(siteUrl);
-
 export const metadata: Metadata = {
   title: {
     default: "Clube das Leitoras",
     template: "%s | Clube das Leitoras",
   },
-  description:
-    "Clube das Leitoras em Brasília: leituras compartilhadas, livro do mês, encontros, rodas e Páginas Literárias.",
-  metadataBase: new URL(siteUrl),
+  description: DEFAULT_DESCRIPTION,
+  metadataBase: new URL(SITE_URL),
   applicationName: "Clube das Leitoras",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: SITE_NAME },
+  formatDetection: { telephone: false },
   robots: {
-    index: true,
-    follow: true,
+    index: process.env.VERCEL_ENV !== 'preview',
+    follow: process.env.VERCEL_ENV !== 'preview',
     googleBot: {
-      index: true,
-      follow: true,
+      index: process.env.VERCEL_ENV !== 'preview',
+      follow: process.env.VERCEL_ENV !== 'preview',
     },
   },
   icons: {
@@ -46,13 +44,13 @@ export const metadata: Metadata = {
     title: "Clube das Leitoras",
     description:
       "Onde a última página é apenas o convite para um café e uma boa conversa. Livro do mês, encontros em Brasília e rodas de leitura.",
-    url: siteUrl,
+    url: SITE_URL,
     siteName: "Clube das Leitoras",
     type: "website",
     locale: "pt_BR",
     images: [
       {
-        url: "/og-image.png?v=2027",
+        url: DEFAULT_OG_IMAGE,
         width: 1200,
         height: 630,
         alt: "Clube das Leitoras",
@@ -64,8 +62,16 @@ export const metadata: Metadata = {
     title: "Clube das Leitoras",
     description:
       "Onde a última página é apenas o convite para um café e uma boa conversa. Livro do mês, encontros em Brasília e rodas de leitura.",
-    images: ["/og-image.png?v=2027"],
+    images: [DEFAULT_OG_IMAGE],
   },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#86C7C6',
+  colorScheme: 'light',
 };
 
 export default function RootLayout({
@@ -76,6 +82,13 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={`${jakarta.variable} ${dmSans.variable}`}>
       <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({
+          '@context': 'https://schema.org',
+          '@graph': [
+            { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/logo-clube-leitoras-completa.png` },
+            { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: SITE_NAME, url: SITE_URL, inLanguage: 'pt-BR', publisher: { '@id': `${SITE_URL}/#organization` } },
+          ],
+        }) }} />
         <RootClient>{children}</RootClient>
       </body>
     </html>

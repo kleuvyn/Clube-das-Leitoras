@@ -8,33 +8,34 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Navigation } from "@/components/navigation";
 import { Footer } from "@/components/footer";
-import { ConchinhasWidget } from "@/components/ConchinhasWidget";
-import { AppSplash } from "@/components/AppSplash";
 import { CartProvider } from "@/hooks/use-cart";
+import { registrarVisitaMissao } from "@/lib/missoes-client";
+import { secaoMissao } from "@/lib/missoes-secoes";
+import { ArrowUp } from "lucide-react";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 
-const laranjaFolha = "#397F82";
+const laranjaFolha = "#B06543";
 
 const routeColors: Record<string, string> = {
   "/admin/lojinha": "#5B7C99",
-  "/admin": "#397F82",
-  "/": "#77C4C3",
+  "/admin": "#B04D4A",
+  "/": "#B04D4A",
   "/cronograma": "#967BB6",
-  "/a-gente-falou-na-roda": "#5B7C99",
+  "/dicas": "#5B7C99",
   "/empreendedoras": "#967BB6",
   "/eventos": "#CC7222",
-  "/livros-do-mes": "#397F82",
-  "/lojinha": "#397F82",
-  "/login": "#EFF7F5",
-  "/nossas-parcerias": "#77C4C3",
+  "/livro-do-mes": "#8C7A66",
+  "/lojinha": "#5B7C99",
+  "/login": "#F4F1EE",
+  "/parcerias": "#B04D4A",
   "/podcast": "#C08081",
   "/resenhas": "#E9C46A",
-  "/roda-on-line": "#4F5E46",
-  "/o-livro-deste-mes-sera": "#397F82",
+  "/rodaonline": "#4F5E46",
+  "/votacao": "#B06543",
 };
 
 function getPageColor(pathname?: string | null) {
@@ -65,9 +66,22 @@ export default function RootClient({
   const [pageColor, setPageColor] = useState(laranjaFolha);
   const [installPromptEvent, setInstallPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallButton, setShowInstallButton] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
 
   useEffect(() => {
     setPageColor(getPageColor(pathname));
+  }, [pathname]);
+
+  useEffect(() => {
+    const atualizar = () => setShowBackToTop(window.scrollY > 300);
+    atualizar();
+    window.addEventListener("scroll", atualizar, { passive: true });
+    return () => window.removeEventListener("scroll", atualizar);
+  }, []);
+
+  useEffect(() => {
+    const secao = pathname ? secaoMissao(pathname) : null;
+    if (secao) void registrarVisitaMissao(secao);
   }, [pathname]);
 
   useEffect(() => {
@@ -148,25 +162,23 @@ export default function RootClient({
         ["--page-color-40" as any]: hexToRgba(pageColor, 0.40),
         ["--page-color-60" as any]: hexToRgba(pageColor, 0.60),
         background: pathname === "/lojinha"
-          ? "#F2FAF9"
-          : '#F2FAF9',
-        color: '#122D34',
+          ? "#FDFCFB url('https://www.transparenttextures.com/patterns/fabric-of-squares.png')"
+          : '#F7F2EE',
+        color: '#3D2B1F',
       }}
     >
       <div className={`fixed inset-0 z-[-1] pointer-events-none flex items-center justify-center scale-125 ${pathname === "/lojinha" ? "opacity-[0.02]" : "opacity-[0.06]"}`}>
         <Image
-          src="/logo-clube-leitoras-completa.png"
+          src="/logo.png"
           alt="Logo"
-          width={451}
-          height={590}
+          width={900}
+          height={900}
           loading="eager"
           priority
           style={{ width: 275, height: 'auto' }}
           className="object-contain opacity-100"
         />
       </div>
-
-      {!isAuthPage && <AppSplash />}
 
       {!isAuthPage && <Navigation />}
 
@@ -176,10 +188,20 @@ export default function RootClient({
 
       {!isAuthPage && <Footer />}
 
-      {!isAuthPage && <ConchinhasWidget />}
+      {showBackToTop && !isAuthPage && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Voltar ao início da página"
+          title="Voltar ao início"
+          className={`fixed right-5 z-50 rounded-full bg-[#2E6F73] p-3 text-white shadow-lg hover:bg-[#122D34] ${showInstallButton && !isLojinhaPage ? "bottom-20" : "bottom-5"}`}
+        >
+          <ArrowUp size={20} />
+        </button>
+      )}
 
       {showInstallButton && !isAuthPage && !isLojinhaPage && (
-        <div className="fixed bottom-24 right-5 z-50">
+        <div className="fixed bottom-5 right-5 z-50">
           <button
             onClick={onInstallClick}
             style={{ backgroundColor: pageColor }}

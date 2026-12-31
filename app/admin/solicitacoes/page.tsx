@@ -287,7 +287,7 @@ const atualizarStatus = async (id: string, status: string, item?: Solicitacao) =
       </div>
 
       <div className="flex flex-wrap gap-2 p-1 bg-slate-100 rounded-xl w-fit">
-        {['todos', 'pendente', 'aprovada', 'rejeitada', 'bloqueada', 'excluida'].map(status => (
+        {['todos', 'pendente', 'aprovada'].map(status => (
           <button
             key={status}
             onClick={() => setStatusFiltro(status)}
@@ -299,13 +299,7 @@ const atualizarStatus = async (id: string, status: string, item?: Solicitacao) =
               ? 'Todos'
               : status === 'pendente'
                 ? 'Pendentes'
-                : status === 'aprovada'
-                  ? 'Aprovadas'
-                  : status === 'rejeitada'
-                    ? 'Rejeitadas'
-                    : status === 'bloqueada'
-                      ? 'Bloqueadas'
-                      : 'Excluídas'}
+                : 'Aprovadas'}
           </button>
         ))}
       </div>

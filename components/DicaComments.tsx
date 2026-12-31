@@ -1,45 +1,58 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { MessageCircle, Send, Loader2, Heart, Edit3, X, Reply } from "lucide-react";
+import { MessageCircle, Send, Loader2, Heart, Edit3, X, Reply, ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { normalizeDateValue } from "@/lib/utils";
+import { uploadFile } from "@/lib/upload-client";
 
 interface Comentario {
   id: string;
   autoraNome: string;
   autoraEmail?: string | null;
   texto: string;
+  fotoUrl?: string | null;
+  deletedAt?: string | number | null;
   likes?: number;
+  curtiu?: boolean;
   replyToId?: string | null;
   createdAt: string | number | Date;
 }
 
-export default function DicaComments({ dicaId }: { dicaId: string }) {
+type Props = ({ dicaId: string; livroDoMesId?: never } | { livroDoMesId: string; dicaId?: never }) & {
+  apareceNaGaleria?: boolean;
+};
+
+export default function DicaComments({ dicaId, livroDoMesId, apareceNaGaleria = false }: Props) {
   const [comentarios, setComentarios] = useState<Comentario[]>([]);
   const [loading, setLoading] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [nome, setNome] = useState("");
   const [texto, setTexto] = useState("");
+  const [foto, setFoto] = useState<File | null>(null);
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [replyTexto, setReplyTexto] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userName, setUserName] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [savingLike, setSavingLike] = useState<string | null>(null);
-  const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
 
   const carregar = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/comentarios?dicaId=${encodeURIComponent(dicaId)}`);
+      const parametros = new URLSearchParams();
+      if (dicaId) parametros.set("dicaId", dicaId);
+      else if (livroDoMesId) parametros.set("livroDoMesId", livroDoMesId);
+      else throw new Error("Conteúdo não informado.");
+      const res = await fetch(`/api/comentarios?${parametros}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error("Não foi possível carregar os comentários.");
       const data = await res.json();
       setComentarios(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Erro ao carregar comentários:", err);
-      setComentarios([]);
+      toast.error("Não foi possível carregar os comentários.");
     } finally {
       setLoading(false);
     }
@@ -54,40 +67,33 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
     const email = getCookie("clube-user-email");
     const cookieName = getCookie("clube-user-name");
     setUserEmail(email);
-    setUserName(cookieName);
     if (cookieName) setNome(cookieName);
 
-    try {
-      const stored = window.localStorage.getItem("likedComentarios");
-      if (stored) {
-        const ids = JSON.parse(stored) as string[];
-        setLikedIds(new Set(Array.isArray(ids) ? ids : []));
-      }
-    } catch {
-      setLikedIds(new Set());
-    }
   }, []);
 
   useEffect(() => {
-    if (dicaId) carregar();
+    if (dicaId || livroDoMesId) carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dicaId]);
+  }, [dicaId, livroDoMesId]);
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nome.trim() || !texto.trim()) {
-      return toast.error("Preencha seu nome e seu comentário.");
+    if (!nome.trim() || (!texto.trim() && !foto)) {
+      return toast.error("Preencha seu nome e seu comentário ou adicione uma foto.");
     }
     setEnviando(true);
     try {
+      const fotoUrl = foto ? await uploadFile(foto) : null;
       const res = await fetch("/api/comentarios", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           dicaId,
+          livroDoMesId,
           autoraNome: nome.trim(),
           autoraEmail: userEmail,
           texto: texto.trim(),
+          fotoUrl,
         }),
       });
       const data = await res.json();
@@ -95,11 +101,15 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
         toast.error(data.error || "Erro ao enviar comentário.");
       } else {
         toast.success("Comentário publicado!");
+        window.dispatchEvent(new Event('missoes:atualizadas'));
+        if (data.premiosMissao?.length) toast.success("Missão concluída! Suas Páginas Literárias foram atualizadas.");
+        if (data.avisoMissao) toast.warning(data.avisoMissao);
         setTexto("");
+        setFoto(null);
         setComentarios((prev) => [data, ...prev]);
       }
-    } catch {
-      toast.error("Erro de conexão.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro de conexão.");
     } finally {
       setEnviando(false);
     }
@@ -116,6 +126,7 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           dicaId,
+          livroDoMesId,
           autoraNome: nome.trim(),
           autoraEmail: userEmail,
           texto: replyTexto.trim(),
@@ -127,6 +138,9 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
         toast.error(data.error || "Erro ao responder.");
       } else {
         toast.success("Resposta publicada!");
+        window.dispatchEvent(new Event('missoes:atualizadas'));
+        if (data.premiosMissao?.length) toast.success("Missão concluída! Suas Páginas Literárias foram atualizadas.");
+        if (data.avisoMissao) toast.warning(data.avisoMissao);
         setReplyTexto("");
         setReplyToId(null);
         setComentarios((prev) => [data, ...prev]);
@@ -150,21 +164,12 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
       if (!res.ok) {
         toast.error(data.error || "Erro ao curtir.");
       } else {
+        window.dispatchEvent(new Event('missoes:atualizadas'));
         setComentarios((prev) =>
           prev.map((c) =>
-            c.id === comentarioId ? { ...c, likes: data.likes ?? (c.likes || 0) + 1 } : c
+            c.id === comentarioId ? { ...c, likes: data.likes, curtiu: data.curtiu } : c
           )
         );
-        setLikedIds((prev) => {
-          const next = new Set(prev);
-          next.add(comentarioId);
-          try {
-            window.localStorage.setItem("likedComentarios", JSON.stringify(Array.from(next)));
-          } catch {
-            // ignore
-          }
-          return next;
-        });
       }
     } catch {
       toast.error("Erro de conexão.");
@@ -199,6 +204,53 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
       setSavingEdit(false);
     }
   };
+
+  const isOwner = (c: Comentario) => Boolean(!c.deletedAt && c.autoraEmail && userEmail &&
+    c.autoraEmail.trim().toLowerCase() === userEmail.trim().toLowerCase());
+
+  const remover = async (id: string) => {
+    if (!window.confirm("Apagar seu comentário? As respostas serão preservadas.")) return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/comentarios?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao apagar comentário.");
+      setComentarios((prev) => prev.map((c) => c.id === id
+        ? { ...c, autoraNome: "Comentário removido", autoraEmail: null, texto: "", fotoUrl: null, deletedAt: new Date().toISOString() }
+        : c));
+      setEditingId(null);
+      toast.success("Comentário apagado.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao apagar comentário.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const acoes = (c: Comentario) => isOwner(c) && (
+    <>
+      <button type="button" onClick={() => { setEditingId(c.id); setEditingText(c.texto); }}
+        className="p-1.5 text-[#122D34]/60 hover:text-[#2E6F73]" aria-label="Editar comentário" title="Editar comentário">
+        <Edit3 size={14} />
+      </button>
+      <button type="button" onClick={() => remover(c.id)} disabled={deletingId === c.id}
+        className="p-1.5 text-[#122D34]/60 hover:text-rose-700 disabled:opacity-50" aria-label="Apagar comentário" title="Apagar comentário">
+        <Trash2 size={14} />
+      </button>
+    </>
+  );
+
+  const editor = (id: string) => (
+    <div className="space-y-2 pt-1">
+      <textarea value={editingText} onChange={(e) => setEditingText(e.target.value)} rows={2}
+        className="w-full p-3 rounded-xl bg-white border border-[#2E6F73]/25 text-sm text-[#122D34] outline-none" />
+      <div className="flex items-center gap-2 justify-end">
+        <button type="button" onClick={() => setEditingId(null)} className="px-3 py-1.5 text-xs font-bold text-[#122D34]/60">Cancelar</button>
+        <button type="button" disabled={savingEdit} onClick={() => salvarEdicao(id)}
+          className="px-4 py-1.5 rounded-full bg-[#2E6F73] text-white text-xs font-bold">{savingEdit ? "Salvando..." : "Salvar"}</button>
+      </div>
+    </div>
+  );
 
   const principais = comentarios.filter((c) => !c.replyToId);
   const respostasPorPai = comentarios.reduce<Record<string, Comentario[]>>((acc, c) => {
@@ -251,7 +303,23 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
             className="md:col-span-2 px-4 py-3 rounded-xl bg-white border border-[#2E6F73]/15 text-sm text-[#122D34] outline-none focus:border-[#2E6F73]"
           />
         </div>
-        <div className="flex justify-end">
+        {apareceNaGaleria && <p className="text-xs text-[#2E6F73]">Fotos deste comentário também aparecem na galeria de Eventos.</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-xs font-bold text-[#2E6F73] cursor-pointer">
+            <ImagePlus size={16} /> {foto ? foto.name : "Adicionar foto (até 10 MB)"}
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file && file.size > 10 * 1024 * 1024) {
+                  toast.error("Imagem muito grande. Use uma imagem com menos de 10 MB.");
+                } else {
+                  setFoto(file ?? null);
+                }
+                event.target.value = "";
+              }}
+            />
+          </label>
+          {foto && <button type="button" onClick={() => setFoto(null)} className="text-xs text-[#2E6F73]">Remover foto</button>}
           <button
             type="submit"
             disabled={enviando}
@@ -275,11 +343,7 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
       ) : (
         <div className="space-y-4">
           {principais.map((c) => {
-            const isOwner = Boolean(
-              (c.autoraEmail && userEmail && c.autoraEmail.trim().toLowerCase() === userEmail.trim().toLowerCase()) ||
-                (!c.autoraEmail && userName && c.autoraNome.trim().toLowerCase() === userName.trim().toLowerCase())
-            );
-            const liked = likedIds.has(c.id);
+            const liked = Boolean(c.curtiu);
             const respostas = respostasPorPai[c.id] || [];
 
             return (
@@ -292,10 +356,10 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
+                    {!c.deletedAt && <button
                       type="button"
                       onClick={() => curtir(c.id)}
-                      disabled={savingLike === c.id}
+                      disabled={savingLike === c.id || liked}
                       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-colors ${
                         liked
                           ? "bg-[#86C7C6]/35 border-[#2E6F73]/30 text-[#2E6F73]"
@@ -304,8 +368,8 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
                     >
                       <Heart size={12} className={liked ? "fill-[#2E6F73]" : ""} />
                       {c.likes || 0}
-                    </button>
-                    <button
+                    </button>}
+                    {!c.deletedAt && <button
                       type="button"
                       onClick={() => {
                         setReplyToId(replyToId === c.id ? null : c.id);
@@ -314,54 +378,23 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
                       className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-white border border-[#122D34]/10 text-[#122D34]/70 hover:text-[#2E6F73]"
                     >
                       <Reply size={12} /> Responder
-                    </button>
-                    {isOwner && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingId(c.id);
-                          setEditingText(c.texto);
-                        }}
-                        className="p-1.5 rounded-full text-[#122D34]/50 hover:text-[#2E6F73]"
-                        title="Editar comentário"
-                      >
-                        <Edit3 size={13} />
-                      </button>
-                    )}
+                    </button>}
+                    {acoes(c)}
                   </div>
                 </div>
 
                 {editingId === c.id ? (
-                  <div className="space-y-2 pt-1">
-                    <textarea
-                      value={editingText}
-                      onChange={(e) => setEditingText(e.target.value)}
-                      rows={2}
-                      className="w-full p-3 rounded-xl bg-white border border-[#2E6F73]/25 text-sm text-[#122D34] outline-none"
-                    />
-                    <div className="flex items-center gap-2 justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        className="px-3 py-1.5 text-xs font-bold text-[#122D34]/60"
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingEdit}
-                        onClick={() => salvarEdicao(c.id)}
-                        className="px-4 py-1.5 rounded-full bg-[#2E6F73] text-white text-xs font-bold"
-                      >
-                        {savingEdit ? "Salvando..." : "Salvar"}
-                      </button>
-                    </div>
-                  </div>
+                  editor(c.id)
                 ) : (
                   <p className="text-sm leading-relaxed text-[#122D34]/90">{c.texto}</p>
                 )}
+                {c.fotoUrl && (
+                  <a href={c.fotoUrl} target="_blank" rel="noopener noreferrer">
+                    <img src={c.fotoUrl} alt={`Foto enviada por ${c.autoraNome}`} className="max-h-72 rounded-xl object-cover" />
+                  </a>
+                )}
 
-                {replyToId === c.id && (
+                {!c.deletedAt && replyToId === c.id && (
                   <div className="mt-3 pl-4 border-l-2 border-[#86C7C6] flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
@@ -399,8 +432,14 @@ export default function DicaComments({ dicaId }: { dicaId: string }) {
                           <span className="text-[9px] uppercase tracking-[0.14em] text-[#122D34]/45 font-bold">
                             {formatData(r.createdAt)}
                           </span>
+                          {acoes(r)}
                         </div>
-                        <p className="text-xs md:text-sm text-[#122D34]/85">{r.texto}</p>
+                        {editingId === r.id ? editor(r.id) : <p className="text-xs md:text-sm text-[#122D34]/85">{r.texto}</p>}
+                        {r.fotoUrl && (
+                          <a href={r.fotoUrl} target="_blank" rel="noopener noreferrer">
+                            <img src={r.fotoUrl} alt={`Foto enviada por ${r.autoraNome}`} className="max-h-72 rounded-xl object-cover" />
+                          </a>
+                        )}
                       </div>
                     ))}
                   </div>

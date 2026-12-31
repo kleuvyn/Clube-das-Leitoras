@@ -19,6 +19,7 @@ import {
   Feather,
   Gift,
   Leaf,
+  MessageSquare,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -53,7 +54,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     {
       category: 'Espaço de Leitura',
       items: [
-        { href: '/admin/leitura', label: 'Caderno de Leitura', icon: BookOpen },
         { href: '/admin/roda-on-line', label: 'Roda On-line', icon: Users },
         { href: '/admin/quero-falar-na-roda', label: 'Quero falar na roda', icon: Mic },
         { href: '/admin/o-livro-deste-mes-sera', label: 'O livro deste mês será:', icon: Vote },
@@ -72,6 +72,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       items: [
         { href: '/admin/colaboradores', label: 'Leitoras & WhatsApp', icon: Users },
         { href: '/admin/solicitacoes', label: 'Solicitações', icon: Sparkles },
+        { href: '/admin/comentarios', label: 'Comentários e moderação', icon: MessageSquare },
         { href: '/admin/carteirinha', label: 'Carteirinha', icon: ImageIcon },
         {
           href: 'https://umapenca.com/clubedasleitoras/',

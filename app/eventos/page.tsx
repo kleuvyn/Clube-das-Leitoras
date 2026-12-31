@@ -95,6 +95,7 @@ function getUserEmail(): string | null {
 export default function EventosPage() {
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [fotosGaleria, setFotosGaleria] = useState<string[]>([]);
+  const [fotosComentarios, setFotosComentarios] = useState<{ id: string; url: string; autora: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, pages: 0, hasMore: false });
@@ -105,6 +106,24 @@ export default function EventosPage() {
   const [rsvpLoading, setRsvpLoading] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    let ativa = true;
+    async function carregarFotos() {
+      try {
+        const response = await fetch('/api/eventos/galeria', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Não foi possível carregar as fotos dos comentários.');
+        const data = await response.json();
+        if (!Array.isArray(data.fotos)) throw new Error('Resposta inválida da galeria.');
+        if (ativa) setFotosComentarios(data.fotos);
+      } catch (error) {
+        console.error('[eventos] Erro ao carregar fotos:', error);
+        if (ativa) toast.error('Não foi possível carregar as fotos dos comentários.');
+      }
+    }
+    void carregarFotos();
+    return () => { ativa = false; };
+  }, []);
+
+  useEffect(() => {
     const email = getUserEmail();
     setUserEmail(email);
 
@@ -112,6 +131,7 @@ export default function EventosPage() {
       setLoading(true);
       try {
         const res = await fetch(`/api/eventos?page=${page}&limit=${limit}`);
+        if (!res.ok) throw new Error('Não foi possível carregar os encontros.');
         const data = await res.json();
         if (Array.isArray(data?.data)) {
           const mapped = data.data.map((e: any) => ({
@@ -137,15 +157,22 @@ export default function EventosPage() {
             const respostas: Record<string, 'vou' | 'nao_vou' | null> = {};
             await Promise.all(mapped.map(async (ev: Evento) => {
               try {
-                const r = await fetch(`/api/eventos/confirmar?eventoId=${ev.id}&email=${encodeURIComponent(email)}`);
+                const r = await fetch(`/api/eventos/confirmar?eventoId=${encodeURIComponent(ev.id)}`);
+                if (!r.ok) throw new Error('Não foi possível consultar a confirmação.');
                 const d = await r.json();
                 respostas[ev.id] = d.status ?? null;
-              } catch { respostas[ev.id] = null; }
+              } catch (error) {
+                console.error('[eventos] Erro ao carregar confirmação:', error);
+                toast.error('Não foi possível carregar sua confirmação de presença.');
+              }
             }));
             setRsvp(respostas);
           }
         }
-      } catch (err) { console.error(err); } finally { setLoading(false); }
+      } catch (err) {
+        console.error('[eventos] Erro ao carregar encontros:', err);
+        toast.error('Não foi possível carregar os encontros.');
+      } finally { setLoading(false); }
     }
     carregarDados();
 
@@ -180,11 +207,11 @@ export default function EventosPage() {
     }));
     try {
       const res = novoStatus === null
-        ? await fetch(`/api/eventos/confirmar?eventoId=${eventoId}&email=${encodeURIComponent(userEmail)}`, { method: 'DELETE' })
+        ? await fetch(`/api/eventos/confirmar?eventoId=${encodeURIComponent(eventoId)}`, { method: 'DELETE' })
         : await fetch('/api/eventos/confirmar', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ eventoId, email: userEmail, status: novoStatus }),
+            body: JSON.stringify({ eventoId, status: novoStatus }),
           });
       if (!res.ok) {
         throw new Error('Falha ao salvar presença');
@@ -196,6 +223,7 @@ export default function EventosPage() {
             ? 'Resposta registrada.'
             : 'Confirmação removida.'
       );
+      window.dispatchEvent(new Event('missoes:atualizadas'));
     } catch {
       // Reverte estado otimista em caso de erro
       setRsvp(p => ({ ...p, [eventoId]: anterior }));
@@ -705,10 +733,17 @@ export default function EventosPage() {
             </h2>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            {fotosGaleria.map((url, i) => (
-              <div key={i} className="bg-white p-2 pb-8 shadow-sm rotate-1 hover:rotate-0 transition-all border border-black/5">
+            {fotosGaleria.map((url) => (
+              <div key={url} className="bg-white p-2 pb-8 shadow-sm rotate-1 hover:rotate-0 transition-all border border-black/5">
                 <div className="aspect-square overflow-hidden relative transition-all duration-700">
                   <Image src={url} alt="Memória" fill className="object-cover" />
+                </div>
+              </div>
+            ))}
+            {fotosComentarios.map((foto) => (
+              <div key={foto.id} className="bg-white p-2 pb-8 shadow-sm rotate-1 hover:rotate-0 transition-all border border-black/5">
+                <div className="aspect-square overflow-hidden relative transition-all duration-700">
+                  <Image src={foto.url} alt={`Foto compartilhada por ${foto.autora}`} fill className="object-cover" />
                 </div>
               </div>
             ))}

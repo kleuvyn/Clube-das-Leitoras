@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { statusRestringeAcesso } from '@/lib/acesso-conta';
 import { client, db, dbWrite, isWriteBlockedError, writeClient } from '@/lib/db';
 import { solicitacoes, colaboradoras, carteirinhas, empreendedoras, escritoras, parcerias } from '@/lib/db/schema';
 import { and, asc, eq, desc, inArray, or, sql } from 'drizzle-orm';
@@ -816,6 +817,17 @@ export async function PATCH(request: Request) {
       await requireAdmin(request);
     }
 
+    if (status === 'aprovada' && solicitacao.tipo === 'leitora') {
+      const email = normalizeEmail(solicitacao.email);
+      if (email) {
+        const [conta] = await db.select({ status: colaboradoras.status }).from(colaboradoras)
+          .where(sql`LOWER(${colaboradoras.email}) = LOWER(${email})`).limit(1);
+        if (conta && statusRestringeAcesso(conta.status)) {
+          return NextResponse.json({ error: 'Conta bloqueada ou excluída. Revise o acesso antes de aprovar a solicitação.' }, { status: 409 });
+        }
+      }
+    }
+
     const isCardUpload = typeof carteirinhaUrl === 'string' && carteirinhaUrl.trim().length > 0;
 
     if (resendEmail === true && solicitacao.status !== 'aprovada') {
@@ -1091,12 +1103,19 @@ export async function PATCH(request: Request) {
                   throw insertError;
                 }
               }
-            } else if (existingUser.status?.toLowerCase() !== 'excluida') {
+            }
+            if (existingUser && statusRestringeAcesso(existingUser.status)) {
+              throw new Error('Conta bloqueada ou excluída; a administração deve revisar o acesso antes da aprovação.');
+            }
+            if (existingUser) {
               const shouldReactivate = existingUser.active === false || existingUser.status?.toLowerCase() !== 'ativa';
               if (shouldReactivate) {
                 const exitHistory = ['saiu_grupo', 'retornou_grupo'].includes(existingUser.status?.toLowerCase() ?? '');
                 const newStatus = exitHistory ? 'retornou_grupo' : 'ativa';
-                await dbWrite.update(colaboradoras).set({ active: true, status: newStatus }).where(eq(colaboradoras.id, existingUser.id));
+                const updated = await dbWrite.update(colaboradoras).set({ active: true, status: newStatus })
+                  .where(and(eq(colaboradoras.id, existingUser.id), sql`${colaboradoras.status} IS ${existingUser.status}`))
+                  .returning({ id: colaboradoras.id });
+                if (!updated.length) throw new Error('O status da conta mudou durante a aprovação. Revise o acesso e tente novamente.');
                 existingUser = { ...existingUser, active: true, status: newStatus };
               }
             }

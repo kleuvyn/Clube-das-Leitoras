@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { LogOut, User, Menu, X, ShoppingBag } from "lucide-react";
 import { useCart } from "@/hooks/use-cart";
+import { ConchinhasWidget } from "@/components/ConchinhasWidget";
 
 interface NavLinkItem {
   label: string;
@@ -111,7 +112,7 @@ export function Navigation() {
                 priority
               />
             </div>
-            <div className="flex flex-col">
+            <div className="hidden min-[380px]:flex flex-col">
               <span className="font-alice font-extrabold text-base md:text-lg leading-none whitespace-nowrap tracking-tight">
                 <span className="text-[#C88196]">Clube das</span>{" "}
                 <span className="text-[#2E6F73]">Leitoras</span>
@@ -122,6 +123,8 @@ export function Navigation() {
             </div>
           </Link>
 
+          <div className="flex items-center gap-2 ml-auto">
+          <ConchinhasWidget />
           {/* AÇÕES À DIREITA (DESKTOP) */}
           <div className="hidden lg:flex items-center gap-2 shrink-0">
             {isLojinhaPage && (
@@ -195,6 +198,7 @@ export function Navigation() {
             >
               {isMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
+          </div>
           </div>
         </div>
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin, requireMember } from '@/lib/auth';
-import { db, dbWrite } from '@/lib/db';
+import { db, dbWrite, writeClient } from '@/lib/db';
 import { livros, votacoes, votacaoConfig, votacoesHistorico } from '@/lib/db/schema';
 import { eq, desc, sql, inArray } from 'drizzle-orm';
 import { notificarLeitoras } from '@/lib/notificacao-email';
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     const config = {
       ativa: Boolean(cfg?.ativa ?? false),
       prazo: cfg?.prazo ?? '',
-      permitirSugestoes: Boolean(cfg?.permitirSugestoes ?? false),
+      permitirSugestoes: false,
     };
 
     const [allLivros, countResult] = await Promise.all([
@@ -142,11 +142,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Seu perfil já registrou 1 voto nesta rodada.' }, { status: 409 });
     }
 
-    // 3. Registra o voto vinculado ao perfil
-    await dbWrite.insert(votacoes).values({
-      livro_id: opcaoId,
-      usuario_email: emailPerfil,
+    const [livro] = await db.select({ id: livros.id }).from(livros)
+      .where(sql`${livros.id} = ${opcaoId} AND ${livros.tipo} = 'candidato'`).limit(1);
+    if (!livro) return NextResponse.json({ error: 'Opção de livro inválida.' }, { status: 400 });
+
+    const voto = await writeClient.execute({
+      sql: `INSERT INTO votacoes (id, livro_id, usuario_email, created_at)
+        SELECT ?, ?, ?, unixepoch()
+        WHERE EXISTS (SELECT 1 FROM votacao_config WHERE id = ? AND ativa = 1)
+          AND EXISTS (SELECT 1 FROM livros WHERE id = ? AND tipo = 'candidato')
+          AND NOT EXISTS (SELECT 1 FROM votacoes WHERE LOWER(usuario_email) = ?)
+        RETURNING id`,
+      args: [crypto.randomUUID(), opcaoId, emailPerfil, cfg[0].id, opcaoId, emailPerfil],
     });
+    if (!voto.rows.length) {
+      return NextResponse.json({ error: 'O voto já foi registrado ou a votação foi encerrada.' }, { status: 409 });
+    }
 
     const conchinhas = await concederConchinhas({
       email: emailPerfil,
@@ -169,6 +180,10 @@ export async function PATCH(request: Request) {
   try {
     await requireAdmin();
     const body = await request.json();
+
+    if (body.permitirSugestoes !== undefined) {
+      return NextResponse.json({ error: 'As indicações de leitura não estão disponíveis.' }, { status: 400 });
+    }
 
     if (body.encerrar) {
       const allLivros = await db.select().from(livros).where(eq(livros.tipo, 'candidato'));
@@ -214,12 +229,10 @@ export async function PATCH(request: Request) {
 
     const ativa = body.ativa !== undefined ? Boolean(body.ativa) : undefined;
     const prazo = body.prazo;
-    const permitirSugestoes = body.permitirSugestoes !== undefined ? Boolean(body.permitirSugestoes) : undefined;
     
     await dbWrite.update(votacaoConfig).set({ 
       ...(ativa !== undefined && { ativa }),
       ...(prazo !== undefined && { prazo }),
-      ...(permitirSugestoes !== undefined && { permitirSugestoes }),
     });
 
     return NextResponse.json({ success: true });

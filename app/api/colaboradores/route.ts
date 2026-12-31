@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { isAuthError, requireAdmin } from '@/lib/auth';
 import { db, dbWrite } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
-import { and, eq, desc, sql } from 'drizzle-orm';
+import { and, eq, desc, sql, type SQL } from 'drizzle-orm';
+import { contaInativa } from '@/lib/acesso-conta-db';
 import bcrypt from 'bcryptjs';
 
 export const dynamic = 'force-dynamic';
@@ -53,6 +54,20 @@ export async function GET(request: Request) {
     const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '10')));
     const offset = (page - 1) * limit;
 
+    const filters: SQL[] = [];
+    if (emailSearch) filters.push(sql`LOWER(${colaboradoras.email}) = ${emailSearch}`);
+    if (statusSearch === 'inativas') {
+      const inativa = contaInativa();
+      if (inativa) filters.push(inativa);
+    } else if (statusSearch && statusSearch !== 'todas') {
+      filters.push(sql`LOWER(${colaboradoras.status}) = ${statusSearch}`);
+    }
+    if (search) {
+      const likePattern = `%${search}%`;
+      filters.push(sql`(lower(${colaboradoras.name}) LIKE ${likePattern} OR lower(${colaboradoras.email}) LIKE ${likePattern} OR lower(${colaboradoras.phone}) LIKE ${likePattern})`);
+    }
+    const where = and(...filters);
+
     let leitorasQuery = db
       .select({
         id: colaboradoras.id,
@@ -76,37 +91,15 @@ export async function GET(request: Request) {
         createdAt: colaboradoras.createdAt,
       })
       .from(colaboradoras)
-      .orderBy(desc(colaboradoras.createdAt));
-
-    if (emailSearch) {
-      leitorasQuery = leitorasQuery.where(sql`LOWER(${colaboradoras.email}) = ${emailSearch}`);
-    }
-
-    if (statusSearch && statusSearch !== 'todas') {
-      leitorasQuery = leitorasQuery.where(sql`LOWER(${colaboradoras.status}) = ${statusSearch}`);
-    }
-
-    if (search) {
-      const likePattern = `%${search}%`;
-      leitorasQuery = leitorasQuery.where(sql`(lower(${colaboradoras.name}) LIKE ${likePattern} OR lower(${colaboradoras.email}) LIKE ${likePattern} OR lower(${colaboradoras.phone}) LIKE ${likePattern})`);
-    }
+      .where(where)
+      .orderBy(desc(colaboradoras.createdAt))
+      .$dynamic();
 
     if (!emailSearch) {
       leitorasQuery = leitorasQuery.limit(limit).offset(offset);
     }
 
-    const countFilters: any[] = [];
-    if (emailSearch) countFilters.push(sql`LOWER(${colaboradoras.email}) = ${emailSearch}`);
-    if (statusSearch && statusSearch !== 'todas') countFilters.push(sql`LOWER(${colaboradoras.status}) = ${statusSearch}`);
-    if (search) {
-      const likePattern = `%${search}%`;
-      countFilters.push(sql`(lower(${colaboradoras.name}) LIKE ${likePattern} OR lower(${colaboradoras.email}) LIKE ${likePattern} OR lower(${colaboradoras.phone}) LIKE ${likePattern})`);
-    }
-
-    const countQuery = db.select({ count: sql<number>`cast(count(*) as integer)` }).from(colaboradoras);
-    if (countFilters.length) {
-      countQuery.where(and(...countFilters));
-    }
+    const countQuery = db.select({ count: sql<number>`cast(count(*) as integer)` }).from(colaboradoras).where(where);
 
     const [allLeitoras, countResult] = await Promise.all([
       leitorasQuery,

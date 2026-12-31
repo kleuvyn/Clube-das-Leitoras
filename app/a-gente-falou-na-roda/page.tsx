@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight, BookMarked, Feather, Star, Clock, MessageCircle,
@@ -11,6 +11,7 @@ import {
 import { toast } from 'sonner';
 import { normalizeDateValue } from '@/lib/utils';
 import { uploadFile } from '@/lib/upload-client';
+import { carregarEncontrosMissao, nomeEncontroMissao, type EncontroMissao } from '@/lib/missoes-encontros-client';
 
 const iconMap: Record<string, any> = {
   BookOpen, Coffee, Heart, Sparkles, Lightbulb,
@@ -36,6 +37,8 @@ export default function DicasPage() {
   const [dicas, setDicas] = useState<Dica[]>([]);
   const [loading, setLoading] = useState(true);
   const [categoriaAtiva, setCategoriaAtiva] = useState<string>('Todas');
+  const [categoriasPublicadas, setCategoriasPublicadas] = useState<Array<{ categoria: string | null; total: number }>>([]);
+  const ultimaBusca = useRef(0);
   const [busca, setBusca] = useState('');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, pages: 0, hasMore: false });
@@ -44,6 +47,8 @@ export default function DicasPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [publicando, setPublicando] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [encontrosMissao, setEncontrosMissao] = useState<EncontroMissao[]>([]);
+  const [encontroMissao, setEncontroMissao] = useState('');
   const [novoPost, setNovoPost] = useState({
     categoria: 'Resenha de Livro',
     titulo: '',
@@ -65,23 +70,40 @@ export default function DicasPage() {
   }, []);
 
   const carregarDicas = async (targetPage = page) => {
+    const buscaAtual = ++ultimaBusca.current;
     setLoading(true);
     try {
-      const res = await fetch(`/api/dicas?page=${targetPage}&limit=${limit}`, { cache: 'no-store' });
+      const params = new URLSearchParams({ page: String(targetPage), limit: String(limit) });
+      if (categoriaAtiva !== 'Todas') params.set('categoria', categoriaAtiva);
+      const res = await fetch(`/api/dicas?${params}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('Erro ao carregar publicações.');
       const data = await res.json();
+      if (buscaAtual !== ultimaBusca.current) return;
       setDicas(Array.isArray(data.data) ? data.data : []);
       setPagination(data.pagination || { total: 0, pages: 0, hasMore: false });
+      setCategoriasPublicadas(Array.isArray(data.categorias) ? data.categorias : []);
     } catch (err) {
-      console.error("Erro ao carregar blog:", err);
+      if (buscaAtual === ultimaBusca.current) {
+        console.error("Erro ao carregar blog:", err);
+        toast.error('Não foi possível carregar as publicações.');
+      }
     } finally {
-      setLoading(false);
+      if (buscaAtual === ultimaBusca.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     carregarDicas(page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  }, [page, categoriaAtiva]);
+
+  useEffect(() => {
+    if (!modalOpen || novoPost.categoria !== 'Pós-Roda' || !isLogged) return;
+    carregarEncontrosMissao().then((items) => setEncontrosMissao(items.filter((item) => item.naFila))).catch((error) => {
+      console.error('[missoes] Erro ao carregar encontros:', error);
+      toast.error('Não foi possível carregar os encontros para a missão.');
+    });
+  }, [modalOpen, novoPost.categoria, isLogged]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -124,6 +146,7 @@ export default function DicasPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Erro ao curtir');
+      window.dispatchEvent(new Event('missoes:atualizadas'));
       setDicas((prev) =>
         prev.map((d) =>
           d.id === dicaId ? { ...d, curtiu: data.curtiu, curtidas: data.curtidas } : d
@@ -153,6 +176,7 @@ export default function DicasPage() {
         body: JSON.stringify({
           ...novoPost,
           autoraNome: userName || undefined,
+          encontroMissao: novoPost.categoria === 'Pós-Roda' ? encontroMissao || undefined : undefined,
         }),
       });
       const data = await res.json();
@@ -161,7 +185,13 @@ export default function DicasPage() {
         return;
       }
       toast.success('Sua publicação entrou no blog!');
+      window.dispatchEvent(new Event('missoes:atualizadas'));
+      if (data.bonusMissao) {
+        toast.success(`+${data.bonusMissao} Páginas Literárias pela missão!`);
+      }
+      if (data.avisoMissao) toast.warning(data.avisoMissao);
       setModalOpen(false);
+      setEncontroMissao('');
       setNovoPost({
         categoria: 'Resenha de Livro',
         titulo: '',
@@ -178,12 +208,23 @@ export default function DicasPage() {
     }
   };
 
-  const categorias = ['Todas', ...Array.from(new Set(dicas.map((d) => d.categoria).filter(Boolean)))];
-  const contagemPorCategoria = dicas.reduce<Record<string, number>>((acc, d) => {
-    const cat = d.categoria || 'Outros';
-    acc[cat] = (acc[cat] || 0) + 1;
+  const contagemPorCategoria = categoriasPublicadas.reduce<Record<string, number>>((acc, item) => {
+    if (item.categoria) acc[item.categoria] = item.total;
     return acc;
   }, {});
+  const categorias = ['Todas', ...Array.from(new Set([
+    ...Object.keys(contagemPorCategoria),
+    'Leituras do Mês',
+    'Livros Favoritos',
+    'Resenha do Livro do Mês',
+    'Minha escolha na votação',
+    'Fui ao encontro',
+  ]))];
+
+  const selecionarCategoria = (categoria: string) => {
+    setPage(1);
+    setCategoriaAtiva(categoria);
+  };
 
   const termoBusca = busca.trim().toLowerCase();
   const postsFiltrados = dicas.filter((d) => {
@@ -312,7 +353,7 @@ export default function DicasPage() {
                 return (
                   <button
                     key={cat}
-                    onClick={() => setCategoriaAtiva(cat)}
+                    onClick={() => selecionarCategoria(cat)}
                     className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.16em] transition-all ${
                       ativa
                         ? 'bg-[#2E6F73] text-white shadow-sm'
@@ -483,9 +524,6 @@ export default function DicasPage() {
                                 <span className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center text-[#2E6F73] shadow-sm">
                                   <Icon size={22} />
                                 </span>
-                                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">
-                                  {item.categoria}
-                                </span>
                               </div>
                             )}
                           </Link>
@@ -590,30 +628,6 @@ export default function DicasPage() {
                   </div>
                 </div>
 
-                {/* Categorias com Contagem */}
-                <div className="bg-white rounded-3xl border border-[#2E6F73]/15 p-6 shadow-sm space-y-4">
-                  <h4 className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#2E6F73]">
-                    Assuntos do Blog
-                  </h4>
-                  <div className="space-y-1.5">
-                    {Object.entries(contagemPorCategoria).map(([cat, qtd]) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => setCategoriaAtiva(cat)}
-                        className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
-                          categoriaAtiva === cat
-                            ? 'bg-[#2E6F73] text-white'
-                            : 'bg-[#F2FAF9] text-[#122D34]/80 hover:bg-[#D5EFED]'
-                        }`}
-                      >
-                        <span>{cat}</span>
-                        <span className="opacity-70">{qtd}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
                 {/* Callout Escreva no Blog */}
                 <div className="bg-[#122D34] text-white rounded-3xl p-6 space-y-3 shadow-sm">
                   <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#86C7C6]">
@@ -710,16 +724,40 @@ export default function DicasPage() {
                   >
                     <option value="Resenha de Livro">Resenha de Livro</option>
                     <option value="Livro do Mês">Livro do Mês</option>
+                    <option value="Resenha do Livro do Mês">Resenha do Livro do Mês</option>
+                    <option value="Minha escolha na votação">Minha escolha na votação</option>
+                    <option value="Leituras do Mês">Leituras do Mês</option>
+                    <option value="Livros Favoritos">Livros Favoritos</option>
                     <option value="Dica de Leitura">Dica de Leitura</option>
                     <option value="Indicação">Indicação</option>
                     <option value="Reflexão">Reflexão</option>
                     <option value="Trechos Marcantes">Trechos Marcantes</option>
                     <option value="Pós-Roda">Pós-Roda</option>
+                    <option value="Fui ao encontro">Fui ao encontro</option>
                     <option value="Bastidores da Leitura">Bastidores da Leitura</option>
                     <option value="Clube & Afetos">Clube & Afetos</option>
+                    <option value="Autoras e Escritoras">Autoras e Escritoras</option>
+                    <option value="Poesia">Poesia</option>
+                    <option value="Clássicos">Clássicos</option>
+                    <option value="Literatura Brasileira">Literatura Brasileira</option>
+                    <option value="Fantasia e Ficção">Fantasia e Ficção</option>
+                    <option value="Romance">Romance</option>
+                    <option value="Suspense e Mistério">Suspense e Mistério</option>
+                    <option value="Não Ficção">Não Ficção</option>
                     <option value="Outros">Outros</option>
                   </select>
                 </div>
+
+                {novoPost.categoria === 'Pós-Roda' && (
+                  <div className="space-y-1">
+                    <label htmlFor="post-encontro-missao" className="text-[10px] font-bold uppercase tracking-widest text-[#2E6F73]">Vincular ao encontro (opcional)</label>
+                    <select id="post-encontro-missao" value={encontroMissao} onChange={(event) => setEncontroMissao(event.target.value)} className="w-full px-4 py-2.5 rounded-xl bg-[#F2FAF9] border border-[#2E6F73]/20 text-sm">
+                      <option value="">Não vincular encontro</option>
+                      {encontrosMissao.map((encontro) => <option key={encontro.chave} value={encontro.chave}>{nomeEncontroMissao(encontro)}</option>)}
+                    </select>
+                    <p className="text-xs text-[#122D34]/70">Para ganhar o bônus, escolha um encontro ao entrar na fila da roda e selecione o mesmo encontro aqui.</p>
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold uppercase tracking-widest text-[#2E6F73]">

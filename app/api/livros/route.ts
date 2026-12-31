@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db, dbWrite } from '@/lib/db';
-import { livros, votacoes, votacaoConfig } from '@/lib/db/schema';
+import { livros } from '@/lib/db/schema';
 import { eq, desc, and, sql, ne } from 'drizzle-orm';
-import { requireAdminOrColaboradora } from '@/lib/auth';
+import { isAuthError, requireAdminOrColaboradora } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,24 +58,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    await requireAdminOrColaboradora(request);
     const body = await request.json();
-    const { titulo, autor, sinopse, capaUrl, mes, ano, isVotacao, indicadoPor, voterKey } = body;
+    const { titulo, autor, sinopse, capaUrl, mes, ano, isVotacao, indicadoPor } = body;
 
     if (!titulo || !autor) {
       return NextResponse.json({ error: 'Título e autor são obrigatórios' }, { status: 400 });
-    }
-
-    
-    if (isVotacao && voterKey) {
-      const cfgRows = await db.select().from(votacaoConfig).orderBy(desc(votacaoConfig.createdAt)).limit(1);
-      const cfg = cfgRows[0] ?? null;
-      if (cfg && cfg.permitirSugestoes === 0) {
-        return NextResponse.json({ error: 'As indicações estão fechadas no momento.' }, { status: 403 });
-      }
-      const jaVotou = await db.select().from(votacoes).where(eq(votacoes.usuario_email, voterKey)).limit(1);
-      if (jaVotou.length > 0) {
-        return NextResponse.json({ error: 'Você já votou nesta rodada.' }, { status: 409 });
-      }
     }
 
     const [existing] = await db.select()
@@ -87,11 +75,6 @@ export async function POST(request: Request) {
       await dbWrite.update(livros)
         .set({ votos: sql`${livros.votos} + 1` })
         .where(eq(livros.id, existing.id));
-
-      
-      if (isVotacao && voterKey) {
-        await dbWrite.insert(votacoes).values({ livro_id: existing.id, usuario_email: voterKey });
-      }
 
       return NextResponse.json({ message: 'Voto computado!', livroId: existing.id, data: existing }, { status: 200 });
     }
@@ -114,13 +97,11 @@ export async function POST(request: Request) {
       tipo: isVotacao ? 'candidato' : 'clube',
     }).returning();
 
-    
-    if (isVotacao && voterKey) {
-      await dbWrite.insert(votacoes).values({ livro_id: inserted.id, usuario_email: voterKey });
-    }
-
     return NextResponse.json({ ...inserted, livroId: inserted.id }, { status: 201 });
   } catch (error) {
+    if (isAuthError(error)) {
+      return NextResponse.json({ error: 'Apenas a curadoria pode adicionar livros.' }, { status: error.status });
+    }
     console.error('Erro ao processar livro:', error);
     return NextResponse.json({ error: 'Erro ao processar livro' }, { status: 500 });
   }

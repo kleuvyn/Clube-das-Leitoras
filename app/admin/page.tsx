@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { contaInativa } from '@/lib/acesso-conta-db';
 import {
   encontros,
   colaboradoras,
@@ -34,7 +35,7 @@ export default async function DashboardPage() {
   const [
     encontrosRes,
     colabsRes,
-    saiuGrupoRes,
+    inativasRes,
     empreendedorasRes,
     livroDoMesRes,
     escritorasRes,
@@ -45,7 +46,7 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     db.select({ value: count() }).from(encontros),
     db.select({ value: count() }).from(colaboradoras),
-    db.select({ value: count() }).from(colaboradoras).where(eq(colaboradoras.status, 'saiu_grupo')),
+    db.select({ value: count() }).from(colaboradoras).where(contaInativa()),
     db.select({ value: count() }).from(empreendedoras),
     db.select({ value: count() }).from(livroDoMes),
     db.select({ value: count() }).from(escritoras),
@@ -57,8 +58,8 @@ export default async function DashboardPage() {
 
   const stats = {
     eventos: Number(encontrosRes[0]?.value || 0),
-    leitoras: Number(colabsRes[0]?.value || 0),
-    saiuGrupo: Number(saiuGrupoRes[0]?.value || 0),
+    leitoras: Number(colabsRes[0]?.value || 0) - Number(inativasRes[0]?.value || 0),
+    inativas: Number(inativasRes[0]?.value || 0),
     empreendedoras: Number(empreendedorasRes[0]?.value || 0),
     livroDoMes: Number(livroDoMesRes[0]?.value || 0),
     escritoras: Number(escritorasRes[0]?.value || 0),
@@ -115,7 +116,7 @@ export default async function DashboardPage() {
       accent: 'border-l-[#122D34]',
       icon: Users,
       href: '/admin/colaboradores',
-      desc: stats.saiuGrupo > 0 ? `${stats.saiuGrupo} saiu do grupo` : 'Acessos ativos',
+      desc: `Acessos ativos · ${stats.inativas} inativas`,
     },
     {
       label: 'Solicitações Pendentes',
@@ -167,6 +168,12 @@ export default async function DashboardPage() {
             className="px-4 py-2.5 rounded-full bg-[#2E6F73] text-white text-[11px] font-bold uppercase tracking-wider hover:bg-[#122D34] transition-colors"
           >
             Sincronizar WhatsApp
+          </Link>
+          <Link
+            href="/admin/colaboradores#inativas"
+            className="px-4 py-2.5 rounded-full bg-[#F2FAF9] border border-[#D5EFED] text-[#2E6F73] text-[11px] font-bold uppercase tracking-wider hover:bg-[#D5EFED] transition-colors"
+          >
+            Ver contas inativas
           </Link>
           <Link
             href="/paginas-literarias"

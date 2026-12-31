@@ -5,30 +5,42 @@ import { verifySessionToken } from '@/lib/session-token';
 import { db } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
 import { sql } from 'drizzle-orm';
+import { isAuthError, requireMember } from '@/lib/auth';
+import { registrarAtividades } from '@/lib/missoes-participacao';
+import { secaoMissao } from '@/lib/missoes-secoes';
+import { concederConchinhas } from '@/lib/conchinhas';
+import { contaPodeAcessar } from '@/lib/acesso-conta';
 
 function matchesRoute(pathname: string, route: string) {
   return pathname === route || pathname.startsWith(`${route}/`);
 }
 
-function isAdminAuthenticated(request: NextRequest): boolean {
+async function isAdminAuthenticated(request: NextRequest): Promise<boolean> {
   const adminToken = request.cookies.get('clube-admin-token')?.value;
   if (!adminToken) return false;
-  return verifySessionToken(adminToken)?.role === 'admin';
+  const session = verifySessionToken(adminToken);
+  if (session?.role !== 'admin') return false;
+  const [user] = await db.select({ role: colaboradoras.role, active: colaboradoras.active, status: colaboradoras.status })
+    .from(colaboradoras)
+    .where(sql`LOWER(${colaboradoras.email}) = LOWER(${session.email}) AND ${colaboradoras.id} = ${session.id}`)
+    .limit(1);
+  return Boolean(user && contaPodeAcessar(user) && user.role === 'admin');
 }
 
-async function isActiveSession(token?: string) {
+async function isActiveSession(token?: string, requireStaff = false) {
   const session = token ? verifySessionToken(token) : null;
   if (!session) return false;
 
   const [user] = await db
-    .select({ active: colaboradoras.active })
+    .select({ active: colaboradoras.active, role: colaboradoras.role, status: colaboradoras.status })
     .from(colaboradoras)
     .where(
       sql`LOWER(${colaboradoras.email}) = LOWER(${session.email}) AND ${colaboradoras.id} = ${session.id}`,
     )
     .limit(1);
 
-  return Boolean(user && user.active !== false);
+  return Boolean(user && contaPodeAcessar(user) &&
+    (!requireStaff || user.role === 'admin' || user.role === 'colaboradora'));
 }
 
 async function hasValidSession(request: NextRequest) {
@@ -41,8 +53,8 @@ const PRE_LAUNCH_ALLOWED_ROUTES = [
   '/login',
   '/admin/login',
   '/recuperar-senha',
-  '/nova-senha',
   '/api/auth',
+  '/api/cron/livro-do-mes',
 ];
 
 const PRE_LAUNCH_ALLOWED_ASSETS = [
@@ -58,7 +70,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (isSiteLockedForPublic()) {
-    const isAdmin = isAdminAuthenticated(request);
+    const isAdmin = await isAdminAuthenticated(request);
     const isAllowedRoute = PRE_LAUNCH_ALLOWED_ROUTES.some((route) =>
       matchesRoute(pathname, route)
     );
@@ -83,6 +95,33 @@ export async function proxy(request: NextRequest) {
           'Cache-Control': 'no-store',
         },
       });
+    }
+  }
+
+  if (matchesRoute(pathname, '/api/leitura')) {
+    return NextResponse.json({ error: 'Caderno de Leitura indisponível no momento.' }, { status: 404 });
+  }
+  if (matchesRoute(pathname, '/leitura') || matchesRoute(pathname, '/admin/leitura')) {
+    return NextResponse.redirect(new URL('/', request.url));
+  }
+
+  if (request.method === 'HEAD' && request.headers.get('X-Missao-Visita') === '1') {
+    const secao = secaoMissao(pathname);
+    if (!secao) return new NextResponse(null, { status: 404 });
+    try {
+      const member = await requireMember(request);
+      const premios = await registrarAtividades(member, [{ tipo: 'visita', referencia: secao }]);
+      const checkin = await concederConchinhas({
+        email: member.email, acao: 'login_diario', descricao: 'Check-in diário no Clube das Leitoras',
+      });
+      return new NextResponse(null, {
+        status: 204,
+        headers: { 'Cache-Control': 'no-store', 'X-Missoes-Concluidas': premios.length || checkin.awarded ? '1' : '0' },
+      });
+    } catch (error) {
+      if (isAuthError(error)) return new NextResponse(null, { status: 401 });
+      console.error('[missoes] Erro ao registrar visita:', error);
+      return new NextResponse(null, { status: 503 });
     }
   }
 
@@ -144,7 +183,7 @@ export async function proxy(request: NextRequest) {
     if (
       !session ||
       (session.role !== 'admin' && session.role !== 'colaboradora') ||
-      !(await isActiveSession(adminToken))
+      !(await isActiveSession(adminToken, true))
     ) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
@@ -166,7 +205,14 @@ export async function proxy(request: NextRequest) {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  if (
+    isAdminRoute || isConvidadaProtectedRoute || isConvidadaProtectedApiRoute ||
+    ['/login', '/recuperar-senha', '/nova-senha', '/paginas-literarias'].some((route) => matchesRoute(pathname, route))
+  ) {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  }
+  return response;
 }
 
 export const config = {

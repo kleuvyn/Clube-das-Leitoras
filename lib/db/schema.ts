@@ -186,7 +186,7 @@ export const votacaoConfig = sqliteTable('votacao_config', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
   ativa: integer('ativa', { mode: 'boolean' }).default(false),
   prazo: text('prazo'),
-  permitirSugestoes: integer('permitir_sugestoes', { mode: 'boolean' }).default(false),
+  permitirSugestoes: integer('permitir_sugestoes', { mode: 'boolean' }).default(true),
   createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
 });
 
@@ -352,6 +352,8 @@ export const comentarios = sqliteTable('comentarios', {
   autoraNome: text('autora_nome').notNull(),
   autoraEmail: text('autora_email'),
   texto: text('texto').notNull(),
+  fotoUrl: text('foto_url'),
+  deletedAt: integer('deleted_at', { mode: 'timestamp' }),
   likes: integer('likes').default(0).notNull(),
   replyToId: text('reply_to_id'),
   createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),

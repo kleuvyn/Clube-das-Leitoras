@@ -50,7 +50,7 @@ export default function AdminEventos() {
   const loadEventos = async (p = page) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/eventos?page=${p}&limit=${limit}`);
+      const res = await fetch(`/api/eventos?gestao=1&page=${p}&limit=${limit}`);
       if (!res.ok) throw new Error();
       const data = await res.json();
       setEventos(Array.isArray(data.data) ? data.data : []);

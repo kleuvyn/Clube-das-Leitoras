@@ -160,6 +160,7 @@ export default function UsuarioPage() {
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || 'Erro ao salvar foto');
+      window.dispatchEvent(new Event('missoes:atualizadas'));
       setUser({
         ...user,
         avatarUrl: url,

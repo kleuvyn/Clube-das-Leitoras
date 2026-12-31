@@ -1,85 +1,60 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen } from "lucide-react";
-import { ConchinhaIcon, SeloBadge } from "@/components/SeloBadge";
-
-interface WidgetState {
-  conchinhas: number;
-  seloCodigo: string;
-  seloNome: string;
-}
 
 export function ConchinhasWidget() {
   const pathname = usePathname();
   const [isLogged, setIsLogged] = useState(false);
-  const [data, setData] = useState<WidgetState | null>(null);
+  const [saldo, setSaldo] = useState<number | null>(null);
+  const [erro, setErro] = useState(false);
 
   useEffect(() => {
-    const getCookie = (name: string) => {
-      const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
-      return match ? decodeURIComponent(match[1]) : null;
-    };
-    const email = getCookie("clube-user-email");
-    setIsLogged(!!email);
-    if (!email) {
-      setData(null);
+    const logged = document.cookie.split(";").some((cookie) => cookie.trim().startsWith("clube-user-email="));
+    setIsLogged(logged);
+    if (!logged) {
+      setSaldo(null);
       return;
     }
 
-    let cancelado = false;
-    fetch("/api/paginasliterarias", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((res) => {
-        if (cancelado || !res?.meuPerfil) return;
-        setData({
-          conchinhas: res.meuPerfil.conchinhas ?? 0,
-          seloCodigo: res.meuPerfil.selo?.codigo || "pe-na-areia",
-          seloNome: res.meuPerfil.selo?.nome || "Pé na Areia",
-        });
-      })
-      .catch(() => {});
-
+    let active = true;
+    const carregar = async () => {
+      try {
+        const response = await fetch("/api/paginasliterarias/saldo", { cache: "no-store" });
+        if (!response.ok) throw new Error("Não foi possível carregar o saldo.");
+        const data = await response.json();
+        if (typeof data.saldo !== "number") throw new Error("Saldo inválido.");
+        if (active) {
+          setSaldo(data.saldo);
+          setErro(false);
+        }
+      } catch (error) {
+        console.error("[paginas] Erro ao carregar saldo:", error);
+        if (active) {
+          setSaldo(null);
+          setErro(true);
+        }
+      }
+    };
+    void carregar();
+    window.addEventListener("missoes:atualizadas", carregar);
+    window.addEventListener("focus", carregar);
     return () => {
-      cancelado = true;
+      active = false;
+      window.removeEventListener("missoes:atualizadas", carregar);
+      window.removeEventListener("focus", carregar);
     };
   }, [pathname]);
 
-  if (!isLogged || !data) return null;
-
+  if (!isLogged) return null;
+  const descricao = erro ? "Saldo indisponível. Abra Páginas Literárias para tentar novamente." : "Ver minhas Páginas Literárias";
   return (
-    <Link
-      href="/paginas-literarias"
-      title="Ver suas Conchinhas Literárias, Ranking e Regras"
-      className="group fixed bottom-5 right-5 z-40 flex items-center gap-3 rounded-2xl rounded-tr-none border-2 border-[#2E6F73]/30 bg-[#FFFDF8] px-4 py-3 shadow-[0_14px_34px_rgba(18,45,52,0.16)] transition-all hover:-translate-y-1 hover:border-[#2E6F73]"
-    >
-      {/* Dobra decorativa no canto superior direito */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-0.5 -right-0.5 h-4 w-4 bg-[#86C7C6] shadow-xs"
-        style={{ clipPath: "polygon(0 0, 0 100%, 100% 100%)" }}
-      />
-
-      {/* Ícone de página/livro */}
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D5EFED] text-[#2E6F73] border border-[#2E6F73]/15">
-        <BookOpen size={18} />
-      </div>
-
-      {/* Contador de Conchinhas na folha */}
-      <div className="pr-1 leading-tight space-y-1">
-        <span className="block text-[9px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">
-          Páginas Literárias
-        </span>
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-lg font-extrabold text-[#122D34] tabular-nums">
-            {data.conchinhas}
-            <ConchinhaIcon size={15} className="text-[#2E6F73]" />
-          </span>
-          <SeloBadge codigo={data.seloCodigo} nome={data.seloNome} size="sm" />
-        </div>
-      </div>
+    <Link href="/paginas-literarias" title={descricao} aria-label={descricao} className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-2 text-xs font-extrabold text-[#2E6F73] border border-[#2E6F73]/20 whitespace-nowrap">
+      <BookOpen size={15} aria-hidden="true" />
+      <span>{erro ? "—" : saldo ?? "..."}</span>
+      <span className="hidden sm:inline">Páginas</span>
     </Link>
   );
 }

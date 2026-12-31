@@ -1,6 +1,7 @@
 import { db } from './db';
 import { colaboradoras } from './db/schema';
 import { eq, and } from 'drizzle-orm';
+import type { EmailMessage } from './email-client';
 
 function getFromAddress() {
   const fromEnv = process.env.BREVO_FROM?.trim() ?? process.env.RESEND_FROM?.trim();
@@ -199,6 +200,32 @@ export function gerarHtmlNotificacao(params: {
 </html>`;
 }
 
+export function criarEmailNotificacao(params: {
+  secao: SecaoNotificacao;
+  email: string;
+  nome: string | null;
+  tituloConteudo: string;
+  descricaoConteudo?: string;
+}): EmailMessage {
+  const cfg = CONFIG[params.secao];
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://clubedasleitoras.com.br';
+  return {
+    from: getFromAddress(),
+    to: params.email,
+    subject: cfg.subject,
+    html: gerarHtmlNotificacao({
+      nomeDestinataria: (params.nome ?? 'Leitora').split(' ')[0],
+      cor: cfg.cor,
+      tituloSecao: cfg.titulo,
+      intro: cfg.intro,
+      tituloConteudo: params.tituloConteudo,
+      descricaoConteudo: params.descricaoConteudo ?? '',
+      urlDestino: `${siteUrl}${cfg.path}`,
+      siteUrl,
+    }),
+  };
+}
+
 /**
  * Envia email de notificação para todas as leitoras ativas
  * quando um novo conteúdo é publicado em uma seção.
@@ -216,10 +243,6 @@ export async function notificarLeitoras(params: {
     console.warn('[notificacao] BREVO_API_KEY não configurada. Notificações em massa não serão enviadas.');
     return;
   }
-  const cfg = CONFIG[secao];
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://clubedasleitoras.com.br';
-  const urlDestino = `${siteUrl}${cfg.path}`;
-
   try {
     const leitoras = await db
       .select({ email: colaboradoras.email, name: colaboradoras.name })
@@ -232,20 +255,8 @@ export async function notificarLeitoras(params: {
     }
 
     const effectiveFrom = getFromAddress();
-    const emails = leitoras.map((l) => ({
-      from: effectiveFrom,
-      to: l.email,
-      subject: cfg.subject,
-      html: gerarHtmlNotificacao({
-        nomeDestinataria: (l.name ?? 'Leitora').split(' ')[0],
-        cor: cfg.cor,
-        tituloSecao: cfg.titulo,
-        intro: cfg.intro,
-        tituloConteudo,
-        descricaoConteudo,
-        urlDestino,
-        siteUrl,
-      }),
+    const emails = leitoras.map((l) => criarEmailNotificacao({
+      secao, email: l.email, nome: l.name, tituloConteudo, descricaoConteudo,
     }));
 
     console.log(`[notificacao] Preparando envio de ${emails.length} emails para a seção '${secao}' (from: ${effectiveFrom}).`);

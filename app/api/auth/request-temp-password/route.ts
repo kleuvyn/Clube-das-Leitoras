@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { db, dbWrite, client } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
+import { contaPodeAcessar } from '@/lib/acesso-conta';
 import {
   generateUniqueTempPassword,
   getRecentPasswordHistory,
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
       message: 'Se o e-mail estiver registrado e ativo, você receberá instruções em breve.',
     };
 
-    if (!user || user.active === false) {
+    if (!user || !contaPodeAcessar(user)) {
       return NextResponse.json(genericResponse, { status: 200 });
     }
 

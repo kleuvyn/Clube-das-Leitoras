@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { colaboradoras, conchinhasExtrato, solicitacoes } from '@/lib/db/schema';
-import { desc, eq, isNotNull, sql } from 'drizzle-orm';
-import { requireAdmin, requireMember } from '@/lib/auth';
+import { and, desc, eq, gte, isNotNull, lt, not, sql } from 'drizzle-orm';
+import { contaInativa } from '@/lib/acesso-conta-db';
+import { periodoPaginas } from '@/lib/paginas-periodo';
+import { isAuthError, requireAdmin, requireMember } from '@/lib/auth';
 import {
   CONCHINHAS_REGRAS,
   CONCHINHAS_SELOS,
@@ -10,6 +12,8 @@ import {
   ensureConchinhasSchema,
   getProximoSelo,
   getSeloPorConchinhas,
+  getSaldoPaginas,
+  saldoPaginasSql,
 } from '@/lib/conchinhas';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +21,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     await ensureConchinhasSchema();
+    const { inicio, fim } = periodoPaginas();
+    const saldoAtual = saldoPaginasSql();
 
     const [rankingRows, solFotos] = await Promise.all([
       db
@@ -25,16 +31,16 @@ export async function GET(request: Request) {
           name: colaboradoras.name,
           email: colaboradoras.email,
           avatarUrl: colaboradoras.avatarUrl,
-          conchinhas: colaboradoras.conchinhas,
+          conchinhas: saldoAtual,
         })
         .from(colaboradoras)
-        .where(eq(colaboradoras.active, true))
+        .where(and(eq(colaboradoras.active, true), not(contaInativa())))
         .orderBy(
-          desc(colaboradoras.conchinhas),
+          desc(saldoAtual),
           sql`CASE WHEN ${colaboradoras.avatarUrl} IS NOT NULL AND ${colaboradoras.avatarUrl} != '' THEN 0 ELSE 1 END`,
-          colaboradoras.name
-        )
-        .limit(25),
+          colaboradoras.name,
+          colaboradoras.id
+        ),
       db
         .select({
           email: solicitacoes.email,
@@ -88,7 +94,7 @@ export async function GET(request: Request) {
     try {
       const member = await requireMember(request);
       isAdmin = member.role === 'admin';
-      const saldo = member.conchinhas ?? 0;
+      const saldo = await getSaldoPaginas(member.id);
       const extratoRows = await db
         .select({
           id: conchinhasExtrato.id,
@@ -98,7 +104,7 @@ export async function GET(request: Request) {
           createdAt: conchinhasExtrato.createdAt,
         })
         .from(conchinhasExtrato)
-        .where(eq(conchinhasExtrato.colaboradoraId, member.id))
+        .where(and(eq(conchinhasExtrato.colaboradoraId, member.id), gte(conchinhasExtrato.diaRef, inicio), lt(conchinhasExtrato.diaRef, fim)))
         .orderBy(desc(conchinhasExtrato.createdAt))
         .limit(30);
 
@@ -113,8 +119,8 @@ export async function GET(request: Request) {
         posicao: posIdx >= 0 ? posIdx + 1 : null,
         extrato: extratoRows,
       };
-    } catch {
-      meuPerfil = null;
+    } catch (error) {
+      if (!isAuthError(error)) throw error;
     }
 
     return NextResponse.json({
@@ -148,7 +154,7 @@ export async function POST(request: Request) {
     });
 
     if (!res.awarded) {
-      return NextResponse.json({ error: 'Usuária não encontrada.' }, { status: 404 });
+      return NextResponse.json({ error: 'Não foi possível aplicar o ajuste. Confira o saldo, a usuária e o início da temporada em 2027.' }, { status: 400 });
     }
 
     return NextResponse.json({ success: true, ...res });

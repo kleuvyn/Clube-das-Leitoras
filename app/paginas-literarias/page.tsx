@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, History, Sparkles, Trophy } from "lucide-react";
+import { Award, ChevronDown, ChevronUp, History, Sparkles, Trophy } from "lucide-react";
 import { AquaHeader } from "@/components/AquaHeader";
 import { ConchinhaIcon, SeloBadge } from "@/components/SeloBadge";
 import { normalizeDateValue } from "@/lib/utils";
+import MissaoColetiva from "./MissaoColetiva";
 
 interface Regra {
   acao: string;
@@ -57,11 +58,24 @@ const ACAO_LINKS: Record<string, { href: string; label: string }> = {
   curtida_blog: { href: "/a-gente-falou-na-roda", label: "Curtir no Blog" },
   curtida_comentario: { href: "/a-gente-falou-na-roda", label: "Ver discussões" },
   post_blog: { href: "/a-gente-falou-na-roda", label: "Escrever no Blog" },
+  missao_leituras_mes: { href: "/a-gente-falou-na-roda", label: "Compartilhar leitura" },
+  missao_livros_favoritos: { href: "/a-gente-falou-na-roda", label: "Compartilhar favorito" },
+  missao_visita_3: { href: "/", label: "Explorar o clube" },
+  missao_visita_5: { href: "/", label: "Explorar o clube" },
+  missao_comentario_dias: { href: "/a-gente-falou-na-roda", label: "Comentar no blog" },
+  missao_comentario_posts: { href: "/a-gente-falou-na-roda", label: "Ver publicações" },
+  missao_resposta: { href: "/a-gente-falou-na-roda", label: "Responder no blog" },
+  missao_explorar: { href: "/", label: "Explorar o clube" },
+  missao_coletiva: { href: "/paginas-literarias#missao-coletiva", label: "Ver missão da semana" },
+  missao_tres_semanas: { href: "/", label: "Participar" },
+  missao_anotacao_livro: { href: "/a-gente-falou-na-roda", label: "Escrever no blog" },
+  missao_resenha_livro: { href: "/a-gente-falou-na-roda", label: "Escrever resenha" },
+  missao_voto_comentario: { href: "/a-gente-falou-na-roda", label: "Comentar no blog" },
+  missao_roda_reflexao: { href: "/quero-falar-na-roda", label: "Entrar na fila" },
   votacao: { href: "/o-livro-deste-mes-sera", label: "Votar agora" },
   sorteio: { href: "/eu-vou-ganhar", label: "Participar" },
   roda_vozes: { href: "/quero-falar-na-roda", label: "Quero falar na roda" },
   roda_online_reflexao: { href: "/roda-on-line", label: "Ir para Roda On-line" },
-  leitura_reflexao: { href: "/leitura/lobos", label: "Abrir Caderno" },
   evento_rsvp: { href: "/eventos", label: "Ver Eventos" },
   perfil_foto: { href: "/meu-perfil", label: "Colocar foto" },
 };
@@ -70,6 +84,8 @@ export default function ConchinhasPage() {
   const [regras, setRegras] = useState<Regra[]>([]);
   const [selos, setSelos] = useState<Selo[]>([]);
   const [ranking, setRanking] = useState<RankingItem[]>([]);
+  const [mostrarRankingCompleto, setMostrarRankingCompleto] = useState(false);
+  const [mostrarTabelaPontos, setMostrarTabelaPontos] = useState(false);
   const [meuPerfil, setMeuPerfil] = useState<MeuPerfil | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -89,6 +105,8 @@ export default function ConchinhasPage() {
       }
     }
     carregar();
+    window.addEventListener('missoes:atualizadas', carregar);
+    return () => window.removeEventListener('missoes:atualizadas', carregar);
   }, []);
 
   const formatData = (val: string | number | Date | null) => {
@@ -120,11 +138,12 @@ export default function ConchinhasPage() {
         title="Páginas"
         highlight="Literárias"
         headingColor="#C88196"
-        description="Cada interação no site vale Páginas Literárias! Comentários, resenhas, votos e participação nas rodas somam pontos ao seu perfil. No final do ano, seu saldo acumulado mostra tudo o que você conquistou e sua participação na comunidade do Clube."
+        description="Cada interação no site vale Páginas Literárias! A contagem começa em 1º de janeiro de 2027 e recomeça a cada ano; o histórico anterior é preservado."
         meta="Interaja · Acumule · Conquiste selos"
       />
 
       <main className="w-full px-5 md:px-10 lg:px-14 space-y-10 relative z-10">
+        <MissaoColetiva />
         {/* PAINEL DE PONTUAÇÃO E EXPLICAÇÃO */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Saldo & Selo Atual */}
@@ -294,12 +313,28 @@ export default function ConchinhasPage() {
                 Como ganhar Páginas Literárias
               </h2>
             </div>
-            <span className="px-3.5 py-1.5 rounded-full bg-[#F7F1E6] text-[10px] font-bold uppercase tracking-[0.18em] text-[#2E6F73]">
-              Com limite diário anti-spam
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="px-3.5 py-1.5 rounded-full bg-[#F7F1E6] text-[10px] font-bold uppercase tracking-[0.18em] text-[#2E6F73]">
+                Com limite diário anti-spam
+              </span>
+              <button
+                type="button"
+                aria-expanded={mostrarTabelaPontos}
+                aria-controls="tabela-pontos"
+                onClick={() => setMostrarTabelaPontos((atual) => !atual)}
+                className="inline-flex items-center gap-2 rounded-full border border-[#2E6F73]/25 px-4 py-2 text-xs font-bold text-[#2E6F73] transition-colors hover:bg-[#D5EFED]"
+              >
+                {mostrarTabelaPontos ? "Minimizar tabela" : "Ver tabela de pontos"}
+                {mostrarTabelaPontos ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            id="tabela-pontos"
+            hidden={!mostrarTabelaPontos}
+            className={mostrarTabelaPontos ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" : "hidden"}
+          >
             {regras.map((regra) => {
               const link = ACAO_LINKS[regra.acao];
               return (
@@ -310,7 +345,7 @@ export default function ConchinhasPage() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="px-3 py-1 rounded-full bg-[#86C7C6] text-[#122D34] text-xs font-extrabold">
-                        +{regra.pontos} Páginas
+                        {regra.acao === "comentario" ? "+5 ou +10" : `+${regra.pontos}`} Páginas
                       </span>
                       <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#2E6F73]">
                         {regra.limiteTexto}
@@ -347,7 +382,7 @@ export default function ConchinhasPage() {
                 <h2 className="text-xl font-extrabold text-[#C88196]">Ranking das Leitoras</h2>
               </div>
               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2E6F73]">
-                Top {ranking.length}
+                {mostrarRankingCompleto && ranking.length > 7 ? `${ranking.length} leitoras` : `Top ${Math.min(ranking.length, 7)}`}
               </span>
             </div>
 
@@ -356,8 +391,8 @@ export default function ConchinhasPage() {
                 Nenhuma pontuação registrada ainda. Comece interagindo pelo site!
               </p>
             ) : (
-              <div className="space-y-2.5">
-                {ranking.map((item) => (
+              <div id="ranking-leitoras-lista" className="space-y-2.5">
+                {(mostrarRankingCompleto ? ranking : ranking.slice(0, 7)).map((item) => (
                   <div
                     key={item.id}
                     className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border ${
@@ -402,6 +437,17 @@ export default function ConchinhasPage() {
                   </div>
                 ))}
               </div>
+            )}
+            {ranking.length > 7 && (
+              <button
+                type="button"
+                aria-controls="ranking-leitoras-lista"
+                aria-expanded={mostrarRankingCompleto}
+                onClick={() => setMostrarRankingCompleto((atual) => !atual)}
+                className="w-full rounded-full border border-[#2E6F73]/25 px-5 py-3 text-xs font-bold text-[#2E6F73] hover:bg-[#D5EFED] transition-colors"
+              >
+                {mostrarRankingCompleto ? "Mostrar menos" : "Ver ranking completo"}
+              </button>
             )}
           </div>
 

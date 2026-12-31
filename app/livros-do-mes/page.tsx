@@ -1,15 +1,17 @@
-import { PenTool } from "lucide-react";
 import { db } from '@/lib/db';
 import { livroDoMes as livroDoMesTable } from '@/lib/db/schema';
 import { desc } from 'drizzle-orm';
-import { unstable_cache } from 'next/cache';
 import CalendarioClient, { type RodaLiteraria } from './CalendarioClient';
 import { AquaHeader } from '@/components/AquaHeader';
+import { pageMetadata } from '@/lib/seo';
+import { diaBrasilia } from '@/lib/paginas-periodo';
 
-export const dynamic = 'force-static';
-export const revalidate = 300;
-
-const marromPapel = "#8C7A66";
+export const dynamic = 'force-dynamic';
+export const metadata = pageMetadata(
+  'Livros do mês',
+  'Conheça as leituras escolhidas pelo Clube das Leitoras e explore nosso calendário literário.',
+  '/livros-do-mes',
+);
 
 const MESES_NUM: Record<string, number> = {
   janeiro: 1, fevereiro: 2, março: 3, abril: 4,
@@ -53,16 +55,14 @@ async function getLivrosDoMes(): Promise<RodaLiteraria[]> {
 }
 
 export default async function CalendarioJornal() {
-  const anoAtual = new Date().getFullYear();
-  const mesAtual = new Date().getMonth() + 1;
+  const [anoAtual, mesAtual] = diaBrasilia().split('-').map(Number);
 
   const livros = await getLivrosDoMes();
 
   // Determina o livro ativo (mês atual ou mais recente)
-  const mesAtualNome = new Date().toLocaleString('pt-BR', { month: 'long' });
   const doAnoAtual = livros.filter(r => r.ano === anoAtual).sort((a, b) => mesNum(a) - mesNum(b));
   let ativoInicial: RodaLiteraria | null =
-    doAnoAtual.find(r => r.mes?.toLowerCase() === mesAtualNome.toLowerCase()) || null;
+    doAnoAtual.find(r => mesNum(r) === mesAtual) || null;
 
   if (!ativoInicial) {
     if (doAnoAtual.length > 0) {
@@ -72,8 +72,6 @@ export default async function CalendarioJornal() {
       ativoInicial = livros[0] || null;
     }
   }
-
-  const anos = [...new Set(livros.map(r => r.ano ?? anoAtual))];
 
   return (
     <div
@@ -91,7 +89,8 @@ export default async function CalendarioJornal() {
       <CalendarioClient
         livros={livros}
         ativoInicial={ativoInicial}
-        anosInicial={anos}
+        anoAtual={anoAtual}
+        mesAtual={mesAtual}
       />
     </div>
   );

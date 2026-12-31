@@ -3,7 +3,7 @@ export const LAUNCH_AT_ISO = '2027-01-01T00:00:00-03:00';
 export const LAUNCH_AT_MS = new Date(LAUNCH_AT_ISO).getTime();
 
 /** Quando `true`, força modo manutenção mesmo após a data de lançamento. */
-export const MAINTENANCE_MODE = true;
+export const MAINTENANCE_MODE = false;
 
 export function isSiteLockedForPublic(nowMs = Date.now()): boolean {
   if (MAINTENANCE_MODE) return true;
@@ -207,7 +207,7 @@ export function buildMaintenanceHtml(siteUrl?: string) {
             </svg>
           </div>
           <p class="eyebrow">Um novo capítulo está chegando</p>
-          <h1 id="maintenance-title">Voltamos em <span>janeiro.</span></h1>
+          <h1 id="maintenance-title">Voltamos em <span>2027.</span></h1>
           <p class="message">Estamos preparando um cantinho especial para nossas próximas leituras, encontros e boas conversas.</p>
           <p class="date"><time datetime="2027-01-01T00:00:00-03:00">1º de janeiro de 2027</time> · 00h</p>
         </section>

@@ -12,24 +12,14 @@ const withPWA = nextPWA({
   },
   runtimeCaching: [
     {
-      urlPattern: /\/api\/colaboradores\/?(?:\?.*)?$/,
+      urlPattern: /\/(?:admin|meu-perfil|carteirinha)(?:\/|\?|$)/,
       handler: 'NetworkOnly',
+      options: {},
     },
-    // API routes: tentar a rede primeiro, fallback no cache
     {
       urlPattern: /\/api\/.*$/,
-      handler: 'NetworkFirst',
-      options: {
-        cacheName: 'api-cache',
-        networkTimeoutSeconds: 10,
-        expiration: {
-          maxEntries: 50,
-          maxAgeSeconds: 5 * 60, // 5 minutos
-        },
-        cacheableResponse: {
-          statuses: [0, 200],
-        },
-      },
+      handler: 'NetworkOnly',
+      options: {},
     },
     // Imagens estáticas e de conteúdo: stale-while-revalidate
     {
@@ -53,6 +43,17 @@ const withPWA = nextPWA({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async headers() {
+    return [{
+      source: '/:path*',
+      headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+      ],
+    }];
+  },
   typescript: {
     ignoreBuildErrors: true,
   },

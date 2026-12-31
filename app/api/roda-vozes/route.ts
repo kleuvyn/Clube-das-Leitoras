@@ -1,73 +1,29 @@
 import { NextResponse } from 'next/server';
-import { db, dbWrite, client } from '@/lib/db';
+import { db, dbWrite, writeClient } from '@/lib/db';
 import { rodaVozes, participantesRodaVozes } from '@/lib/db/schema';
-import { eq, desc } from 'drizzle-orm';
-import { requireAdmin, requireMember } from '@/lib/auth';
-import { normalizeDateValue } from '@/lib/utils';
+import { eq, sql } from 'drizzle-orm';
+import { isAuthError, requireAdmin, requireMember } from '@/lib/auth';
 import { concederConchinhas } from '@/lib/conchinhas';
+import { ensureMissoesSchema } from '@/lib/missoes-participacao';
+import { encontroExisteTx, encontroNoMesAtualTx, interpretarEncontro, registrarFilaEncontroTx } from '@/lib/missoes-roda';
 
 export const dynamic = 'force-dynamic';
 
-function getMonthKeyBrasilia(date: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Sao_Paulo',
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(date);
-  const year = parts.find((p) => p.type === 'year')?.value ?? String(date.getFullYear());
-  const month = parts.find((p) => p.type === 'month')?.value ?? String(date.getMonth() + 1).padStart(2, '0');
-  return `${year}-${month}`;
-}
-
-async function getOrRotateMonthlyRoda() {
-  const currentMonthKey = getMonthKeyBrasilia();
-  const expectedSessionId = `roda-${currentMonthKey}`;
-
-  const ultimaRoda = await db
-    .select()
-    .from(rodaVozes)
-    .orderBy(desc(rodaVozes.createdAt))
-    .limit(1);
-
-  let roda = ultimaRoda[0];
-
-  const isSameMonth = Boolean(
-    roda &&
-      (roda.sessionId === expectedSessionId ||
-        (roda.createdAt && getMonthKeyBrasilia(normalizeDateValue(roda.createdAt)) === currentMonthKey))
-  );
-
-  if (!roda || !isSameMonth) {
-    // Virada de mês: limpa o histórico de participantes da roda anterior
-    await dbWrite.delete(participantesRodaVozes);
-
-    const existingCurrent = await db
-      .select()
-      .from(rodaVozes)
-      .where(eq(rodaVozes.sessionId, expectedSessionId))
-      .limit(1);
-
-    if (existingCurrent[0]) {
-      roda = existingCurrent[0];
-    } else {
-      const insert = await dbWrite
-        .insert(rodaVozes)
-        .values({
-          sessionId: expectedSessionId,
-          titulo: `Roda de Vozes · ${currentMonthKey}`,
-          status: 'ativa',
-        })
-        .returning();
-      roda = insert[0];
-    }
-  }
-
-  return roda;
+async function getOrCreateRoda(encontro: { tipo: string; id: string }) {
+  const sessionId = `encontro:${encontro.tipo}:${encontro.id}`;
+  return dbWrite.transaction(async (tx) => {
+    if (!(await encontroNoMesAtualTx(tx, encontro))) return null;
+    await tx.insert(rodaVozes).values({ sessionId, titulo: 'Roda de Vozes', status: 'ativa' })
+      .onConflictDoNothing({ target: rodaVozes.sessionId });
+    const [roda] = await tx.select().from(rodaVozes).where(eq(rodaVozes.sessionId, sessionId)).limit(1);
+    if (!roda) throw new Error('Não foi possível criar a fila do encontro.');
+    return roda;
+  });
 }
 
 async function ensureRodaVozesSchema() {
   try {
-    await client.execute(
+    await writeClient.execute(
       `CREATE TABLE IF NOT EXISTS roda_vozes (
         id text PRIMARY KEY,
         session_id text NOT NULL UNIQUE,
@@ -77,7 +33,7 @@ async function ensureRodaVozesSchema() {
         updated_at integer DEFAULT (strftime('%s','now'))
       )`
     );
-    await client.execute(
+    await writeClient.execute(
       `CREATE TABLE IF NOT EXISTS participantes_roda_vozes (
         id text PRIMARY KEY,
         roda_id text NOT NULL REFERENCES roda_vozes(id) ON DELETE CASCADE,
@@ -87,6 +43,12 @@ async function ensureRodaVozesSchema() {
         tempo_utilizado integer DEFAULT 0,
         minutos_adicionais_usados integer DEFAULT 0,
         created_at integer DEFAULT (strftime('%s','now'))
+      )`
+    );
+    await writeClient.execute(
+      `CREATE TABLE IF NOT EXISTS roda_vozes_ausencias (
+        id text PRIMARY KEY, roda_id text NOT NULL, nome text NOT NULL,
+        created_at integer NOT NULL
       )`
     );
   } catch (error: any) {
@@ -99,15 +61,17 @@ async function ensureRodaVozesSchema() {
  * GET /api/roda-vozes
  * Retorna todos os participantes da roda de vozes ativa
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await ensureRodaVozesSchema();
-
-    const roda = await getOrRotateMonthlyRoda();
+    const encontro = interpretarEncontro(new URL(request.url).searchParams.get('encontro'));
+    if (!encontro) return NextResponse.json({ error: 'Selecione um encontro.' }, { status: 400 });
+    const roda = await getOrCreateRoda(encontro);
+    if (!roda) return NextResponse.json({ error: 'A fila fica disponível no mês do encontro, a partir de 2027.' }, { status: 404 });
 
     let isAdmin = false;
     try {
-      await requireAdmin();
+      await requireAdmin(request);
       isAdmin = true;
     } catch {
       isAdmin = false;
@@ -118,11 +82,17 @@ export async function GET() {
       .from(participantesRodaVozes)
       .where(eq(participantesRodaVozes.rodaId, roda.id))
       .orderBy(participantesRodaVozes.ordem);
+    const ausentes = isAdmin
+      ? await dbWrite.all<{ id: string; nome: string }>(sql`
+        SELECT id, nome FROM roda_vozes_ausencias WHERE roda_id = ${roda.id} ORDER BY created_at
+      `)
+      : [];
 
     return NextResponse.json({
       success: true,
       isAdmin,
       roda,
+      ausentes,
       participantes: participantes.map((p) => ({
         id: p.id,
         nome: p.nome,
@@ -159,7 +129,23 @@ export async function POST(request: Request) {
       );
     }
 
-    const roda = await getOrRotateMonthlyRoda();
+    let member: Awaited<ReturnType<typeof requireMember>> | null = null;
+    try {
+      member = await requireMember(request);
+    } catch (error) {
+      if (!isAuthError(error)) throw error;
+    }
+    const encontro = interpretarEncontro(body.encontro);
+    if (!encontro) {
+      return NextResponse.json({ success: false, error: 'Selecione o encontro para entrar na fila.' }, { status: 400 });
+    }
+    if (encontro && !member) {
+      return NextResponse.json({ success: false, error: 'Entre na sua conta para vincular uma missão.' }, { status: 401 });
+    }
+    if (member) await ensureMissoesSchema();
+
+    const roda = await getOrCreateRoda(encontro);
+    if (!roda) return NextResponse.json({ success: false, error: 'A fila fica disponível no mês do encontro, a partir de 2027.' }, { status: 404 });
 
     if (roda.status !== 'ativa') {
       return NextResponse.json(
@@ -175,11 +161,26 @@ export async function POST(request: Request) {
       .where(eq(participantesRodaVozes.rodaId, roda.id));
 
     const nomeNormalizado = nome.trim().toLowerCase();
-    const jaInscrito = existingList.some(
+    const jaInscrito = existingList.find(
       (p) => (p.nome || '').trim().toLowerCase() === nomeNormalizado
     );
 
     if (jaInscrito) {
+      if (member && encontro) {
+        const resultado = await dbWrite.transaction(async (tx) => {
+          const vinculo = await tx.all<{ colaboradora_id: string }>(sql`
+            SELECT colaboradora_id FROM missoes_roda_participantes WHERE participante_id = ${jaInscrito.id}
+          `);
+          if (vinculo[0]?.colaboradora_id !== member.id) return 'sem-vinculo';
+          if (!(await encontroExisteTx(tx, encontro))) return 'encontro-invalido';
+          await registrarFilaEncontroTx(tx, member, encontro, jaInscrito.id, jaInscrito.nome);
+          return 'ok';
+        });
+        if (resultado === 'ok') return NextResponse.json({ success: true, participante: jaInscrito, jaInscrita: true });
+        if (resultado === 'encontro-invalido') {
+          return NextResponse.json({ success: false, error: 'Encontro não encontrado.' }, { status: 404 });
+        }
+      }
       return NextResponse.json(
         {
           success: false,
@@ -189,7 +190,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const ordem = existingList.length + 1;
+    const ordem = existingList.reduce((maior, item) => Math.max(maior, item.ordem), 0) + 1;
 
     // Adicionar participante
     const novoParticipante = {
@@ -201,24 +202,40 @@ export async function POST(request: Request) {
       minutosAdicionaisUsados: 0,
     };
 
-    const result = await db
-      .insert(participantesRodaVozes)
-      .values(novoParticipante)
-      .returning();
-
-    const participante = result[0];
-
-    try {
-      const member = await requireMember(request);
-      if (member?.email) {
-        await concederConchinhas({
-          email: member.email,
-          acao: 'roda_vozes',
-          descricao: 'Participação na roda',
-        });
+    const resultado = await dbWrite.transaction(async (tx) => {
+      if (encontro && !(await encontroExisteTx(tx, encontro))) return null;
+      const duplicada = await tx.all(sql`
+        SELECT p.id FROM participantes_roda_vozes p
+        LEFT JOIN missoes_roda_participantes m ON m.participante_id = p.id
+        WHERE p.roda_id = ${roda.id} AND
+          (LOWER(TRIM(p.nome)) = ${nomeNormalizado} OR m.colaboradora_id = ${member?.id ?? ''})
+        LIMIT 1
+      `);
+      if (duplicada.length) return 'duplicada' as const;
+      const [participante] = await tx.insert(participantesRodaVozes).values(novoParticipante).returning();
+      if (member) {
+        await tx.run(sql`
+          INSERT INTO missoes_roda_participantes (participante_id, colaboradora_id)
+          VALUES (${participante.id}, ${member.id})
+        `);
+        if (encontro) await registrarFilaEncontroTx(tx, member, encontro, participante.id, participante.nome);
       }
-    } catch {
-      // Usuária não autenticada por cookie não recebe conchinhas
+      return participante;
+    });
+    if (!resultado) {
+      return NextResponse.json({ success: false, error: 'Encontro não encontrado.' }, { status: 404 });
+    }
+    if (resultado === 'duplicada') {
+      return NextResponse.json({ success: false, error: 'Você ou este nome já está na fila deste encontro.' }, { status: 409 });
+    }
+    const participante = resultado;
+
+    if (member) {
+      await concederConchinhas({
+        email: member.email,
+        acao: 'roda_vozes',
+        descricao: 'Participação na roda',
+      });
     }
 
     return NextResponse.json({
@@ -265,7 +282,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const updated = await db
+    const updated = await dbWrite
       .update(rodaVozes)
       .set({ status: normalizedStatus, updatedAt: new Date() })
       .where(eq(rodaVozes.id, id))
@@ -302,6 +319,32 @@ export async function DELETE(request: Request) {
     const body = await request.json();
     const { id } = body;
 
+    if (body.participanteId) {
+      if (typeof body.participanteId !== 'string') return NextResponse.json({ error: 'Participante inválida.' }, { status: 400 });
+      await ensureMissoesSchema();
+      const resultado = await dbWrite.transaction(async (tx) => {
+        const confirmada = await tx.all(sql`
+          SELECT 1 FROM missoes_roda_fila WHERE participante_id = ${body.participanteId} AND confirmada = 1
+        `);
+        if (confirmada.length) return 'confirmada';
+        const [removida] = await tx.delete(participantesRodaVozes)
+          .where(eq(participantesRodaVozes.id, body.participanteId)).returning({
+            id: participantesRodaVozes.id, nome: participantesRodaVozes.nome, rodaId: participantesRodaVozes.rodaId,
+          });
+        if (!removida) return 'ausente';
+        await tx.run(sql`
+          INSERT INTO roda_vozes_ausencias (id, roda_id, nome, created_at)
+          VALUES (${crypto.randomUUID()}, ${removida.rodaId}, ${removida.nome}, ${Math.floor(Date.now() / 1000)})
+        `);
+        await tx.run(sql`DELETE FROM missoes_roda_fila WHERE participante_id = ${body.participanteId}`);
+        await tx.run(sql`DELETE FROM missoes_roda_participantes WHERE participante_id = ${body.participanteId}`);
+        return 'ok';
+      });
+      if (resultado === 'confirmada') return NextResponse.json({ error: 'A participação já foi confirmada e não pode ser marcada como ausência.' }, { status: 409 });
+      if (resultado === 'ausente') return NextResponse.json({ error: 'Participante não encontrada.' }, { status: 404 });
+      return NextResponse.json({ success: true });
+    }
+
     if (!id || typeof id !== 'string') {
       return NextResponse.json(
         { success: false, error: 'ID da roda é obrigatório' },
@@ -322,12 +365,12 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const participantes = await db
+    const participantes = await dbWrite
       .delete(participantesRodaVozes)
       .where(eq(participantesRodaVozes.rodaId, id))
       .returning({ id: participantesRodaVozes.id });
 
-    const updated = await db
+    const updated = await dbWrite
       .update(rodaVozes)
       .set({ status: 'ativa', updatedAt: new Date() })
       .where(eq(rodaVozes.id, id))

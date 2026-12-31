@@ -2,16 +2,20 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { MessageCircle, Send, Loader2, Edit3, X, Heart, Book } from 'lucide-react';
+import { MessageCircle, Send, Loader2, Edit3, X, Heart, Book, ImagePlus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { normalizeDateValue } from '@/lib/utils';
+import { uploadFile } from '@/lib/upload-client';
 
 interface Comentario {
   id: string;
   autoraNome: string;
   autoraEmail?: string | null;
   texto: string;
+  fotoUrl?: string | null;
+  deletedAt?: string | number | null;
   likes?: number;
+  curtiu?: boolean;
   replyToId?: string | null;
   createdAt: string | number | Date;
 }
@@ -32,15 +36,16 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
   const [isNavigating, setIsNavigating] = useState(false);
   const [nome, setNome] = useState('');
   const [texto, setTexto] = useState('');
+  const [fotoFile, setFotoFile] = useState<File | null>(null);
+  const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const [replyToCommentId, setReplyToCommentId] = useState<string | null>(null);
   const [replyTexto, setReplyTexto] = useState('');
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userName, setUserName] = useState<string | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [savingLike, setSavingLike] = useState<string | null>(null);
-  const [likedCommentIds, setLikedCommentIds] = useState<Set<string>>(new Set());
 
   const primaryColor = isStandalone ? '#000000' : '#2C3E50';
   const primaryFaded = isStandalone ? 'rgba(0,0,0,0.7)' : 'rgba(44,62,80,0.7)';
@@ -49,7 +54,7 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
   const carregar = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/comentarios?resenhaId=${resenhaId}`);
+      const res = await fetch(`/api/comentarios?resenhaId=${resenhaId}`, { cache: 'no-store' });
       const data = await res.json();
       setComentarios(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -67,26 +72,8 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
     };
 
     setUserEmail(getCookie('clube-user-email'));
-    setUserName(getCookie('clube-user-name'));
 
-    try {
-      const stored = window.localStorage.getItem('likedComentarios');
-      if (stored) {
-        const ids = JSON.parse(stored) as string[];
-        setLikedCommentIds(new Set(Array.isArray(ids) ? ids : []));
-      }
-    } catch {
-      setLikedCommentIds(new Set());
-    }
   }, []);
-
-  const persistLikedComments = (ids: Set<string>) => {
-    try {
-      window.localStorage.setItem('likedComentarios', JSON.stringify(Array.from(ids)));
-    } catch {
-      // ignore
-    }
-  };
 
   const curtirComentario = async (comentarioId: string) => {
     setSavingLike(comentarioId);
@@ -100,13 +87,7 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
       if (!res.ok) {
         toast.error(data.error || 'Erro ao curtir o comentário.');
       } else {
-        setComentarios((prev) => prev.map((c) => c.id === comentarioId ? { ...c, likes: data.likes ?? (c.likes || 0) + 1 } : c));
-        setLikedCommentIds((prev) => {
-          const next = new Set(prev);
-          next.add(comentarioId);
-          persistLikedComments(next);
-          return next;
-        });
+        setComentarios((prev) => prev.map((c) => c.id === comentarioId ? { ...c, likes: data.likes, curtiu: data.curtiu } : c));
       }
     } catch (err) {
       toast.error('Erro de conexão.');
@@ -125,33 +106,64 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abertoProp]);
 
+  const handleSelectFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Imagem muito grande. Use uma imagem com menos de 10 MB.');
+      e.target.value = '';
+      return;
+    }
+    if (fotoPreview) URL.revokeObjectURL(fotoPreview);
+    setFotoFile(file);
+    setFotoPreview(URL.createObjectURL(file));
+    e.target.value = '';
+  };
+
+  const limparFoto = () => {
+    if (fotoPreview) URL.revokeObjectURL(fotoPreview);
+    setFotoFile(null);
+    setFotoPreview(null);
+  };
+
   const enviar = async () => {
-    if (!nome.trim() || !texto.trim()) return toast.error('Preencha seu nome e seu comentário.');
+    if (!nome.trim() || (!texto.trim() && !fotoFile)) {
+      return toast.error('Preencha seu nome e seu comentário (ou adicione uma foto).');
+    }
     setEnviando(true);
     try {
+      let fotoUrl: string | null = null;
+      if (fotoFile) {
+        fotoUrl = await uploadFile(fotoFile);
+      }
       const res = await fetch('/api/comentarios', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resenhaId, autoraNome: nome.trim(), autoraEmail: userEmail, texto: texto.trim() }),
+        body: JSON.stringify({
+          resenhaId,
+          autoraNome: nome.trim(),
+          autoraEmail: userEmail,
+          texto: texto.trim(),
+          fotoUrl,
+        }),
       });
       const data = await res.json();
       if (!res.ok) toast.error(data.error || 'Erro ao enviar.');
       else {
         toast.success('Comentário publicado!');
         setTexto('');
+        limparFoto();
         carregar();
       }
-    } catch (err) {
-      toast.error('Erro de conexão.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro de conexão.');
     } finally {
       setEnviando(false);
     }
   };
 
   const canEditComment = (comentario: Comentario) => {
-    const emailMatch = comentario.autoraEmail && userEmail && comentario.autoraEmail.trim().toLowerCase() === userEmail.trim().toLowerCase();
-    const nameMatch = !comentario.autoraEmail && userName && comentario.autoraNome.trim().toLowerCase() === userName.trim().toLowerCase();
-    return Boolean(emailMatch || nameMatch);
+    return Boolean(!comentario.deletedAt && comentario.autoraEmail && userEmail && comentario.autoraEmail.trim().toLowerCase() === userEmail.trim().toLowerCase());
   };
 
   const startEditing = (comentario: Comentario) => {
@@ -229,6 +241,36 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
     }
   };
 
+  const removeComment = async (id: string) => {
+    if (!window.confirm('Apagar seu comentário? As respostas serão preservadas.')) return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/comentarios?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao apagar comentário.');
+      setComentarios((prev) => prev.map((c) => c.id === id
+        ? { ...c, autoraNome: 'Comentário removido', autoraEmail: null, texto: '', fotoUrl: null, deletedAt: new Date().toISOString() }
+        : c));
+      cancelEditing();
+      toast.success('Comentário apagado.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Erro ao apagar comentário.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const commentActions = (c: Comentario) => canEditComment(c) && (
+    <>
+      <button type="button" onClick={() => startEditing(c)} className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest" style={{ color: primaryColor }}>
+        <Edit3 size={12} /> Editar
+      </button>
+      <button type="button" onClick={() => removeComment(c.id)} disabled={deletingId === c.id} className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest disabled:opacity-40" style={{ color: primaryColor }}>
+        <Trash2 size={12} /> Apagar
+      </button>
+    </>
+  );
+
   return (
     <div className={`border-t border-black/5 pt-10 mt-10 ${isStandalone ? 'text-black' : ''}`} id={`comentarios-${resenhaId}`} style={{ color: primaryColor }}>
       <div className="flex items-center gap-4 w-full text-left group" style={{ color: primaryColor }}>
@@ -274,16 +316,7 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
                         <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: primaryColor }}>{c.autoraNome}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        {canEditComment(c) && (
-                          <button
-                            type="button"
-                            onClick={() => startEditing(c)}
-                            className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-[#2C3E50] opacity-70 hover:opacity-100"
-                            style={{ color: primaryColor }}
-                          >
-                            <Edit3 size={12} /> Editar
-                          </button>
-                        )}
+                        {commentActions(c)}
                         <span className="text-[9px] opacity-30" style={{ color: primaryColor }}>
                           {normalizeDateValue(c.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                         </span>
@@ -298,53 +331,64 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
                           className="w-full p-4 bg-white rounded-2xl border border-black/10 text-sm outline-none resize-none"
                         />
                         <div className="flex flex-wrap gap-3">
-                          <button
+                          {!c.deletedAt && <button
                             type="button"
                             onClick={() => saveEdit(c.id)}
                             disabled={savingEdit}
                             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#2C3E50] text-white text-[10px] font-bold uppercase tracking-[0.2em] disabled:opacity-40"
                           >
                             {savingEdit ? 'Salvando...' : 'Salvar'}
-                          </button>
-                          <button
+                          </button>}
+                          {!c.deletedAt && <button
                             type="button"
                             onClick={cancelEditing}
                             className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-black/10 text-[10px] font-bold uppercase tracking-[0.2em]"
                           >
                             <X size={12} /> Cancelar
-                          </button>
+                          </button>}
                         </div>
                       </div>
                     ) : (
                       <>
-                        <p
-                          className="text-sm italic leading-relaxed"
-                          style={isExpanded ? {
-                            color: primaryFaded,
-                            textAlign: 'justify',
-                          } : {
-                            color: primaryFaded,
-                            textAlign: 'justify',
-                            overflow: 'hidden',
-                            display: '-webkit-box',
-                            WebkitBoxOrient: 'vertical',
-                            WebkitLineClamp: 4,
-                          }}
-                        >
-                          &quot;{c.texto}&quot;
-                        </p>
+                        {c.texto && (
+                          <p
+                            className="text-sm italic leading-relaxed"
+                            style={isExpanded ? {
+                              color: primaryFaded,
+                              textAlign: 'justify',
+                            } : {
+                              color: primaryFaded,
+                              textAlign: 'justify',
+                              overflow: 'hidden',
+                              display: '-webkit-box',
+                              WebkitBoxOrient: 'vertical',
+                              WebkitLineClamp: 4,
+                            }}
+                          >
+                            &quot;{c.texto}&quot;
+                          </p>
+                        )}
+                        {c.fotoUrl && (
+                          <a href={c.fotoUrl} target="_blank" rel="noopener noreferrer" className="block pt-2">
+                            <img
+                              src={c.fotoUrl}
+                              alt={`Foto enviada por ${c.autoraNome}`}
+                              className="max-h-72 rounded-2xl object-cover border border-black/10"
+                            />
+                          </a>
+                        )}
                         <div className="flex flex-col gap-3">
                           <div className="flex items-center justify-between gap-3">
                             <button
                               type="button"
                               onClick={() => curtirComentario(c.id)}
-                              disabled={savingLike === c.id}
-                              className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest hover:opacity-80 disabled:opacity-40 ${likedCommentIds.has(c.id) ? 'text-[#E1306C]' : 'text-[#2C3E50]'}`}
+                              disabled={savingLike === c.id || c.curtiu}
+                              className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest hover:opacity-80 disabled:opacity-40 ${c.curtiu ? 'text-[#E1306C]' : 'text-[#2C3E50]'}`}
                             >
                               <Heart
                                 size={14}
-                                fill={likedCommentIds.has(c.id) ? instagramHeartColor : 'none'}
-                                style={{ color: likedCommentIds.has(c.id) ? instagramHeartColor : primaryColor }}
+                                fill={c.curtiu ? instagramHeartColor : 'none'}
+                                style={{ color: c.curtiu ? instagramHeartColor : primaryColor }}
                               />
                               {savingLike === c.id ? '...' : `${c.likes ?? 0}`}
                             </button>
@@ -377,7 +421,7 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
                             ) : <span />}
                           </div>
                         </div>
-                        {replyToCommentId === c.id && (
+                        {!c.deletedAt && replyToCommentId === c.id && (
                           <div className="mt-4 space-y-3 bg-[#F7F7F5] rounded-3xl p-4 border border-black/5">
                             <textarea
                               value={replyTexto}
@@ -414,8 +458,18 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
                                   <span className="text-[8px] opacity-40" style={{ color: primaryColor }}>
                                     {normalizeDateValue(reply.createdAt).toLocaleDateString('pt-BR')}
                                   </span>
+                                  {commentActions(reply)}
                                 </div>
-                                <p className="text-sm italic leading-relaxed" style={{ color: primaryFaded }}>&quot;{reply.texto}&quot;</p>
+                                {editingCommentId === reply.id ? (
+                                  <div className="space-y-2">
+                                    <textarea value={editingText} onChange={(e) => setEditingText(e.target.value)} rows={2}
+                                      className="w-full p-3 bg-white rounded-xl border border-black/10 text-sm" />
+                                    <button type="button" onClick={() => saveEdit(reply.id)} disabled={savingEdit} className="text-xs font-bold mr-3">
+                                      {savingEdit ? 'Salvando...' : 'Salvar'}
+                                    </button>
+                                    <button type="button" onClick={cancelEditing} className="text-xs font-bold">Cancelar</button>
+                                  </div>
+                                ) : <p className="text-sm italic leading-relaxed" style={{ color: primaryFaded }}>{reply.texto}</p>}
                               </div>
                             ))}
                           </div>
@@ -431,7 +485,30 @@ export default function ResenhaComments({ resenhaId, tituloResenha, aberto: aber
           <div className="space-y-3 bg-white/40 rounded-3xl p-6 border border-black/5">
             <input value={nome} onChange={e => setNome(e.target.value)} placeholder="Seu nome" className="w-full p-3 bg-white rounded-xl text-sm outline-none border border-black/5 font-alice" style={{ color: primaryColor }} />
             <textarea value={texto} onChange={e => setTexto(e.target.value)} placeholder="Compartilhe sua opinião sobre esta resenha..." rows={3} className="w-full p-3 bg-white rounded-xl text-sm outline-none border border-black/5 resize-none font-alice" style={{ color: primaryColor }} />
-            <div className="flex justify-end">
+            {fotoPreview && (
+              <div className="relative inline-block">
+                <img src={fotoPreview} alt="Prévia da foto" className="max-h-40 rounded-xl object-cover border border-black/10" />
+                <button
+                  type="button"
+                  onClick={limparFoto}
+                  className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-black/80 text-white flex items-center justify-center"
+                  title="Remover foto"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-black/10 text-[10px] font-bold uppercase tracking-widest cursor-pointer hover:bg-black/5 transition-colors" style={{ color: primaryColor }}>
+                <ImagePlus size={14} />
+                {fotoFile ? 'Trocar foto' : 'Adicionar foto (até 10 MB)'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleSelectFoto}
+                  className="hidden"
+                />
+              </label>
               <button onClick={enviar} disabled={enviando} className="flex items-center gap-2 px-5 py-2.5 text-white text-[10px] font-bold uppercase tracking-widest rounded-xl disabled:opacity-40" style={{ backgroundColor: '#2C3E50' }}>
                 {enviando ? <Loader2 size={12} className="animate-spin"/> : <Send size={12}/>} Publicar Comentário
               </button>

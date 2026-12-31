@@ -12,3 +12,24 @@ openssl rand -base64 48
 
 Ao trocar para tokens assinados, sessões emitidas antes da mudança deixam de
 ser aceitas; as pessoas precisarão entrar novamente.
+
+Para proteger o login na Vercel, em **Firewall > Configure > New Rule**, crie
+uma regra para o caminho exato `/api/auth/login`. Escolha **Rate Limit**, chave
+**IP**, janela de 10 minutos e, inicialmente, 10 requisições. Monitore o
+tráfego antes de aplicar a ação 429 e ajuste o limite se leitoras compartilharem
+uma rede. Revise e publique a regra; não inclua o caminho do cron nela.
+O plano Hobby permite uma regra de rate limiting por projeto.
+
+Ative a autenticação em duas etapas nas contas da Vercel e do GitHub e
+mantenha os segredos nas variáveis de ambiente, sem compartilhá-los. A troca
+de `SESSION_SECRET` invalida as sessões existentes.
+
+Para reduzir a exposição em dispositivos compartilhados, requisições da API e
+páginas administrativas, perfil e carteirinha não são mantidas no cache offline.
+Imagens de formulários públicos continuam aceitas; uploads diretos de áudio
+exigem uma conta de administração ou colaboração.
+
+Contas inativas, bloqueadas ou excluídas não podem entrar nem usar sessões
+anteriores em áreas privadas. A administração consulta essas contas em
+**Leitoras & WhatsApp > Inativas**, com filtros para bloqueadas e excluídas.
+Páginas públicas continuam disponíveis a visitantes sem autenticação.

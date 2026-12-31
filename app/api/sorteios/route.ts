@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db, dbWrite, client } from '@/lib/db';
+import { db, dbWrite, writeClient } from '@/lib/db';
 import { sorteiosParticipantes, sorteiosHistorico, sorteiosPremios, sorteiosConfig } from '@/lib/db/schema';
 import { desc, eq, sql, and } from 'drizzle-orm';
 import { getCurrentMonthReference } from '@/lib/utils';
@@ -8,7 +8,7 @@ import { concederConchinhas } from '@/lib/conchinhas';
 
 async function ensureTableExists() {
   try {
-    await client.execute(`
+    await writeClient.execute(`
       CREATE TABLE IF NOT EXISTS sorteios_participantes (
         id text PRIMARY KEY NOT NULL,
         nome text NOT NULL,
@@ -17,7 +17,7 @@ async function ensureTableExists() {
         created_at integer DEFAULT (cast(strftime('%s', 'now') as int)) NOT NULL
       )
     `);
-    await client.execute(`
+    await writeClient.execute(`
       CREATE TABLE IF NOT EXISTS sorteios_historico (
         id text PRIMARY KEY NOT NULL,
         nome text NOT NULL,
@@ -27,7 +27,7 @@ async function ensureTableExists() {
         foto_url text
       )
     `);
-    await client.execute(`
+    await writeClient.execute(`
       CREATE TABLE IF NOT EXISTS sorteios_premios (
         id text PRIMARY KEY NOT NULL,
         premio text NOT NULL,
@@ -36,7 +36,7 @@ async function ensureTableExists() {
         created_at integer DEFAULT (cast(strftime('%s', 'now') as int)) NOT NULL
       )
     `);
-    await client.execute(`
+    await writeClient.execute(`
       CREATE TABLE IF NOT EXISTS sorteios_config (
         id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
         mes_base text NOT NULL,
@@ -46,32 +46,31 @@ async function ensureTableExists() {
       )
     `);
 
-    const configColumns = await client.execute("PRAGMA table_info('sorteios_config')");
+    const configColumns = await writeClient.execute("PRAGMA table_info('sorteios_config')");
     const hasFotoUrl = configColumns.rows.some((row: any) => row?.name === 'foto_url' || row?.[0] === 'foto_url');
     if (!hasFotoUrl) {
-      await client.execute('ALTER TABLE sorteios_config ADD COLUMN foto_url text');
+      await writeClient.execute('ALTER TABLE sorteios_config ADD COLUMN foto_url text');
     }
 
-    const participantesColumns = await client.execute("PRAGMA table_info('sorteios_participantes')");
+    const participantesColumns = await writeClient.execute("PRAGMA table_info('sorteios_participantes')");
     const hasParticipanteEmail = participantesColumns.rows.some((row: any) => row?.name === 'participante_email' || row?.[0] === 'participante_email');
     if (!hasParticipanteEmail) {
-      await client.execute('ALTER TABLE sorteios_participantes ADD COLUMN participante_email text');
+      await writeClient.execute('ALTER TABLE sorteios_participantes ADD COLUMN participante_email text');
     }
-    await client.execute('DROP INDEX IF EXISTS sorteios_participantes_email_mes_base_unique');
-
-    const historicoColumns = await client.execute("PRAGMA table_info('sorteios_historico')");
+    const historicoColumns = await writeClient.execute("PRAGMA table_info('sorteios_historico')");
     const hasHistoricoFotoUrl = historicoColumns.rows.some((row: any) => row?.name === 'foto_url' || row?.[0] === 'foto_url');
     if (!hasHistoricoFotoUrl) {
-      await client.execute('ALTER TABLE sorteios_historico ADD COLUMN foto_url text');
+      await writeClient.execute('ALTER TABLE sorteios_historico ADD COLUMN foto_url text');
     }
 
-    const premiosColumns = await client.execute("PRAGMA table_info('sorteios_premios')");
+    const premiosColumns = await writeClient.execute("PRAGMA table_info('sorteios_premios')");
     const hasPremioFotoUrl = premiosColumns.rows.some((row: any) => row?.name === 'foto_url' || row?.[0] === 'foto_url');
     if (!hasPremioFotoUrl) {
-      await client.execute('ALTER TABLE sorteios_premios ADD COLUMN foto_url text');
+      await writeClient.execute('ALTER TABLE sorteios_premios ADD COLUMN foto_url text');
     }
   } catch (err) {
     console.error('Erro ao verificar/criar tabelas de sorteios:', err);
+    throw err;
   }
 }
 
@@ -117,18 +116,12 @@ export async function GET() {
     return NextResponse.json({
       isAdmin,
       participantes,
-      historico: historico.map((item) => ({
-        ...item,
-        fotoUrl: item.fotoUrl ?? item.foto_url ?? null,
-      })),
-      premios: premios.map((item) => ({
-        ...item,
-        fotoUrl: item.fotoUrl ?? item.foto_url ?? null,
-      })),
+      historico,
+      premios,
       urnaAberta,
       roda: { status: urnaAberta ? 'ativa' : 'pausada' },
       activeMesBase: mesAtualRef,
-      sorteioFotoUrl: configRow?.fotoUrl ?? configRow?.foto_url ?? null,
+      sorteioFotoUrl: configRow?.fotoUrl ?? null,
     });
   } catch (error: any) {
     console.error("Erro interno GET sorteios:", error);
@@ -162,6 +155,7 @@ export async function POST(req: Request) {
 
       const participanteEmail = user.email.trim().toLocaleLowerCase('pt-BR');
       const nomeNormalizado = String(payload?.nome || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+      if (!nomeNormalizado) return NextResponse.json({ error: 'Informe seu nome para participar.' }, { status: 400 });
 
       const duplicate = await db
         .select()
@@ -194,17 +188,34 @@ export async function POST(req: Request) {
       }
 
       try {
-        const result = await dbWrite.insert(sorteiosParticipantes).values({
-          nome: payload.nome,
-          participanteEmail,
-          mesBase: activeMesBase,
-        }).returning();
+        const id = crypto.randomUUID();
+        const result = await writeClient.execute({
+          sql: `INSERT INTO sorteios_participantes (id, nome, participante_email, mes_base)
+            SELECT ?, ?, ?, ?
+            WHERE NOT EXISTS (
+              SELECT 1 FROM sorteios_participantes
+              WHERE mes_base = ? AND LOWER(TRIM(participante_email)) = ?
+            ) AND NOT EXISTS (
+              SELECT 1 FROM sorteios_historico
+              WHERE mes_base = ? AND LOWER(TRIM(nome)) = ?
+            ) AND COALESCE((
+              SELECT urna_aberta FROM sorteios_config WHERE mes_base = ?
+              ORDER BY updated_at DESC LIMIT 1
+            ), 1) = 1
+            RETURNING id`,
+          args: [id, String(payload.nome).trim(), participanteEmail, activeMesBase, activeMesBase, participanteEmail, activeMesBase, nomeNormalizado, activeMesBase],
+        });
+        if (!result.rows.length) {
+          return NextResponse.json({ error: 'Você já está na urna deste mês ou ela foi fechada.' }, { status: 409 });
+        }
         await concederConchinhas({
           email: participanteEmail,
           acao: 'sorteio',
           descricao: 'Participação na urna de Eu vou ganhar',
         });
-        return NextResponse.json(result[0]);
+        const [participante] = await dbWrite.select().from(sorteiosParticipantes).where(eq(sorteiosParticipantes.id, id)).limit(1);
+        if (!participante) throw new Error('Participante inserida não encontrada.');
+        return NextResponse.json(participante);
       } catch (error: any) {
         if (String(error?.message || '').toLowerCase().includes('unique')) {
           return NextResponse.json({ error: 'Você já está na urna deste mês.' }, { status: 409 });

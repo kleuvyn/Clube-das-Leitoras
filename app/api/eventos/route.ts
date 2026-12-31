@@ -1,9 +1,12 @@
 import { NextResponse, NextRequest } from 'next/server';
-import { requireAdminOrColaboradora, requireAdmin, requireMember } from '@/lib/auth';
+import { isAuthError, requireAdminOrColaboradora, requireAdmin, requireMember } from '@/lib/auth';
 import { db, dbWrite } from '@/lib/db';
-import { encontros, eventoConfirmacoes } from '@/lib/db/schema';
-import { eq, desc, sql, and, inArray } from 'drizzle-orm';
+import { encontros, eventoConfirmacoes, livroDoMes } from '@/lib/db/schema';
+import { desc, eq, sql, inArray } from 'drizzle-orm';
 import { notificarLeitoras } from '@/lib/notificacao-email';
+import { garantirEncontrosMensais } from '@/lib/eventos-recorrentes';
+import { pertenceAoMesAtual } from '@/lib/livro-mes-email';
+import { diaBrasilia } from '@/lib/paginas-periodo';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +30,16 @@ const mapToUiEvent = (r: any) => ({
 
 export async function GET(request: Request) {
   try {
+    await garantirEncontrosMensais();
     const { searchParams } = new URL(request.url);
+    const gestao = searchParams.get('gestao') === '1';
+    if (gestao) await requireAdminOrColaboradora(request);
+    const agora = new Date();
+    const periodo = diaBrasilia(agora).slice(0, 7);
+    const rodaAtual = periodo >= '2027-01' && !periodo.endsWith('-12') ? `roda-leitura-${periodo}` : '';
+    const filtro = gestao
+      ? sql`${encontros.id} NOT GLOB 'roda-leitura-[0-9][0-9][0-9][0-9]-12'`
+      : sql`(${encontros.id} NOT GLOB 'roda-leitura-[0-9][0-9][0-9][0-9]-[0-9][0-9]' OR ${encontros.id} = ${rodaAtual})`;
     const hasPagination = searchParams.has('page') || searchParams.has('limit');
     const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
     const limit = hasPagination
@@ -40,37 +52,51 @@ export async function GET(request: Request) {
     };
 
     const [rows, countResult] = await Promise.all([
-      db.select().from(encontros).orderBy(desc(encontros.createdAt)).limit(limit).offset(offset),
-      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(encontros),
+      db.select().from(encontros).where(filtro).orderBy(
+        sql`CASE WHEN ${encontros.data} >= unixepoch() THEN 0 ELSE 1 END`,
+        sql`CASE WHEN ${encontros.data} >= unixepoch() THEN ${encontros.data} END ASC`,
+        sql`CASE WHEN ${encontros.data} < unixepoch() THEN ${encontros.data} END DESC`
+      ).limit(limit).offset(offset),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(encontros)
+        .where(filtro),
     ]);
 
     const total = countResult[0]?.count || 0;
     const pages = Math.ceil(total / limit);
 
     const countMap: Record<string, { vou: number; nao_vou: number }> = {};
-    try {
-      const eventoIds = rows.map((r) => r.id);
-      const confirmacoes = eventoIds.length > 0
-        ? await db
-            .select({
-              eventoId: eventoConfirmacoes.eventoId,
-              status: eventoConfirmacoes.status,
-              total: sql<number>`cast(count(*) as integer)`,
-            })
-            .from(eventoConfirmacoes)
-            .where(inArray(eventoConfirmacoes.eventoId, eventoIds))
-            .groupBy(eventoConfirmacoes.eventoId, eventoConfirmacoes.status)
-        : [];
+    const eventoIds = rows.map((r) => r.id);
+    const confirmacoes = eventoIds.length > 0
+      ? await db
+          .select({
+            eventoId: eventoConfirmacoes.eventoId,
+            status: eventoConfirmacoes.status,
+            total: sql<number>`cast(count(*) as integer)`,
+          })
+          .from(eventoConfirmacoes)
+          .where(inArray(eventoConfirmacoes.eventoId, eventoIds))
+          .groupBy(eventoConfirmacoes.eventoId, eventoConfirmacoes.status)
+      : [];
 
-      for (const c of confirmacoes) {
-        if (!countMap[c.eventoId]) countMap[c.eventoId] = { vou: 0, nao_vou: 0 };
-        if (c.status === 'vou') countMap[c.eventoId].vou = c.total;
-        else countMap[c.eventoId].nao_vou = c.total;
-      }
-    } catch {}
+    for (const c of confirmacoes) {
+      if (!countMap[c.eventoId]) countMap[c.eventoId] = { vou: 0, nao_vou: 0 };
+      if (c.status === 'vou') countMap[c.eventoId].vou = c.total;
+      else countMap[c.eventoId].nao_vou = c.total;
+    }
 
+    let livroAtual: { livro: string | null; autora: string | null; foto: string | null } | undefined;
+    if (!gestao && rows.some((row) => row.id === rodaAtual)) {
+      const livros = await db.select({
+        ano: livroDoMes.ano, mes: livroDoMes.mes, num: livroDoMes.num,
+        livro: livroDoMes.livro, autora: livroDoMes.autora, foto: livroDoMes.foto,
+      }).from(livroDoMes).where(eq(livroDoMes.ano, Number(periodo.slice(0, 4))))
+        .orderBy(desc(livroDoMes.updatedAt), desc(livroDoMes.id));
+      livroAtual = livros.find((livro) => pertenceAoMesAtual(livro, agora));
+    }
     const mappedRows = rows.map(r => mapToUiEvent({
       ...r,
+      titulo: r.id === rodaAtual && livroAtual?.livro ? `Roda de leitura · ${livroAtual.livro}` : r.titulo,
+      imagemUrl: r.id === rodaAtual && livroAtual?.foto ? livroAtual.foto : r.imagemUrl,
       totalVou: countMap[r.id]?.vou ?? 0,
       totalNaoVou: countMap[r.id]?.nao_vou ?? 0,
     }));
@@ -84,6 +110,7 @@ export async function GET(request: Request) {
       pagination: { page, limit, total, pages, hasMore: page < pages }
     }, { headers: cacheHeaders });
   } catch (err) {
+    if (isAuthError(err)) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error('Erro ao buscar eventos:', err);
     return NextResponse.json({ error: 'Erro ao carregar a agenda.' }, { status: 500 });
   }

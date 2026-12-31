@@ -6,6 +6,8 @@ import { eq, desc, sql } from 'drizzle-orm';
 import { notificarLeitoras } from '@/lib/notificacao-email';
 import { analyzeContentModeration } from '@/lib/content-moderation';
 import { concederConchinhas } from '@/lib/conchinhas';
+import { publicarDicaComMissao } from '@/lib/missoes-blog';
+import { interpretarEncontro } from '@/lib/missoes-roda';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,10 +80,16 @@ export async function GET(request: Request) {
       ? Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '10')))
       : 1000;
     const offset = hasPagination ? (page - 1) * limit : 0;
+    const categoria = searchParams.get('categoria')?.trim();
+    const filtroCategoria = categoria ? eq(dicas.categoria, categoria) : undefined;
 
-    const [rows, countResult] = await Promise.all([
-      db.select().from(dicas).orderBy(desc(dicas.createdAt)).limit(limit).offset(offset),
-      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(dicas),
+    const [rows, countResult, categorias] = await Promise.all([
+      db.select().from(dicas).where(filtroCategoria).orderBy(desc(dicas.createdAt)).limit(limit).offset(offset),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(dicas).where(filtroCategoria),
+      db.select({
+        categoria: dicas.categoria,
+        total: sql<number>`cast(count(*) as integer)`,
+      }).from(dicas).groupBy(dicas.categoria),
     ]);
 
     const enrichedRows = rows.map((r) => ({
@@ -103,11 +111,13 @@ export async function GET(request: Request) {
       {
         data: enrichedRows,
         pagination: { page, limit, total, pages, hasMore: page < pages },
+        categorias,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (err: any) {
-    if (err.message?.includes('column') || err.message?.includes('does not exist')) {
+    if (!new URL(request.url).searchParams.has('categoria') &&
+        (err.message?.includes('column') || err.message?.includes('does not exist'))) {
       try {
         const rows = await client.execute(
           `SELECT id, categoria, titulo, descricao, created_at as "createdAt" FROM dicas ORDER BY created_at DESC`
@@ -135,6 +145,10 @@ export async function POST(request: Request) {
     if (!body.titulo?.trim() || !body.descricao?.trim()) {
       return NextResponse.json({ error: 'Título e resumo são obrigatórios' }, { status: 400 });
     }
+    const encontroMissao = body.encontroMissao ? interpretarEncontro(body.encontroMissao) : null;
+    if (body.encontroMissao && (!encontroMissao || body.categoria !== 'Pós-Roda')) {
+      return NextResponse.json({ error: 'Encontro inválido para esta publicação.' }, { status: 400 });
+    }
 
     const moderation = analyzeContentModeration(
       `${body.titulo} ${body.descricao} ${body.textoCompleto || ''}`
@@ -146,7 +160,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const [inserted] = await dbWrite.insert(dicas).values({
+    const { publicacao: inserted, pontosBonus, aviso } = await publicarDicaComMissao({
       categoria: body.categoria?.trim() || 'Resenha de Livro',
       titulo: body.titulo.trim(),
       descricao: body.descricao.trim(),
@@ -154,7 +168,7 @@ export async function POST(request: Request) {
       textoCompleto: body.textoCompleto?.trim() || null,
       iconName: body.iconName ?? 'BookOpen',
       autoraNome: body.autoraNome?.trim() || member.name || 'Leitora do Clube',
-    }).returning();
+    }, member, new Date(), encontroMissao);
 
     // Notifica leitoras em background (fire-and-forget)
     const notificationSent = await notificarLeitoras({
@@ -172,7 +186,7 @@ export async function POST(request: Request) {
       descricao: `Publicação no blog: ${body.titulo.trim()}`,
     });
 
-    return NextResponse.json({ success: true, data: inserted, notificationSent, conchinhas }, { status: 201 });
+    return NextResponse.json({ success: true, data: inserted, notificationSent, conchinhas, bonusMissao: pontosBonus, avisoMissao: aviso }, { status: 201 });
   } catch (err: any) {
     if (err?.status === 401 || err?.status === 403) {
       return NextResponse.json({ error: err.message || 'Faça login para publicar no blog.' }, { status: err.status });

@@ -6,6 +6,7 @@ import {
   UserPlus, Mail, User, Trash2, Edit3, Search, Loader2, Send, X, Save, ShieldCheck, ShieldOff, MessageCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { contaPodeAcessar, statusRestringeAcesso } from '@/lib/acesso-conta';
 
 const corLeitora = "#2E6F73";
 
@@ -22,7 +23,7 @@ export default function LeitorasAdmin() {
   const [invitePhone, setInvitePhone] = useState('');
   const [inviteRole, setInviteRole] = useState('convidada');
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('todas');
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   const [page, setPage] = useState(1);
@@ -40,41 +41,48 @@ export default function LeitorasAdmin() {
     retornaram: Array<{ email: string; name: string | null; phone: string | null }>;
   } | null>(null);
   const whatsFileInputRef = useRef<HTMLInputElement>(null);
+  const loadId = useRef(0);
   const [syncingWhats, setSyncingWhats] = useState(false);
   const limit = 15;
 
   const load = async (pageNum = 1) => {
+    const requestId = ++loadId.current;
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(pageNum), limit: String(limit) });
-      if (statusFilter !== 'todas') params.append('status', statusFilter);
+      if (statusFilter && statusFilter !== 'todas') params.append('status', statusFilter);
       if (searchTerm.trim()) params.append('search', searchTerm.trim());
       const res = await fetch(`/api/colaboradores?${params.toString()}`, { credentials: 'include' });
       if (!res.ok) throw new Error();
       const data = await res.json();
+      if (requestId !== loadId.current) return;
       setLista(Array.isArray(data.data) ? data.data : []);
       setPagination(data.pagination || { total: 0, pages: 0, hasMore: false });
       setPage(pageNum);
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
+    } catch (e) {
+      if (requestId === loadId.current) {
+        console.error(e);
+        toast.error('Não foi possível carregar as leitoras.');
+      }
+    } finally {
+      if (requestId === loadId.current) setLoading(false);
+    }
   };
 
-  useEffect(() => { load(1); }, [statusFilter, searchTerm]);
+  useEffect(() => {
+    setStatusFilter(window.location.hash === '#inativas' ? 'inativas' : 'todas');
+  }, []);
+
+  useEffect(() => {
+    if (statusFilter !== null) load(1);
+  }, [statusFilter, searchTerm]);
 
   const scrollTop = () => document.getElementById('admin-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
 
-  const filteredList = lista
-    .filter(u => {
-      const lowerTerm = searchTerm.toLowerCase();
-      return [u.name, u.email, u.phone].some(value => (value ?? '').toLowerCase().includes(lowerTerm));
-    })
-    .filter(u => {
-      if (statusFilter === 'todas') return true;
-      return (u.status ?? 'ativa').toLowerCase() === statusFilter;
-    });
+  const filteredList = lista;
 
   const handleEdit = (u: any) => {
-    setEditing({ id: u.id, name: u.name, role: u.role, active: u.active ?? true });
+    setEditing({ id: u.id, name: u.name, role: u.role, active: contaPodeAcessar(u), initialActive: contaPodeAcessar(u) });
     scrollTop();
   };
 
@@ -215,7 +223,7 @@ export default function LeitorasAdmin() {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: editing.id, name: editing.name, role: editing.role, active: editing.active }),
+        body: JSON.stringify({ id: editing.id, name: editing.name, role: editing.role, ...(editing.active !== editing.initialActive ? { active: editing.active } : {}) }),
       });
       if (!res.ok) throw new Error();
       toast.success('Perfil atualizado!');
@@ -528,8 +536,10 @@ export default function LeitorasAdmin() {
         </aside>
 
         
-        <section className="space-y-4">
+        <section id="inativas" className="space-y-4 scroll-mt-4">
           <div className="bg-white p-6 rounded-3xl border-2 border-[#D5EFED] shadow-sm overflow-hidden">
+            <h2 className="px-4 mb-2 text-lg font-bold">Controle de contas</h2>
+            <p className="px-4 mb-4 text-xs text-[#122D34]/70">Selecione Inativas para ver contas bloqueadas, excluídas e outras contas sem acesso privado.</p>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 mb-6 gap-3">
               <div className="relative w-full max-w-xs">
                 <Search className="absolute left-4 top-3 text-slate-300" size={14} />
@@ -541,14 +551,17 @@ export default function LeitorasAdmin() {
                 />
               </div>
               <div className="flex flex-wrap gap-1.5 items-center">
-                {['todas', 'ativa', 'saiu_grupo', 'retornou_grupo', 'bloqueada', 'excluida'].map(status => (
+                {['todas', 'inativas', 'ativa', 'saiu_grupo', 'retornou_grupo', 'bloqueada', 'excluida'].map(status => (
                   <button
                     key={status}
                     onClick={() => setStatusFilter(status)}
+                    aria-pressed={statusFilter === status}
                     className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-colors ${statusFilter === status ? 'bg-[#2E6F73] text-white' : 'bg-[#F2FAF9] text-[#2E6F73] hover:bg-[#D5EFED]'}`}
                   >
                     {status === 'todas'
                       ? 'Todas'
+                      : status === 'inativas'
+                      ? 'Inativas'
                       : status === 'ativa'
                       ? 'Ativas'
                       : status === 'saiu_grupo'
@@ -562,13 +575,17 @@ export default function LeitorasAdmin() {
                 ))}
               </div>
               <div className="text-right">
-                <span className="text-2xl font-serif italic text-slate-900">{filteredList.length}</span>
-                <span className="block text-[8px] font-bold uppercase text-slate-400 tracking-tighter">Membros</span>
+                <span className="text-2xl font-serif italic text-slate-900">{pagination.total}</span>
+                <span className="block text-[8px] font-bold uppercase text-slate-400 tracking-tighter">Contas no filtro</span>
               </div>
             </div>
 
             <div className="divide-y divide-slate-50">
-              {filteredList.map((u) => (
+              {loading ? (
+                <p className="p-4 text-sm text-slate-500">Carregando contas...</p>
+              ) : filteredList.length === 0 ? (
+                <p className="p-4 text-sm text-slate-500">Nenhuma conta encontrada neste filtro.</p>
+              ) : filteredList.map((u) => (
                 <div key={u.id} className={`flex flex-col gap-4 p-4 hover:bg-slate-50 transition-all group rounded-2xl lg:flex-row lg:items-center lg:justify-between ${editing?.id === u.id ? 'bg-violet-50' : ''}`}>
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4 min-w-0">
                     <div className="h-12 w-12 bg-slate-100 rounded-full flex items-center justify-center font-serif italic text-slate-400 border-2 border-white shadow-sm overflow-hidden">
@@ -589,9 +606,13 @@ export default function LeitorasAdmin() {
                       {u.role === 'admin' ? 'Curadoria' : u.role === 'colaboradora' ? 'Colaboradora' : 'Leitora'}
                     </span>
                     
-                    {!u.active && (
+                    {!contaPodeAcessar(u) && (
                       <span className="px-2 py-1 rounded-full text-[8px] font-black uppercase tracking-widest bg-rose-50 text-rose-400">
-                        {u.status === 'saiu_grupo'
+                        {statusRestringeAcesso(u.status) && u.status?.toLowerCase().startsWith('bloq')
+                          ? 'Bloqueada'
+                          : statusRestringeAcesso(u.status)
+                          ? 'Excluída'
+                          : u.status === 'saiu_grupo'
                           ? 'Acesso suspenso · saiu do WhatsApp'
                           : u.status === 'retornou_grupo'
                           ? 'Voltou ao grupo · aguardando reativação'
@@ -606,7 +627,7 @@ export default function LeitorasAdmin() {
 
                     {u.email !== 'clubedasleitorasbsb@gmail.com' && (
                       <div className="w-full flex flex-wrap gap-1 opacity-100 transition-opacity justify-start lg:w-auto lg:justify-end lg:ml-0">
-                        {!u.active && (
+                        {!contaPodeAcessar(u) && (
                           <button
                             onClick={() => handleUnblock(u)}
                             className="p-2 text-green-500 hover:text-emerald-600 transition-colors"

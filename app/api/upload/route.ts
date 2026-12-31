@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdminOrColaboradora } from '@/lib/auth';
+import { isAuthError, requireAdminOrColaboradora } from '@/lib/auth';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
 
@@ -8,8 +8,7 @@ export const dynamic = 'force-dynamic';
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/jpg'];
 const ALLOWED_DOCUMENT_TYPES = ['application/pdf'];
 const ALLOWED_AUDIO_TYPES = ['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg', 'audio/webm', 'audio/x-wav', 'audio/x-m4a', 'audio/aac'];
-const ALL_ALLOWED_TYPES = [...ALLOWED_IMAGE_TYPES, ...ALLOWED_DOCUMENT_TYPES, ...ALLOWED_AUDIO_TYPES];
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 150 * 1024 * 1024;
 
@@ -23,17 +22,20 @@ export async function POST(request: Request) {
       const response = await handleUpload({
         body,
         request,
-        onBeforeGenerateToken: async (_pathname) => ({
-          allowedContentTypes: ALL_ALLOWED_TYPES,
-          maximumSizeInBytes: MAX_AUDIO_SIZE,
-          addRandomSuffix: true,
-        }),
+        onBeforeGenerateToken: async (pathname) => {
+          if (pathname.startsWith('audios/')) {
+            await requireAdminOrColaboradora(request);
+            return { allowedContentTypes: ALLOWED_AUDIO_TYPES, maximumSizeInBytes: MAX_AUDIO_SIZE, addRandomSuffix: true };
+          }
+          return { allowedContentTypes: ALLOWED_IMAGE_TYPES, maximumSizeInBytes: MAX_IMAGE_SIZE, addRandomSuffix: true };
+        },
         onUploadCompleted: async ({ blob }) => {
           console.log('Upload concluído:', blob.url);
         },
       });
       return NextResponse.json(response);
-    } catch (err: any) {
+    } catch (err) {
+      if (isAuthError(err)) return NextResponse.json({ error: err.message }, { status: err.status });
       console.error('Erro handleUpload Blob:', err);
       return NextResponse.json({ error: 'Erro no upload (Blob)' }, { status: 500 });
     }
@@ -59,23 +61,23 @@ export async function POST(request: Request) {
     if (!isImage) {
       try {
         await requireAdminOrColaboradora(request);
-      } catch {
-        return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
-      }
-    } else {
-      try {
-        await requireAdminOrColaboradora(request);
-      } catch {
-        // Permitir upload público apenas para imagens de formulários de solicitação.
+      } catch (error) {
+        if (isAuthError(error)) return NextResponse.json({ error: error.message }, { status: error.status });
+        throw error;
       }
     }
 
     const maxSize = isAudio ? MAX_AUDIO_SIZE : isDocument ? MAX_DOCUMENT_SIZE : MAX_IMAGE_SIZE;
     if (file.size > maxSize) {
-      return NextResponse.json({ error: isAudio ? 'Áudio muito grande. Máximo 150 MB.' : isDocument ? 'PDF muito grande. Máximo 10 MB.' : 'Imagem muito grande. Máximo 5 MB.' }, { status: 400 });
+      return NextResponse.json({ error: isAudio ? 'Áudio muito grande. Máximo 150 MB.' : isDocument ? 'PDF muito grande. Máximo 10 MB.' : 'Imagem muito grande. Máximo 10 MB.' }, { status: 400 });
     }
 
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const extensions: Record<string, string> = {
+      'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+      'application/pdf': 'pdf', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/wav': 'wav',
+      'audio/ogg': 'ogg', 'audio/webm': 'webm', 'audio/x-wav': 'wav', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac',
+    };
+    const ext = extensions[file.type];
     const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
     // Vercel Blob server-side (para arquivos menores via FormData, quando o token está disponível)

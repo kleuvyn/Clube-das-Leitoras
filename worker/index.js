@@ -1,6 +1,10 @@
 // next-pwa já processa o cache core Offline e as estratégias fallback.
 // Esse arquivo adiciona regras personalizadas (Push Notifications, Periodic Sync, Background Sync).
 
+self.addEventListener("activate", (event) => {
+  event.waitUntil(Promise.all(["api-cache", "apis", "others", "next-data"].map((name) => caches.delete(name))));
+});
+
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   const title = data.title || "Clube das Leitoras";

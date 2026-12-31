@@ -1,12 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { 
   Trash2, BookOpen, Upload, Calendar, Tag, Quote, 
-  PenTool, Loader2, Sparkles, Save, BookMarked, Pencil, X
+  PenTool, Loader2, Sparkles, Save, Pencil, X
 } from 'lucide-react';
 import { useAdmin } from '@/lib/admin-context';
 import { uploadFile } from '@/lib/upload-client';
@@ -36,7 +35,6 @@ function mesParaNumero(mes: string | null | undefined): number | null {
 
 export default function LivroDoMesAdmin() {
   const { isAdmin } = useAdmin();
-  const router = useRouter();
   const [rodas, setRodas] = useState<LivroItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
@@ -133,11 +131,13 @@ export default function LivroDoMesAdmin() {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData?.error || 'Erro desconhecido');
       }
+      const resultado = await res.json();
       toast.success(editandoId ? 'Leitura atualizada!' : 'Leitura publicada!');
-      const wasEditing = !!editandoId;
+      if (resultado.notificacao === 'falhou') {
+        toast.warning('A leitura foi salva, mas houve falha no e-mail. Verifique a configuração e os logs do agendamento.');
+      }
       resetForm();
       loadDados(page);
-      if (!wasEditing) router.push('/admin/resenhas');
     } catch (err: any) {
       toast.error(err?.message || 'Erro ao salvar.');
     } finally {
@@ -307,12 +307,6 @@ export default function LivroDoMesAdmin() {
             </Button>
           </div>
 
-          <div className="p-6 bg-[#FDFBF9] rounded-[2.5rem] border border-slate-100 flex items-center gap-4">
-            <BookMarked className="text-slate-300 shrink-0" size={20} />
-            <p className="text-[10px] text-slate-400 italic leading-tight">
-              Após publicar, você será redirecionada para o painel de resenhas.
-            </p>
-          </div>
         </aside>
       </section>
 

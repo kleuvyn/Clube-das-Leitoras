@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { Quote, Heart, MapPin, Calendar, PenTool } from "lucide-react";
+import DicaComments from '@/components/DicaComments';
 
 const MESES_NUM: Record<string, number> = {
   janeiro: 1, fevereiro: 2, março: 3, abril: 4,
@@ -31,15 +32,13 @@ function mesNum(r: RodaLiteraria): number {
 interface Props {
   livros: RodaLiteraria[];
   ativoInicial: RodaLiteraria | null;
-  anosInicial: number[];
+  anoAtual: number;
+  mesAtual: number;
 }
 
-export default function CalendarioClient({ livros, ativoInicial, anosInicial }: Props) {
-  const anoAtual = new Date().getFullYear();
-  const mesAtual = new Date().getMonth() + 1;
-
+export default function CalendarioClient({ livros, ativoInicial, anoAtual, mesAtual }: Props) {
   const [ativo, setAtivo] = useState<RodaLiteraria | null>(ativoInicial);
-  const [anoTimeline, setAnoTimeline] = useState<number>(ativoInicial?.ano ?? anosInicial[0] ?? anoAtual);
+  const [anoTimeline, setAnoTimeline] = useState<number>(anoAtual);
   const [fotosPorId, setFotosPorId] = useState<Record<string, string | null>>({});
   const [loadingFoto, setLoadingFoto] = useState(false);
   const [fotoAtual, setFotoAtual] = useState<string | null>(ativoInicial?.foto || null);
@@ -101,15 +100,7 @@ export default function CalendarioClient({ livros, ativoInicial, anosInicial }: 
     return 'futuro';
   }
 
-  function toggleAno(ano: number) {
-    setAnosExpandidos(prev => {
-      const next = new Set(prev);
-      next.has(ano) ? next.delete(ano) : next.add(ano);
-      return next;
-    });
-  }
-
-  const anos = [...new Set(livros.map(r => r.ano ?? anoAtual))].sort((a, b) => b - a);
+  const anos = [...new Set([anoAtual, ...livros.map(r => r.ano ?? anoAtual)])].sort((a, b) => b - a);
   const ativoAno = ativo?.ano ?? null;
   const isPastAtivo = ativoAno !== null && ativoAno < anoAtual;
   const livrosDoAnoTimeline = livros
@@ -123,12 +114,11 @@ export default function CalendarioClient({ livros, ativoInicial, anosInicial }: 
 
   return (
     <main className="w-full px-5 md:px-10 lg:px-14 pt-2 space-y-12 relative z-10">
-      {livros.length === 0 ? (
+      {livros.length === 0 && (
         <div className="text-center text-sm opacity-50 py-20 bg-white rounded-3xl border border-[#2E6F73]/15">
           Nenhum livro cadastrado ainda.
         </div>
-      ) : (
-        <>
+      )}
           {/* PALCO MARCANTE: ANÚNCIO DO LIVRO DO MÊS */}
           {ativo && (
             <section className="relative overflow-hidden rounded-[2rem] bg-white border border-[#2E6F73]/20 shadow-[0_20px_60px_rgba(46,111,115,0.10)] animate-in fade-in duration-500">
@@ -269,6 +259,9 @@ export default function CalendarioClient({ livros, ativoInicial, anosInicial }: 
               {/* Linha conectora no desktop */}
               <div className="hidden lg:block absolute top-6 left-0 right-0 h-1 bg-[#D5EFED] rounded-full" />
 
+              {livrosDoAnoTimeline.length === 0 ? (
+                <p className="text-sm text-[#122D34]/65">Ainda não há livros cadastrados para {anoTimeline}.</p>
+              ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {livrosDoAnoTimeline.map((item, idx) => {
                   const status = statusMes(item);
@@ -341,10 +334,10 @@ export default function CalendarioClient({ livros, ativoInicial, anosInicial }: 
                   );
                 })}
               </div>
+              )}
             </div>
           </section>
-        </>
-      )}
+          {ativo && <DicaComments key={ativo.id} livroDoMesId={ativo.id} apareceNaGaleria />}
     </main>
   );
 }

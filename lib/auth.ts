@@ -1,8 +1,9 @@
 import { cookies } from 'next/headers';
 import { db } from './db';
 import { colaboradoras } from './db/schema';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { verifySessionToken } from './session-token';
+import { contaPodeAcessar } from './acesso-conta';
 
 type AuthError = { status: number; message: string };
 
@@ -33,17 +34,14 @@ function parseCookieHeader(cookieHeader: string | null | undefined) {
 }
 
 async function getTokenFromCookieStore(request?: Request) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('clube-admin-token')?.value ?? cookieStore.get('clube-sessao')?.value;
-  if (token) return token;
-
   if (request) {
     const raw = request.headers.get('cookie');
     const parsed = parseCookieHeader(raw);
     return parsed['clube-admin-token'] ?? parsed['clube-sessao'];
   }
 
-  return undefined;
+  const cookieStore = await cookies();
+  return cookieStore.get('clube-admin-token')?.value ?? cookieStore.get('clube-sessao')?.value;
 }
 
 async function getAuthenticatedUser(request?: Request) {
@@ -56,8 +54,9 @@ async function getAuthenticatedUser(request?: Request) {
   const [user] = await db
     .select()
     .from(colaboradoras)
-    .where(sql`LOWER(${colaboradoras.email}) = LOWER(${tokenData.email})`);
-  if (!user || user.active === false) {
+    .where(and(eq(colaboradoras.id, tokenData.id), sql`LOWER(${colaboradoras.email}) = LOWER(${tokenData.email})`))
+    .limit(1);
+  if (!user || !contaPodeAcessar(user)) {
     throw { status: 401, message: 'Não autorizado' } as AuthError;
   }
 

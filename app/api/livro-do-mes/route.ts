@@ -3,9 +3,21 @@ import { requireAdminOrColaboradora, requireAdmin, requireMember } from '@/lib/a
 import { db, dbWrite } from '@/lib/db';
 import { livroDoMes, resenhas } from '@/lib/db/schema';
 import { desc, eq, sql } from 'drizzle-orm';
-import { notificarLeitoras } from '@/lib/notificacao-email';
+import { enviarLivroDoMesSeDevido, pertenceAoMesAtual, periodoLivroAtual } from '@/lib/livro-mes-email';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
+
+async function notificarSeLivroAtual(livro: typeof livroDoMes.$inferSelect) {
+  if (!pertenceAoMesAtual(livro) || !periodoLivroAtual().devido) return null;
+  try {
+    const resultado = await enviarLivroDoMesSeDevido();
+    return resultado.falhas ? 'falhou' : 'processado';
+  } catch (error) {
+    console.error('[livro-do-mes] Falha ao processar notificação:', error);
+    return 'falhou';
+  }
+}
 
 export async function GET(request: Request) {
   try {
@@ -141,14 +153,8 @@ export async function POST(request: Request) {
       publishedAt: mesAno,
     });
 
-    // Notifica leitoras em background
-    notificarLeitoras({
-      secao: 'livro-do-mes',
-      tituloConteudo: `${body.livro} — ${body.autora}`,
-      descricaoConteudo: body.sinopse ?? '',
-    }).catch(console.error);
-
-    return NextResponse.json({ success: true, data: inserted }, { status: 201 });
+    const notificacao = await notificarSeLivroAtual(inserted);
+    return NextResponse.json({ success: true, data: inserted, notificacao }, { status: 201 });
   } catch (err: any) {
     console.error('Erro POST /api/livro-do-mes:', err);
     return NextResponse.json({ error: 'Erro ao criar livro do mês' }, { status: 500 });
@@ -183,7 +189,8 @@ export async function PATCH(request: Request) {
       .returning();
 
     if (!updated) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 });
-    return NextResponse.json({ success: true, data: updated });
+    const notificacao = await notificarSeLivroAtual(updated);
+    return NextResponse.json({ success: true, data: updated, notificacao });
   } catch (err: any) {
     console.error('Erro PATCH /api/livro-do-mes:', err);
     const status = err?.status === 401 ? 401 : err?.status === 403 ? 403 : 500;
