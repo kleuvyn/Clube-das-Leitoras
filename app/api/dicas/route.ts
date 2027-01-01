@@ -10,6 +10,8 @@ import { publicarDicaComMissao } from '@/lib/missoes-blog';
 import { interpretarEncontro } from '@/lib/missoes-roda';
 import { ensureDicasAutorasSchema } from '@/lib/dicas-autoras';
 
+const ADMIN_PRINCIPAL_EMAIL = 'clubedasleitorasbsb@gmail.com';
+
 export const dynamic = 'force-dynamic';
 
 export async function ensureDicasSchema() {
@@ -190,15 +192,20 @@ export async function POST(request: Request) {
       autoraNome: body.autoraNome?.trim() || member.name || 'Leitora do Clube',
     }, member, new Date(), encontroMissao);
 
-    // Notifica leitoras em background (fire-and-forget)
-    const notificationSent = await notificarLeitoras({
-      secao: 'dicas',
-      tituloConteudo: body.titulo,
-      descricaoConteudo: body.descricao,
-    }).catch((err) => {
-      console.error('[dicas] Falha na notificação de leitoras:', err);
-      return false;
-    });
+    // Notifica leitoras apenas quando a publicação for feita pela admin principal (Gabi)
+    const isAdminPrincipal =
+      member.role === 'admin' &&
+      member.email?.trim().toLowerCase() === ADMIN_PRINCIPAL_EMAIL;
+    const notificationSent = isAdminPrincipal
+      ? await notificarLeitoras({
+          secao: 'dicas',
+          tituloConteudo: body.titulo,
+          descricaoConteudo: body.descricao,
+        }).catch((err) => {
+          console.error('[dicas] Falha na notificação de leitoras:', err);
+          return false;
+        })
+      : false;
 
     const conchinhas = await concederConchinhas({
       email: member.email,
