@@ -37,9 +37,17 @@ export default function LeitorasAdmin() {
     semTelefone: number;
     removidasCount: number;
     retornaramCount: number;
-    removidas: Array<{ email: string; name: string | null; phone: string | null }>;
+    removidas: Array<{
+      id: string;
+      email: string;
+      name: string | null;
+      phone: string | null;
+      motivo?: string;
+    }>;
     retornaram: Array<{ email: string; name: string | null; phone: string | null }>;
   } | null>(null);
+  const [selectedSuspensions, setSelectedSuspensions] = useState<string[]>([]);
+  const [suspensionFilter, setSuspensionFilter] = useState('');
   const whatsFileInputRef = useRef<HTMLInputElement>(null);
   const loadId = useRef(0);
   const [syncingWhats, setSyncingWhats] = useState(false);
@@ -236,11 +244,14 @@ export default function LeitorasAdmin() {
     }
   };
 
-  const getWhatsappSyncRequest = (action: 'preview' | 'sync') => {
+  const getWhatsappSyncRequest = (action: 'preview' | 'sync', selectedIds?: string[]) => {
     if (whatsFile) {
       const body = new FormData();
       body.append('action', action);
       body.append('file', whatsFile);
+      if (action === 'sync' && selectedIds !== undefined) {
+        body.append('selectedIds', JSON.stringify(selectedIds));
+      }
       return { body, headers: undefined };
     }
 
@@ -254,7 +265,11 @@ export default function LeitorasAdmin() {
     }
 
     return {
-      body: JSON.stringify({ action, participantes: phones }),
+      body: JSON.stringify({
+        action,
+        participantes: phones,
+        ...(action === 'sync' && selectedIds !== undefined ? { selectedIds } : {}),
+      }),
       headers: { 'Content-Type': 'application/json' },
     };
   };
@@ -271,9 +286,14 @@ export default function LeitorasAdmin() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Erro ao conferir a lista');
       setWhatsPreview(data);
+      setSelectedSuspensions(
+        Array.isArray(data.removidas) ? data.removidas.map((p: any) => p.id) : [],
+      );
+      setSuspensionFilter('');
     } catch (err: any) {
       toast.error(err.message || 'Erro ao conferir a lista do WhatsApp.');
       setWhatsPreview(null);
+      setSelectedSuspensions([]);
     } finally {
       setSyncingWhats(false);
     }
@@ -281,15 +301,23 @@ export default function LeitorasAdmin() {
 
   const handleSyncWhatsapp = async () => {
     if (!whatsPreview) return toast.error('Confira a lista antes de aplicar a sincronização.');
-    if (!confirm(
-      `A lista contém ${whatsPreview.participantesImportados} telefones. ` +
-      `${whatsPreview.removidasCount} contas serão suspensas das áreas privadas e da carteirinha. ` +
-      `Os cadastros serão mantidos e o site público continuará acessível. Aplicar?`,
-    )) return;
+    const totalFlagged = whatsPreview.removidas.length;
+    const totalSelected = selectedSuspensions.length;
+    const totalKept = totalFlagged - totalSelected;
+
+    const confirmMessage =
+      totalFlagged > 0 && totalSelected === 0
+        ? `Nenhuma das ${totalFlagged} contas foi marcada para suspensão — todas serão mantidas ativas. Deseja apenas atualizar a lista do grupo (${whatsPreview.participantesImportados} telefones)${whatsPreview.retornaramCount > 0 ? ` e registrar ${whatsPreview.retornaramCount} retorno(s)` : ''}?`
+        : `A lista contém ${whatsPreview.participantesImportados} telefones. ` +
+          `${totalSelected} de ${totalFlagged} conta(s) selecionada(s) terão o acesso privado e a carteirinha suspensos` +
+          (totalKept > 0 ? ` (${totalKept} serão mantidas ativas)` : '') +
+          `. Os cadastros serão mantidos e o site público continuará acessível. Aplicar?`;
+
+    if (!confirm(confirmMessage)) return;
 
     setSyncingWhats(true);
     try {
-      const options = getWhatsappSyncRequest('sync');
+      const options = getWhatsappSyncRequest('sync', selectedSuspensions);
       const res = await fetch('/api/whatsapp/sync', {
         method: 'POST',
         credentials: 'include',
@@ -298,13 +326,16 @@ export default function LeitorasAdmin() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Erro ao sincronizar WhatsApp');
       toast.success(
-        `Concluído: ${data.removidasCount ?? 0} acesso(s) privado(s) suspenso(s); ` +
-        `${data.retornaramCount ?? 0} ex-integrante(s) identificada(s) novamente no grupo.`,
+        `Concluído: ${data.removidasCount ?? 0} acesso(s) privado(s) suspenso(s)` +
+        (data.mantidasAtivasCount ? `; ${data.mantidasAtivasCount} mantida(s) ativa(s)` : '') +
+        `; ${data.retornaramCount ?? 0} ex-integrante(s) identificada(s) novamente no grupo.`,
       );
       setWhatsPhones('');
       setWhatsFile(null);
       if (whatsFileInputRef.current) whatsFileInputRef.current.value = '';
       setWhatsPreview(null);
+      setSelectedSuspensions([]);
+      setSuspensionFilter('');
       await load(1);
     } catch (err: any) {
       toast.error(err.message || 'Erro ao sincronizar grupo do WhatsApp.');
@@ -480,6 +511,8 @@ export default function LeitorasAdmin() {
                 setWhatsFile(event.target.files?.[0] ?? null);
                 setWhatsPhones('');
                 setWhatsPreview(null);
+                setSelectedSuspensions([]);
+                setSuspensionFilter('');
               }}
               className="w-full rounded-2xl border border-[#D5EFED] bg-[#F2FAF9] p-3 text-xs"
             />
@@ -490,31 +523,104 @@ export default function LeitorasAdmin() {
                 setWhatsFile(null);
                 if (whatsFileInputRef.current) whatsFileInputRef.current.value = '';
                 setWhatsPreview(null);
+                setSelectedSuspensions([]);
+                setSuspensionFilter('');
               }}
               rows={4}
               placeholder={"61999998888\n61988887777\nUse DDD e informe a lista completa"}
               className="w-full p-3.5 bg-[#F2FAF9] border border-[#D5EFED] rounded-2xl text-xs font-mono outline-none focus:bg-white transition-all"
             />
             {whatsPreview && (
-              <div className="rounded-2xl border border-[#D5EFED] bg-[#F2FAF9] p-4 text-xs leading-relaxed text-[#122D34]">
-                <p><strong>{whatsPreview.participantesImportados}</strong> telefones encontrados no arquivo/lista.</p>
-                <p><strong>{whatsPreview.encontradasCount}</strong> contas ativas conferem; <strong>{whatsPreview.removidasCount}</strong> serão suspensas.</p>
-                {whatsPreview.retornaramCount > 0 && (
-                  <p><strong>{whatsPreview.retornaramCount}</strong> ex-integrante(s) voltaram a constar no grupo; a reativação do acesso continua dependendo da administração.</p>
-                )}
+              <div className="rounded-2xl border border-[#D5EFED] bg-[#F2FAF9] p-4 text-xs leading-relaxed text-[#122D34] space-y-3">
+                <div>
+                  <p><strong>{whatsPreview.participantesImportados}</strong> telefones encontrados no arquivo/lista.</p>
+                  <p><strong>{whatsPreview.encontradasCount}</strong> contas ativas conferem; <strong>{whatsPreview.removidasCount}</strong> não constam na lista.</p>
+                  {whatsPreview.retornaramCount > 0 && (
+                    <p><strong>{whatsPreview.retornaramCount}</strong> ex-integrante(s) voltaram a constar no grupo; a reativação do acesso continua dependendo da administração.</p>
+                  )}
+                </div>
+
                 {whatsPreview.removidas.length > 0 && (
-                  <details className="mt-2">
-                    <summary className="cursor-pointer font-bold">Ver quem terá o acesso suspenso</summary>
-                    <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto pl-4">
-                      {whatsPreview.removidas.map((pessoa) => (
-                        <li key={pessoa.email}>
-                          {pessoa.name || pessoa.email}
-                          {pessoa.phone ? <span className="text-[#122D34]/60"> — {pessoa.phone}</span> : null}
-                        </li>
-                      ))}
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 space-y-2">
+                    <p className="font-bold text-amber-950">Por que essas contas serão suspensas?</p>
+                    <p className="text-[11px] text-amber-900">
+                      O telefone cadastrado no site para essas {whatsPreview.removidas.length} conta(s) não foi encontrado entre os {whatsPreview.participantesImportados} números da lista do WhatsApp enviada. A suspensão bloqueia apenas áreas privadas e carteirinha (o cadastro não é apagado). Desmarque quem você deseja manter ativa.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <span className="text-[11px] font-bold text-[#122D34]">
+                        {selectedSuspensions.length} de {whatsPreview.removidas.length} selecionada(s) para suspender
+                      </span>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSuspensions(whatsPreview.removidas.map((p) => p.id))}
+                          className="rounded-lg border border-[#2E6F73]/30 bg-white px-2.5 py-1 text-[10px] font-bold text-[#2E6F73] hover:bg-[#D5EFED]/50"
+                        >
+                          Selecionar todas
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSuspensions([])}
+                          className="rounded-lg border border-[#2E6F73]/30 bg-white px-2.5 py-1 text-[10px] font-bold text-[#122D34]/70 hover:bg-slate-100"
+                        >
+                          Desmarcar todas
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={suspensionFilter}
+                      onChange={(e) => setSuspensionFilter(e.target.value)}
+                      placeholder="Filtrar por nome, e-mail ou telefone..."
+                      className="w-full rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-[11px] outline-none focus:border-[#2E6F73]"
+                    />
+                    <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                      {whatsPreview.removidas
+                        .filter((pessoa) => {
+                          const q = suspensionFilter.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            (pessoa.name ?? '').toLowerCase().includes(q) ||
+                            pessoa.email.toLowerCase().includes(q) ||
+                            (pessoa.phone ?? '').toLowerCase().includes(q)
+                          );
+                        })
+                        .map((pessoa) => {
+                          const checked = selectedSuspensions.includes(pessoa.id);
+                          return (
+                            <li key={pessoa.id} className="rounded-lg border border-amber-200/80 bg-white p-2">
+                              <label className="flex items-start gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setSelectedSuspensions((prev) =>
+                                      prev.includes(pessoa.id)
+                                        ? prev.filter((id) => id !== pessoa.id)
+                                        : [...prev, pessoa.id],
+                                    )
+                                  }
+                                  className="mt-0.5 h-3.5 w-3.5 accent-[#2E6F73]"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-bold text-[#122D34] truncate">
+                                    {pessoa.name || pessoa.email}
+                                  </div>
+                                  <div className="text-[11px] text-[#122D34]/70 break-all">
+                                    {pessoa.phone ? `Tel: ${pessoa.phone}` : 'Sem telefone'} · {pessoa.email}
+                                  </div>
+                                  <div className="text-[10px] text-amber-800 mt-0.5">
+                                    Motivo: {pessoa.motivo || 'Telefone cadastrado não encontrado na lista do WhatsApp.'}
+                                  </div>
+                                </div>
+                              </label>
+                            </li>
+                          );
+                        })}
                     </ul>
-                  </details>
+                  </div>
                 )}
+
                 {whatsPreview.retornaram.length > 0 && (
                   <details className="mt-2">
                     <summary className="cursor-pointer font-bold">Ver ex-integrantes reconhecidas no grupo</summary>
@@ -542,7 +648,13 @@ export default function LeitorasAdmin() {
               disabled={syncingWhats || !whatsPreview}
               className="w-full h-11 rounded-2xl bg-[#122D34] hover:bg-[#2E6F73] text-white font-bold uppercase text-[10px] tracking-widest"
             >
-              {syncingWhats ? <Loader2 className="animate-spin" size={14} /> : 'Aplicar Sincronização'}
+              {syncingWhats ? (
+                <Loader2 className="animate-spin" size={14} />
+              ) : whatsPreview && whatsPreview.removidas.length > 0 ? (
+                `Aplicar (${selectedSuspensions.length} suspensões)`
+              ) : (
+                'Aplicar Sincronização'
+              )}
             </Button>
           </div>
         </aside>

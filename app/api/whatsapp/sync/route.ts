@@ -11,6 +11,10 @@ import {
   whatsAppPhoneMatches,
 } from '@/lib/whatsapp-phone';
 import { CREATE_WHATSAPP_ROSTER, saveWhatsAppRosterStatement } from '@/lib/whatsapp-roster';
+import {
+  buildSuspensionReason,
+  selectAccountsForSuspension,
+} from '@/lib/whatsapp-sync';
 import type { InStatement } from '@libsql/client';
 
 export const dynamic = 'force-dynamic';
@@ -25,9 +29,23 @@ async function readSyncInput(request: Request, jsonBody?: any) {
     if (!(file instanceof File)) {
       throw new WhatsAppImportError('Selecione um arquivo .xlsx, .docx ou .pdf.');
     }
+    const rawSelectedIds = formData.get('selectedIds');
+    let selectedIds: string[] | undefined;
+    if (typeof rawSelectedIds === 'string' && rawSelectedIds.trim()) {
+      try {
+        const parsed = JSON.parse(rawSelectedIds);
+        if (!Array.isArray(parsed)) {
+          throw new Error('invalid');
+        }
+        selectedIds = parsed.map((id) => String(id).trim()).filter(Boolean);
+      } catch {
+        throw new WhatsAppImportError('Seleção de contas para suspensão inválida.');
+      }
+    }
     return {
       action: String(formData.get('action') ?? ''),
       participants: await extractWhatsAppPhones(file),
+      selectedIds,
     };
   }
 
@@ -49,13 +67,22 @@ async function readSyncInput(request: Request, jsonBody?: any) {
     throw new WhatsAppImportError('A lista não contém telefones válidos.');
   }
 
+  const selectedIds = Array.isArray(body?.selectedIds)
+    ? body.selectedIds.map((id: unknown) => String(id).trim()).filter(Boolean)
+    : undefined;
+
   return {
     action: String(body?.action ?? ''),
     participants: [...new Set(participants)],
+    selectedIds,
   };
 }
 
-async function compareParticipants(participants: string[], apply: boolean) {
+async function compareParticipants(
+  participants: string[],
+  apply: boolean,
+  selectedIds?: string[],
+) {
   const listaGrupo = new Set(participants.map(normalizeWhatsAppPhone).filter(Boolean));
   const listaGrupoVariants = new Set<string>();
   for (const phone of listaGrupo) {
@@ -84,6 +111,10 @@ async function compareParticipants(participants: string[], apply: boolean) {
     (leitora) => leitora.role !== 'admin' && !normalizeWhatsAppPhone(leitora.phone),
   ).length;
   const removidas = elegiveis.filter((leitora) => !estaNaLista(leitora.phone));
+  const { aSuspender, mantidasAtivasCount } = selectAccountsForSuspension(
+    removidas,
+    selectedIds,
+  );
   const retornadas = await db
     .select({
       id: colaboradoras.id,
@@ -104,7 +135,7 @@ async function compareParticipants(participants: string[], apply: boolean) {
     const statements: InStatement[] = [
       CREATE_WHATSAPP_ROSTER,
       saveWhatsAppRosterStatement([...listaGrupo]),
-      ...removidas.map((leitora) => ({
+      ...aSuspender.map((leitora) => ({
         sql: "UPDATE colaboradoras SET active = 0, status = 'saiu_grupo' WHERE id = ? AND active = 1 AND (role IS NULL OR role != 'admin')",
         args: [leitora.id],
       })),
@@ -121,9 +152,16 @@ async function compareParticipants(participants: string[], apply: boolean) {
     participantesImportados: listaGrupo.size,
     encontradasCount: elegiveis.length - removidas.length,
     semTelefone,
-    removidasCount: removidas.length,
+    removidasCount: apply ? aSuspender.length : removidas.length,
+    mantidasAtivasCount: apply ? mantidasAtivasCount : 0,
     retornaramCount: encontradasNovamente.length,
-    removidas: removidas.map(({ email, name, phone }) => ({ email, name, phone })),
+    removidas: removidas.map(({ id, email, name, phone }) => ({
+      id,
+      email,
+      name,
+      phone,
+      motivo: buildSuspensionReason(phone, listaGrupo.size),
+    })),
     retornaram: encontradasNovamente.map(({ email, name, phone }) => ({ email, name, phone })),
   };
 }
@@ -399,12 +437,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true });
     }
 
-    const { action, participants } = await readSyncInput(request, body);
+    const { action, participants, selectedIds } = await readSyncInput(request, body);
     if (action === 'preview' || action === 'sync') {
       if (action === 'preview') {
         await requireAdmin(request);
       }
-      const result = await compareParticipants(participants, action === 'sync');
+      const result = await compareParticipants(
+        participants,
+        action === 'sync',
+        action === 'sync' ? selectedIds : undefined,
+      );
       return NextResponse.json({ success: true, ...result });
     }
 
