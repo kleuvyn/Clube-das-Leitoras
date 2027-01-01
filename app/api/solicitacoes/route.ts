@@ -4,7 +4,7 @@ import { client, db, dbWrite, isWriteBlockedError, writeClient } from '@/lib/db'
 import { solicitacoes, colaboradoras, carteirinhas, empreendedoras, escritoras, parcerias } from '@/lib/db/schema';
 import { and, asc, eq, desc, inArray, or, sql } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
-import { normalizeWhatsAppPhone } from '@/lib/whatsapp-phone';
+import { getCanonicalWhatsAppPhone, normalizeWhatsAppPhone } from '@/lib/whatsapp-phone';
 import { checkWhatsAppRoster, whatsAppRegistrationError } from '@/lib/whatsapp-roster';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
@@ -243,6 +243,7 @@ export async function GET(request: Request) {
     const offset = (page - 1) * limit;
     const status = normalizeSolicitacaoStatus(searchParams.get('status'));
     const tipo = searchParams.get('tipo')?.toLowerCase();
+    const whatsappFilter = searchParams.get('whatsapp')?.toLowerCase();
     const search = searchParams.get('search')?.trim().toLowerCase();
 
     const statusEfetivoExpr = sql<string>`CASE
@@ -366,12 +367,49 @@ export async function GET(request: Request) {
           approvedAt: sql<null>`null`.as('approvedAt'),
         };
 
-    const [rows, countResult] = await Promise.all([
-      db.select(selectFields).from(solicitacoes).where(whereClause).orderBy(desc(solicitacoes.createdAt)).limit(limit).offset(offset),
+    const shouldFilterByWhatsApp = whatsappFilter === 'present' || whatsappFilter === 'absent';
+    const [rows, countResult, rosterSet] = await Promise.all([
+      shouldFilterByWhatsApp
+        ? db.select(selectFields).from(solicitacoes).where(whereClause).orderBy(desc(solicitacoes.createdAt))
+        : db.select(selectFields).from(solicitacoes).where(whereClause).orderBy(desc(solicitacoes.createdAt)).limit(limit).offset(offset),
       db.select({ count: sql<number>`cast(count(*) as integer)` }).from(solicitacoes).where(whereClause),
+      (async (): Promise<Set<string> | null> => {
+        try {
+          const result = await writeClient.execute(
+            'SELECT telefones FROM whatsapp_grupo_lista WHERE id = 1',
+          );
+          const raw = result.rows?.[0]?.telefones;
+          if (typeof raw !== 'string') return null;
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return null;
+          return new Set(parsed.map((p) => getCanonicalWhatsAppPhone(String(p))).filter(Boolean));
+        } catch {
+          return null;
+        }
+      })(),
     ]);
 
-    const normalizedRows = await Promise.all(rows.map(async (row: any) => {
+    const getWhatsappMatch = (row: { whatsapp?: string | null; telefone?: string | null }) => {
+      const canonical = getCanonicalWhatsAppPhone(row.whatsapp || row.telefone);
+      if (!canonical) return 'invalid' as const;
+      if (!rosterSet) return 'unavailable' as const;
+      return rosterSet.has(canonical) ? ('present' as const) : ('absent' as const);
+    };
+
+    const rowsWithMatch = rows.map((row: any) => ({
+      ...row,
+      whatsappMatch: getWhatsappMatch(row),
+    }));
+
+    const filteredByWhatsApp = shouldFilterByWhatsApp
+      ? rowsWithMatch.filter((row: any) => row.whatsappMatch === whatsappFilter)
+      : rowsWithMatch;
+
+    const pagedRows = shouldFilterByWhatsApp
+      ? filteredByWhatsApp.slice(offset, offset + limit)
+      : filteredByWhatsApp;
+
+    const normalizedRows = await Promise.all(pagedRows.map(async (row: any) => {
       const currentFotoUrl = sanitizeAssetUrl(row.fotoUrl);
       if (currentFotoUrl) {
         return { ...row, fotoUrl: currentFotoUrl };
@@ -427,12 +465,13 @@ export async function GET(request: Request) {
       return NextResponse.json(filteredRows);
     }
 
-    const total = countResult[0]?.count || 0;
+    const total = shouldFilterByWhatsApp ? filteredByWhatsApp.length : (countResult[0]?.count || 0);
     const pages = Math.ceil(total / limit);
 
     return NextResponse.json({
       data: normalizedRows,
-      pagination: { page, limit, total, pages, hasMore: page < pages }
+      pagination: { page, limit, total, pages, hasMore: page < pages },
+      whatsappRosterAvailable: rosterSet !== null,
     });
   } catch (error: any) {
     console.error('[solicitacoes][GET] erro ao listar solicitações:', error);
@@ -1132,6 +1171,33 @@ export async function DELETE(request: Request) {
   try {
     await requireSolicitacoesAdmin(request);
     const { searchParams } = new URL(request.url);
+    const bulkStatus = searchParams.get('status')?.trim().toLowerCase();
+
+    if (bulkStatus === 'rejeitada') {
+      await requireAdmin(request);
+      try {
+        const rejeitadas = await db
+          .select({ id: solicitacoes.id })
+          .from(solicitacoes)
+          .where(sql`lower(trim(${solicitacoes.status})) = 'rejeitada'`);
+
+        if (rejeitadas.length === 0) {
+          return NextResponse.json({ success: true, deletedCount: 0 }, { status: 200 });
+        }
+
+        const ids = rejeitadas.map((row) => row.id);
+        await dbWrite.delete(carteirinhas).where(inArray(carteirinhas.solicitacaoId, ids));
+        await dbWrite.delete(solicitacoes).where(inArray(solicitacoes.id, ids));
+
+        return NextResponse.json({ success: true, deletedCount: ids.length }, { status: 200 });
+      } catch (err) {
+        if (isWriteBlockedError(err)) {
+          return NextResponse.json({ error: 'Não é possível excluir solicitações: banco em modo somente leitura' }, { status: 503 });
+        }
+        throw err;
+      }
+    }
+
     const id = searchParams.get('id');
     if (!id) {
       return NextResponse.json({ error: 'ID da solicitação é obrigatório' }, { status: 400 });

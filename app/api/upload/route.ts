@@ -26,10 +26,19 @@ export async function POST(request: Request) {
     }
 
     const rawMimeType = (file.type || '').toLowerCase();
-    const isEpubByExtension =
-      file.name?.toLowerCase().endsWith('.epub') &&
-      (!rawMimeType || rawMimeType === 'application/octet-stream' || rawMimeType === 'application/epub+zip');
-    const mimeType = isEpubByExtension ? 'application/epub+zip' : rawMimeType;
+    const lowerName = (file.name || '').toLowerCase();
+    const isMissingOrGenericMime = !rawMimeType || rawMimeType === 'application/octet-stream';
+    const imageMimeByExtension: Array<[RegExp, string]> = [
+      [/\.jpe?g$/, 'image/jpeg'],
+      [/\.png$/, 'image/png'],
+      [/\.webp$/, 'image/webp'],
+      [/\.gif$/, 'image/gif'],
+    ];
+    const matchedImageMime = isMissingOrGenericMime
+      ? imageMimeByExtension.find(([pattern]) => pattern.test(lowerName))?.[1]
+      : undefined;
+    const isEpubByExtension = lowerName.endsWith('.epub') && (isMissingOrGenericMime || rawMimeType === 'application/epub+zip');
+    const mimeType = isEpubByExtension ? 'application/epub+zip' : (matchedImageMime || rawMimeType);
     const isImage = ALLOWED_IMAGE_TYPES.includes(mimeType);
     const isDocument = ALLOWED_DOCUMENT_TYPES.includes(mimeType);
 

@@ -56,7 +56,7 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
   const normalizeStatus = (status: string | undefined) => (status || '').toLowerCase().trim()
 
   const PLANNED_STATUSES = ['planejado', 'planejados', 'planned', 'planning', 'quero-ler', 'quero ler', 'wishlist', 'desejado']
-  const READING_STATUSES = ['lendo', 'reading', 'in progress', 'em andamento', 'andamento']
+  const READING_STATUSES = ['lendo', 'reading', 'in progress', 'in-progress', 'em andamento', 'andamento', 'currently reading', 'currently-reading']
   const FINISHED_STATUSES = ['lido', 'finished', 'concluido', 'concluído', 'read', 'finalizado']
 
   const monthStart = new Date(Date.UTC(year, monthIndex, 1, 0, 0, 0))
@@ -141,6 +141,15 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
         const bookDay = Number(r.day) || 0
         if (bookDay >= 1 && bookDay <= (days || 31)) {
           map[bookDay - 1].push(r)
+        } else if (readingStatus) {
+          const currentDate = new Date()
+          const isCurrentMonth = year === currentDate.getFullYear() && monthIndex === currentDate.getMonth()
+          if (isCurrentMonth) {
+            const anchorDay = Math.min(Math.max(todayDay, 1), days || 31)
+            map[anchorDay - 1].push(r)
+          } else if (Number(r.month) === monthIndex + 1 && Number(r.year) === year) {
+            map[0].push(r)
+          }
         } else if (plannedStatus && Number(r.month) === monthIndex + 1 && Number(r.year) === year) {
           // Planned entries without dates are anchored to day 1 so they stay visible.
           map[0].push(r)

@@ -61,6 +61,7 @@ export default async function CalendarioPage({
        WHERE LOWER(email) = LOWER($1)
          AND (
            year = $2
+           OR LOWER(TRIM(COALESCE(status, ''))) IN ('lendo', 'reading', 'in progress', 'in-progress', 'em andamento', 'andamento', 'currently reading', 'currently-reading')
            OR (
              start_date IS NOT NULL
              AND start_date < $3

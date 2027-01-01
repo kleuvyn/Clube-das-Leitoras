@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 
     const dateRangeCondition = hasMonth
       ? `AND (
-          rd.status IN ('lendo', 'reading', 'planejado', 'planned')
+          LOWER(TRIM(COALESCE(rd.status, ''))) IN ('lendo', 'reading', 'in progress', 'in-progress', 'em andamento', 'andamento', 'currently reading', 'currently-reading', 'planejado', 'planejados', 'planned')
           OR (
             rd.start_date IS NOT NULL
             AND rd.start_date <= $2
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
           : `AND rd.year = $2`
         : includeAllYears
           ? ""
-          : `AND (rd.year = $2 OR rd.status IN ('lendo', 'reading'))`;
+          : `AND (rd.year = $2 OR LOWER(TRIM(COALESCE(rd.status, ''))) IN ('lendo', 'reading', 'in progress', 'in-progress', 'em andamento', 'andamento', 'currently reading', 'currently-reading'))`;
 
     const query = `
       SELECT rd.*, br.rating,

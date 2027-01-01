@@ -22,10 +22,15 @@ export async function GET(
       ? arquivo.dados
       : Buffer.from(arquivo.dados as ArrayBuffer);
 
+    const contentType =
+      arquivo.mimeType?.toLowerCase() === 'image/jpg'
+        ? 'image/jpeg'
+        : arquivo.mimeType;
+
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
-        'Content-Type': arquivo.mimeType,
+        'Content-Type': contentType,
         'Content-Length': String(buffer.byteLength),
         'Cache-Control': 'public, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff',

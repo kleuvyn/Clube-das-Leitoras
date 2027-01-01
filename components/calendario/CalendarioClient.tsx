@@ -230,7 +230,9 @@ export function CalendarioClient({
   const readingNowBooks = useMemo(
     () =>
       (initialReadings || []).filter((r: any) =>
-        ["lendo", "reading"].includes(String(r.status || "").toLowerCase().trim())
+        ["lendo", "reading", "in progress", "in-progress", "em andamento", "andamento", "currently reading", "currently-reading"].includes(
+          String(r.status || "").toLowerCase().trim()
+        )
       ),
     [initialReadings]
   );

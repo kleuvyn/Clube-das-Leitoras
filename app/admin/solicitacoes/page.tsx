@@ -22,6 +22,7 @@ type Solicitacao = {
   mensagem?: string;
   enderecoCompleto?: string;
   status: string;
+  whatsappMatch?: 'present' | 'absent' | 'invalid' | 'unavailable';
   createdAt: string | number;
   approvedAt?: string | number | null;
 };
@@ -32,6 +33,7 @@ export default function SolicitacoesAdmin() {
   const [filtro, setFiltro] = useState('todas');
   type SolicitacaoType = 'todas' | 'leitora' | 'escritora' | 'empreendedora' | 'parceria' | 'carteirinha';
   const [statusFiltro, setStatusFiltro] = useState('pendente');
+  const [whatsappFiltro, setWhatsappFiltro] = useState<'todos' | 'present' | 'absent'>('todos');
   const [showAllPendentes, setShowAllPendentes] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -50,6 +52,7 @@ export default function SolicitacoesAdmin() {
       const params = new URLSearchParams({ page: String(pageNum), limit: String(effectiveLimit) });
       if (statusFiltro !== 'todos') params.append('status', statusFiltro);
       if (filtro !== 'todas') params.append('tipo', filtro);
+      if (whatsappFiltro !== 'todos') params.append('whatsapp', whatsappFiltro);
       const currentSearchTerm = forcedSearchTerm ?? searchTerm;
       if (currentSearchTerm.trim()) params.append('search', currentSearchTerm.trim());
       const res = await fetch(`/api/solicitacoes?${params.toString()}`, { cache: 'no-store', credentials: 'include' });
@@ -81,7 +84,7 @@ export default function SolicitacoesAdmin() {
     }
   }, [searchParams]);
 
-  useEffect(() => { load(1); }, [filtro, statusFiltro, showAllPendentes]);
+  useEffect(() => { load(1); }, [filtro, statusFiltro, whatsappFiltro, showAllPendentes]);
 
 const atualizarStatus = async (id: string, status: string, item?: Solicitacao) => {
     if (status === 'aprovada' && item && ['empreendedora', 'escritora'].includes(item.tipo) && !item.fotoUrl) {
@@ -116,6 +119,29 @@ const atualizarStatus = async (id: string, status: string, item?: Solicitacao) =
       await load(page);
     } catch (err: any) {
       toast.error(err.message || 'Erro ao atualizar.', { id: loadingToast });
+    }
+  };
+
+  const apagarRejeitadas = async () => {
+    if (!confirm('Apagar permanentemente TODAS as solicitações rejeitadas do site?')) return;
+    const loadingToast = toast.loading('Apagando solicitações rejeitadas...');
+    try {
+      const res = await fetch('/api/solicitacoes?status=rejeitada', {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Falha ao apagar rejeitadas');
+      const count = Number(data?.deletedCount ?? 0);
+      toast.success(
+        count > 0
+          ? `${count} solicitação(ões) rejeitada(s) apagada(s).`
+          : 'Nenhuma solicitação rejeitada encontrada.',
+        { id: loadingToast },
+      );
+      await load(1);
+    } catch (err: any) {
+      toast.error(err.message || 'Erro ao apagar solicitações rejeitadas.', { id: loadingToast });
     }
   };
 
@@ -286,22 +312,59 @@ const atualizarStatus = async (id: string, status: string, item?: Solicitacao) =
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2 p-1 bg-slate-100 rounded-xl w-fit">
-        {['todos', 'pendente', 'aprovada'].map(status => (
-          <button
-            key={status}
-            onClick={() => setStatusFiltro(status)}
-            className={`px-6 py-2 rounded-lg text-xs font-bold uppercase tracking-widest transition-all ${
-              statusFiltro === status ? 'bg-white shadow-sm text-rosa-gabi' : 'text-slate-500 hover:text-slate-700'
-            }`}
-          >
-            {status === 'todos'
-              ? 'Todos'
-              : status === 'pendente'
-                ? 'Pendentes'
-                : 'Aprovadas'}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap gap-2 p-1 bg-slate-100 rounded-xl w-fit">
+          {['todos', 'pendente', 'aprovada', 'rejeitada'].map(status => (
+            <button
+              key={status}
+              onClick={() => setStatusFiltro(status)}
+              className={`px-6 py-2 rounded-lg text-xs font-bold uppercase tracking-widest transition-all ${
+                statusFiltro === status ? 'bg-white shadow-sm text-rosa-gabi' : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              {status === 'todos'
+                ? 'Todos'
+                : status === 'pendente'
+                  ? 'Pendentes'
+                  : status === 'aprovada'
+                    ? 'Aprovadas'
+                    : 'Rejeitadas'}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-2 p-1 bg-slate-100 rounded-xl w-fit">
+          {([
+            ['todos', 'WhatsApp: Todos'],
+            ['present', 'Na lista (prontas)'],
+            ['absent', 'Fora da lista'],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              onClick={() => setWhatsappFiltro(value)}
+              className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-widest transition-all ${
+                whatsappFiltro === value
+                  ? value === 'present'
+                    ? 'bg-emerald-600 shadow-sm text-white'
+                    : value === 'absent'
+                      ? 'bg-rose-600 shadow-sm text-white'
+                      : 'bg-white shadow-sm text-rosa-gabi'
+                  : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <Button
+          type="button"
+          onClick={apagarRejeitadas}
+          variant="outline"
+          className="rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold uppercase tracking-widest"
+        >
+          Apagar rejeitadas
+        </Button>
       </div>
 
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full">
@@ -370,6 +433,26 @@ const atualizarStatus = async (id: string, status: string, item?: Solicitacao) =
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-tighter text-rosa-gabi block mb-1">{item.tipo}</span>
                     <h3 className="text-xl font-serif text-slate-900 leading-tight">{item.nome}</h3>
+                    {item.whatsappMatch === 'present' && (
+                      <span className="mt-2 inline-flex rounded-full bg-emerald-100 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                        Na lista do WhatsApp
+                      </span>
+                    )}
+                    {item.whatsappMatch === 'absent' && (
+                      <span className="mt-2 inline-flex rounded-full bg-rose-100 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                        Fora da lista do WhatsApp
+                      </span>
+                    )}
+                    {item.whatsappMatch === 'invalid' && (
+                      <span className="mt-2 inline-flex rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                        Sem telefone válido
+                      </span>
+                    )}
+                    {item.whatsappMatch === 'unavailable' && (
+                      <span className="mt-2 inline-flex rounded-full bg-amber-100 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                        Lista não sincronizada
+                      </span>
+                    )}
                   </div>
                   <div className="space-y-2 text-sm text-slate-500">
                     <div className="flex items-center gap-2"><Mail size={14} className="opacity-40" /> {item.email}</div>

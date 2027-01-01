@@ -21,6 +21,7 @@ const ROMANOS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','
 export default function HomeJornalClubeLeitoras() {
   const [indiceAtivo, setIndiceAtivo] = useState(0);
   const [livroDoMes, setLivroDoMes] = useState<LivroAtual | null>(null);
+  const [coverError, setCoverError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [curadoriaMemoria, setCuradoriaMemoria] = useState<{ mes: string; livro: string; autor: string }[]>([]);
 
@@ -30,6 +31,10 @@ export default function HomeJornalClubeLeitoras() {
   const fotosEncontros = ["/1.jpeg", "/2.jpeg", "/3.jpg", "/4.jpeg", "/5.jpeg", "/6.jpeg", "/7.jpg", "/8.jpg", "/9.jpg", "/10.jpg", "/11.jpeg", "/12.jpg", "/13.jpeg", "/14.jpeg", "/15.jpeg", "/16.jpeg", "/17.jpeg", "/18.jpeg", "/19.jpeg", "/20.jpeg", "/21.jpeg", "/22.jpeg", "/23.jpeg"];
 
   const anoCuradoria = anoAtual - 1;
+
+  useEffect(() => {
+    setCoverError(false);
+  }, [livroDoMes?.capa]);
 
   useEffect(() => {
     async function buscarMemoria() {
@@ -219,7 +224,7 @@ export default function HomeJornalClubeLeitoras() {
                   <div className="aspect-3/4 relative overflow-hidden rounded-xl shadow-[0_12px_28px_rgba(18,45,52,0.12)] bg-white">
                     {(() => {
                       const coverSrc = String(livroDoMes.capa || '').trim();
-                      const src = coverSrc || '/baixoparaiso.png';
+                      const src = !coverError && coverSrc ? coverSrc : '/baixoparaiso.png';
                       const isLocalPublic = src.startsWith('/') && !src.startsWith('//');
                       const isDataUri = src.toLowerCase().startsWith('data:');
 
@@ -229,15 +234,18 @@ export default function HomeJornalClubeLeitoras() {
                           alt={livroDoMes.titulo || 'Capa do livro do mês'}
                           fill
                           className="object-cover"
-                          style={{ width: 'auto', height: 'auto', filter: 'none', opacity: 1 }}
+                          onError={() => {
+                            if (src !== '/baixoparaiso.png') setCoverError(true);
+                          }}
                           unoptimized
                         />
                       ) : (
                         <img
                           src={src}
                           alt={livroDoMes.titulo || 'Capa do livro do mês'}
+                          referrerPolicy="no-referrer"
+                          onError={() => setCoverError(true)}
                           className="absolute inset-0 w-full h-full object-cover"
-                          style={{ width: 'auto', height: 'auto' }}
                         />
                       );
                     })()}
