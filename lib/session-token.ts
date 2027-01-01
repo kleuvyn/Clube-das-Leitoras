@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-const SESSION_DURATION_SECONDS = 7 * 24 * 60 * 60;
+export const SESSION_DURATION_SECONDS = 7 * 24 * 60 * 60;
 
 export interface SessionTokenData {
   id: string;

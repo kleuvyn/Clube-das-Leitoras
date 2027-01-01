@@ -4,6 +4,11 @@ As sessões usam tokens HMAC assinados, com validade de sete dias. Configure
 `SESSION_SECRET` com pelo menos 32 bytes aleatórios no ambiente local e no
 ambiente de produção. Se não estiver definido, o sistema deriva uma chave
 separada de `DATA_ENCRYPTION_KEY`, que também precisa ter pelo menos 32 bytes.
+No celular, a opção de manter a conexão faz os cookies de identificação da
+interface persistirem pelo mesmo prazo, inclusive ao fechar o aplicativo PWA.
+Ela pode ser desmarcada em aparelhos compartilhados; sair apaga os cookies.
+Ao desmarcá-la no celular, o cookie de autenticação também passa a durar apenas
+a sessão do navegador. Em aparelhos compartilhados, saia da conta ao terminar.
 Um valor dedicado pode ser gerado com:
 
 ```sh

@@ -5,7 +5,7 @@ import { sql, eq } from 'drizzle-orm';
 import * as bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import { concederConchinhas } from '@/lib/conchinhas';
-import { createSessionToken, SessionConfigurationError } from '@/lib/session-token';
+import { createSessionToken, SESSION_DURATION_SECONDS, SessionConfigurationError } from '@/lib/session-token';
 import { isSiteLockedForPublic } from '@/lib/maintenance';
 import { contaPodeAcessar } from '@/lib/acesso-conta';
 
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
-        maxAge: 7 * 24 * 60 * 60,
+        ...(body.manterConectada === false ? {} : { maxAge: SESSION_DURATION_SECONDS }),
       });
       cookieStore.delete('clube-sessao');
     } else {
@@ -122,7 +122,7 @@ export async function POST(request: Request) {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
-        maxAge: 7 * 24 * 60 * 60,
+        ...(body.manterConectada === false ? {} : { maxAge: SESSION_DURATION_SECONDS }),
       });
       cookieStore.delete('clube-admin-token');
     }
@@ -132,6 +132,7 @@ export async function POST(request: Request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
+      ...(body.manterConectada === true ? { maxAge: SESSION_DURATION_SECONDS } : {}),
     });
 
     cookieStore.set('clube-user-name', user.name ?? '', {
@@ -139,6 +140,7 @@ export async function POST(request: Request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
+      ...(body.manterConectada === true ? { maxAge: SESSION_DURATION_SECONDS } : {}),
     });
 
     try {

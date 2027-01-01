@@ -12,6 +12,7 @@ export default function LoginCafeFuncional() {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [aceitouTermos, setAceitouTermos] = useState(false);
+  const [manterConectada, setManterConectada] = useState(true);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -34,6 +35,7 @@ export default function LoginCafeFuncional() {
           consentimento: aceitouTermos,
           consentimentoVersao: '1.0',
           consentimentoFinalidade: 'Acesso e uso de serviços do Clube das Leitoras',
+          manterConectada: window.matchMedia('(max-width: 1023px)').matches ? manterConectada : undefined,
         }),
       });
       const data = await res.json();
@@ -183,6 +185,18 @@ export default function LoginCafeFuncional() {
                     {erro}
                   </p>
                 )}
+
+                <label className="flex items-start gap-3 py-1 lg:hidden">
+                  <input
+                    type="checkbox"
+                    checked={manterConectada}
+                    onChange={(e) => setManterConectada(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#2E6F73]"
+                  />
+                  <span className="text-xs font-medium text-[#122D34]/80">
+                    Manter conectada neste celular por até 7 dias. Em aparelhos compartilhados, desmarque e saia da conta ao terminar.
+                  </span>
+                </label>
 
                 <button
                   type="button"
