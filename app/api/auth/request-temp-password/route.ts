@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { db, dbWrite, client } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { contaPodeAcessar } from '@/lib/acesso-conta';
 import {
   generateUniqueTempPassword,
@@ -43,7 +43,11 @@ export async function POST(request: Request) {
 
     await ensureTempPasswordExpiresAtColumn();
 
-    const [user] = await db.select().from(colaboradoras).where(eq(colaboradoras.email, email));
+    const [user] = await db
+      .select()
+      .from(colaboradoras)
+      .where(sql`LOWER(TRIM(${colaboradoras.email})) = LOWER(TRIM(${email}))`)
+      .limit(1);
     const genericResponse = {
       success: true,
       message: 'Se o e-mail estiver registrado e ativo, você receberá instruções em breve.',
