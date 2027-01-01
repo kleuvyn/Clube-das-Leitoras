@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Globe, Calendar, Laptop, ArrowRight, Info, Video, Download, Archive, ChevronDown, ChevronUp, Loader2, Youtube, FileText, Send, MessageCircle, Heart, Book, Edit3, X } from 'lucide-react';
+import { Globe, Calendar, Laptop, ArrowRight, Info, Video, Download, Archive, ChevronDown, ChevronUp, Loader2, Youtube, FileText, Send, MessageCircle, Heart, Book, Edit3, Trash2, X } from 'lucide-react';
 import Image from 'next/image';
 import { Button } from "@/components/ui/button";
 import { toast } from 'sonner';
@@ -61,6 +61,7 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
   const [editingReflectionId, setEditingReflectionId] = useState<string | null>(null);
   const [editingReflectionText, setEditingReflectionText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [savingLike, setSavingLike] = useState<string | null>(null);
 
   const carregar = async () => {
@@ -124,6 +125,28 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
       toast.error('Erro de conexão.');
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  const deleteReflection = async (reflexaoId: string) => {
+    if (!window.confirm('Excluir esta reflexão?')) return;
+    setDeletingId(reflexaoId);
+    try {
+      const res = await fetch(`/api/rodaonline/reflexoes?id=${encodeURIComponent(reflexaoId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Erro ao excluir reflexão.');
+      } else {
+        toast.success('Reflexão excluída!');
+        setReflexoes(prev => prev.filter(r => r.id !== reflexaoId));
+        if (editingReflectionId === reflexaoId) cancelEditingReflection();
+      }
+    } catch {
+      toast.error('Erro de conexão.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -268,13 +291,23 @@ function SecaoReflexoesRoda({ rodaId, temaNome }: { rodaId: string; temaNome: st
                     Responder
                   </button>
                   {canEditReflection(r) && (
-                    <button
-                      type="button"
-                      onClick={() => startEditingReflection(r)}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2E6F73] hover:text-[#122D34]"
-                    >
-                      <Edit3 size={12} /> Editar
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => startEditingReflection(r)}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2E6F73] hover:text-[#122D34]"
+                      >
+                        <Edit3 size={12} /> Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteReflection(r.id)}
+                        disabled={deletingId === r.id}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2E6F73] hover:text-rose-700 disabled:opacity-40"
+                      >
+                        <Trash2 size={12} /> Excluir
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

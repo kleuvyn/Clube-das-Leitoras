@@ -1,11 +1,20 @@
 import { NextResponse } from 'next/server';
-import { requireAdminOrColaboradora } from '@/lib/auth';
+import { isAuthError, requireMember } from '@/lib/auth';
 import { db, dbWrite } from '@/lib/db';
 import { reflexoesLobos } from '@/lib/db/schema';
 import { analyzeContentModeration } from '@/lib/content-moderation';
 import { eq, desc, sql } from 'drizzle-orm';
 
 export const dynamic = 'force-dynamic';
+
+async function getOptionalMember(request: Request) {
+  try {
+    return await requireMember(request);
+  } catch (error) {
+    if (isAuthError(error)) return null;
+    throw error;
+  }
+}
 
 export async function GET(request: Request) {
   try {
@@ -57,7 +66,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { leituraId, autoraNome, autoraEmail, texto } = body;
+    const { leituraId, autoraNome, texto } = body;
 
     if (!leituraId || !autoraNome?.trim() || !texto?.trim()) {
       return NextResponse.json({ error: 'leituraId, autoraNome e texto são obrigatórios' }, { status: 400 });
@@ -68,15 +77,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Conteúdo não permitido' }, { status: 422 });
     }
 
+    const member = await getOptionalMember(request);
+    const emailBonus = member?.email.trim().toLowerCase() ?? null;
+
     const [inserted] = await dbWrite.insert(reflexoesLobos).values({
       leituraId,
       autoraNome: autoraNome.trim(),
-      autoraEmail: autoraEmail?.trim() || null,
+      autoraEmail: emailBonus,
       texto: texto.trim(),
     }).returning();
 
     let conchinhas = null;
-    const emailBonus = autoraEmail?.trim().toLowerCase();
     if (emailBonus) {
       const { concederConchinhas } = await import('@/lib/conchinhas');
       conchinhas = await concederConchinhas({
@@ -93,16 +104,69 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const { id, texto } = body;
+
+    if (!id || !texto?.trim()) {
+      return NextResponse.json({ error: 'ID e texto são obrigatórios para edição.' }, { status: 400 });
+    }
+
+    const member = await requireMember(request);
+
+    const [existing] = await db.select().from(reflexoesLobos).where(eq(reflexoesLobos.id, id)).limit(1);
+    if (!existing) {
+      return NextResponse.json({ error: 'Reflexão não encontrada.' }, { status: 404 });
+    }
+
+    const authorEmail = existing.autoraEmail?.trim().toLowerCase();
+    const memberEmail = member.email.trim().toLowerCase();
+    const ownsReflection = Boolean(authorEmail && memberEmail && authorEmail === memberEmail);
+
+    if (!ownsReflection) {
+      return NextResponse.json({ error: 'Sem permissão para editar esta reflexão.' }, { status: 403 });
+    }
+
+    const moderation = analyzeContentModeration(texto.trim(), []);
+    if (moderation.blocked) {
+      return NextResponse.json({ error: 'Conteúdo não permitido' }, { status: 422 });
+    }
+
+    const [updated] = await dbWrite.update(reflexoesLobos)
+      .set({ texto: texto.trim() })
+      .where(eq(reflexoesLobos.id, id))
+      .returning();
+
+    return NextResponse.json(updated);
+  } catch (err) {
+    if (isAuthError(err)) return NextResponse.json({ error: err.message }, { status: err.status });
+    console.error('Erro PATCH /api/leitura/reflexoes:', err);
+    return NextResponse.json({ error: 'Erro ao atualizar reflexão.' }, { status: 500 });
+  }
+}
+
 export async function DELETE(request: Request) {
   try {
-    await requireAdminOrColaboradora();
+    const member = await requireMember(request);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'ID necessário' }, { status: 400 });
 
+    const [existing] = await db.select().from(reflexoesLobos).where(eq(reflexoesLobos.id, id)).limit(1);
+    if (!existing) return NextResponse.json({ error: 'Reflexão não encontrada.' }, { status: 404 });
+
+    const authorEmail = existing.autoraEmail?.trim().toLowerCase();
+    const memberEmail = member.email.trim().toLowerCase();
+    const ownsReflection = Boolean(authorEmail && memberEmail && authorEmail === memberEmail);
+    if (!ownsReflection && member.role !== 'admin' && member.role !== 'colaboradora') {
+      return NextResponse.json({ error: 'Sem permissão para excluir esta reflexão.' }, { status: 403 });
+    }
+
     await dbWrite.delete(reflexoesLobos).where(eq(reflexoesLobos.id, id));
     return NextResponse.json({ success: true });
   } catch (err) {
+    if (isAuthError(err)) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error('Erro DELETE /api/leitura/reflexoes:', err);
     return NextResponse.json({ error: 'Erro ao excluir' }, { status: 500 });
   }

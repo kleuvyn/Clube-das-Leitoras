@@ -108,4 +108,15 @@ test('edição de reflexão exige sessão válida e email autenticado da autora'
   assert.equal((await patch('a', '', '', 'like')).status, 401);
   assert.equal((await patch('a', `clube-sessao=${token('a')}`, '', 'like')).status, 200);
   assert.equal((await setup.execute("SELECT likes FROM reflexoes_roda_online WHERE id = 'a'")).rows[0].likes, 1);
+
+  const remove = (id: string, cookie: string) =>
+    route.DELETE(new Request(`http://localhost/api/rodaonline/reflexoes?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { cookie },
+    }));
+  assert.equal((await remove('a', forged)).status, 401);
+  assert.equal((await remove('b', `clube-sessao=${token('a')}`)).status, 403);
+  assert.equal((await remove('inexistente', `clube-sessao=${token('a')}`)).status, 404);
+  assert.equal((await remove('a', `clube-sessao=${token('a')}`)).status, 200);
+  assert.equal((await remove('b', `clube-sessao=${token('c', 'admin')}`)).status, 200);
 });

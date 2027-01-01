@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Send, MessageCircle, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { Send, MessageCircle, ChevronDown, ChevronUp, Loader2, Edit3, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { normalizeDateValue } from '@/lib/utils';
@@ -11,7 +11,9 @@ const verdeMusgo = "#4F5D4B";
 interface Comentario {
   id: string;
   autoraNome: string;
+  autoraEmail?: string | null;
   texto: string;
+  deletedAt?: string | number | null;
   createdAt: string;
 }
 
@@ -27,11 +29,16 @@ export function BatePapo({ livroDoMesId, livroNome }: BatePapoProps) {
   const [enviando, setEnviando] = useState(false);
   const [nome, setNome] = useState('');
   const [texto, setTexto] = useState('');
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const carregarComentarios = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/comentarios?livroDoMesId=${livroDoMesId}`);
+      const res = await fetch(`/api/comentarios?livroDoMesId=${livroDoMesId}`, { cache: 'no-store' });
       if (!res.ok) throw new Error();
       const data = await res.json();
       setComentarios(Array.isArray(data) ? data : []);
@@ -41,8 +48,69 @@ export function BatePapo({ livroDoMesId, livroNome }: BatePapoProps) {
   };
 
   useEffect(() => {
+    const getCookie = (name: string) => {
+      const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+      return match ? decodeURIComponent(match[1]) : null;
+    };
+    setUserEmail(getCookie('clube-user-email'));
+    const cookieName = getCookie('clube-user-name');
+    if (cookieName) setNome(cookieName);
+  }, []);
+
+  useEffect(() => {
     if (aberto) carregarComentarios();
   }, [aberto, livroDoMesId]);
+
+  const isOwner = (c: Comentario) => Boolean(
+    !c.deletedAt &&
+    c.autoraEmail &&
+    userEmail &&
+    c.autoraEmail.trim().toLowerCase() === userEmail.trim().toLowerCase()
+  );
+
+  const salvarEdicao = async (id: string) => {
+    if (!editingText.trim()) return toast.error('O comentário não pode ficar vazio.');
+    setSavingEdit(true);
+    try {
+      const res = await fetch('/api/comentarios', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, texto: editingText.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Erro ao atualizar comentário.');
+      } else {
+        toast.success('Opinião atualizada!');
+        setComentarios((prev) => prev.map((c) => (c.id === id ? { ...c, texto: data.texto } : c)));
+        setEditingId(null);
+        setEditingText('');
+      }
+    } catch {
+      toast.error('Erro de conexão.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const removerComentario = async (id: string) => {
+    if (!window.confirm('Apagar sua opinião?')) return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/comentarios?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao apagar opinião.');
+      setComentarios((prev) => prev.map((c) => c.id === id
+        ? { ...c, autoraNome: 'Comentário removido', autoraEmail: null, texto: '', deletedAt: new Date().toISOString() }
+        : c));
+      setEditingId(null);
+      toast.success('Opinião apagada.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Erro ao apagar opinião.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const handleEnviar = async () => {
     if (!nome.trim() || !texto.trim()) {
@@ -115,15 +183,68 @@ export function BatePapo({ livroDoMesId, livroNome }: BatePapoProps) {
             <div className="space-y-5">
               {comentarios.map((c) => (
                 <div key={c.id} className="bg-white/60 border border-black/5 rounded-3xl p-7 space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: verdeMusgo }}>
                       {c.autoraNome}
                     </span>
-                    <span className="text-[9px] opacity-20 text-black">
-                      {normalizeDateValue(c.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      {isOwner(c) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => { setEditingId(c.id); setEditingText(c.texto); }}
+                            className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest opacity-50 hover:opacity-100 transition-opacity"
+                            style={{ color: verdeMusgo }}
+                            aria-label="Editar opinião"
+                          >
+                            <Edit3 size={12} /> Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removerComentario(c.id)}
+                            disabled={deletingId === c.id}
+                            className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest opacity-50 hover:text-rose-700 hover:opacity-100 transition-opacity disabled:opacity-30"
+                            aria-label="Excluir opinião"
+                          >
+                            <Trash2 size={12} /> Excluir
+                          </button>
+                        </>
+                      )}
+                      <span className="text-[9px] opacity-20 text-black">
+                        {normalizeDateValue(c.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-base italic leading-relaxed opacity-60 text-black">{c.texto}</p>
+                  {editingId === c.id ? (
+                    <div className="space-y-3">
+                      <textarea
+                        value={editingText}
+                        onChange={(e) => setEditingText(e.target.value)}
+                        rows={3}
+                        className="w-full bg-white border border-black/10 rounded-2xl p-3 text-sm outline-none text-black italic resize-none"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { setEditingId(null); setEditingText(''); }}
+                          className="px-4 py-1.5 rounded-xl border border-black/10 text-[9px] font-bold uppercase tracking-widest text-black/60"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => salvarEdicao(c.id)}
+                          disabled={savingEdit}
+                          className="px-4 py-1.5 rounded-xl text-white text-[9px] font-bold uppercase tracking-widest disabled:opacity-40"
+                          style={{ backgroundColor: verdeMusgo }}
+                        >
+                          {savingEdit ? 'Salvando...' : 'Salvar'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-base italic leading-relaxed opacity-60 text-black">{c.texto}</p>
+                  )}
                 </div>
               ))}
             </div>

@@ -7,10 +7,12 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  Edit3,
   FileText,
   Loader2,
   MessageCircle,
   Send,
+  Trash2,
   Video,
   Youtube,
   Archive,
@@ -52,6 +54,10 @@ function SecaoReflexoesLobos({
   const [nome, setNome] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const carregar = async () => {
     setLoadingR(true);
@@ -83,6 +89,62 @@ function SecaoReflexoesLobos({
     if (uName) setNome(uName);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leituraId]);
+
+  const isOwner = (r: ReflexaoLobos) => Boolean(
+    r.autoraEmail &&
+    userEmail &&
+    r.autoraEmail.trim().toLowerCase() === userEmail.trim().toLowerCase()
+  );
+
+  const salvarEdicao = async (id: string) => {
+    if (!editingText.trim()) return toast.error("A reflexão não pode ficar vazia.");
+    setSavingEdit(true);
+    try {
+      const res = await fetch("/api/leitura/reflexoes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, texto: editingText.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Erro ao atualizar reflexão.");
+      } else {
+        toast.success("Anotação atualizada!");
+        setReflexoes((prev) => prev.map((r) => (r.id === id ? { ...r, texto: data.texto } : r)));
+        setEditingId(null);
+        setEditingText("");
+      }
+    } catch {
+      toast.error("Erro de conexão.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const excluirReflexao = async (id: string) => {
+    if (!window.confirm("Excluir esta anotação?")) return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/leitura/reflexoes?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Erro ao excluir anotação.");
+      } else {
+        toast.success("Anotação excluída!");
+        setReflexoes((prev) => prev.filter((r) => r.id !== id));
+        if (editingId === id) {
+          setEditingId(null);
+          setEditingText("");
+        }
+      }
+    } catch {
+      toast.error("Erro de conexão.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,13 +218,68 @@ function SecaoReflexoesLobos({
                     {r.autoraNome}
                   </span>
                 </div>
-                <span className="text-[11px] text-[#122D34]/45">
-                  {normalizeDateValue(r.createdAt).toLocaleDateString("pt-BR")}
-                </span>
+                <div className="flex items-center gap-3">
+                  {isOwner(r) && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(r.id);
+                          setEditingText(r.texto);
+                        }}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2E6F73] hover:text-[#122D34]"
+                      >
+                        <Edit3 size={12} /> Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => excluirReflexao(r.id)}
+                        disabled={deletingId === r.id}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2E6F73] hover:text-rose-700 disabled:opacity-40"
+                      >
+                        <Trash2 size={12} /> Excluir
+                      </button>
+                    </>
+                  )}
+                  <span className="text-[11px] text-[#122D34]/45">
+                    {normalizeDateValue(r.createdAt).toLocaleDateString("pt-BR")}
+                  </span>
+                </div>
               </div>
-              <p className="text-sm leading-relaxed text-[#122D34]/85">
-                {r.texto}
-              </p>
+              {editingId === r.id ? (
+                <div className="space-y-2.5">
+                  <textarea
+                    value={editingText}
+                    onChange={(e) => setEditingText(e.target.value)}
+                    rows={3}
+                    className="w-full p-3 bg-white rounded-xl border border-[#2E6F73]/20 text-sm outline-none resize-none text-[#122D34]"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => salvarEdicao(r.id)}
+                      disabled={savingEdit}
+                      className="px-4 py-1.5 rounded-full bg-[#2E6F73] text-white text-[10px] font-bold uppercase tracking-widest disabled:opacity-40"
+                    >
+                      {savingEdit ? "Salvando..." : "Salvar"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(null);
+                        setEditingText("");
+                      }}
+                      className="px-4 py-1.5 rounded-full border border-[#2E6F73]/20 text-[10px] font-bold uppercase tracking-widest text-[#122D34]"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm leading-relaxed text-[#122D34]/85">
+                  {r.texto}
+                </p>
+              )}
             </div>
           ))}
         </div>

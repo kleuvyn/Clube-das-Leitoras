@@ -24,7 +24,8 @@
 @layer base {
   html {
     min-height: 100%;
-    scroll-padding-top: 7rem;
+    scroll-padding-top: 5.5rem;
+    -webkit-tap-highlight-color: transparent;
   }
 
   @media (min-width: 64rem) {
@@ -35,16 +36,23 @@
 
   body {
     min-height: 100dvh;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     background-color: #F2FAF9;
     color: #122D34;
     overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    touch-action: manipulation;
 
     @apply font-(--font-geist) min-h-screen relative;
 
     background-image:
       radial-gradient(circle at 92% 6%, rgba(134, 199, 198, 0.22) 0 10rem, transparent 10.1rem),
       radial-gradient(circle at 6% 72%, rgba(213, 239, 237, 0.45) 0 8rem, transparent 8.1rem);
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
   }
 
   img,
@@ -98,4 +106,13 @@ h1, h2, h3, h4, h5, h6 {
 ::selection {
   background-color: #77C4C3;
   color: #17313B;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

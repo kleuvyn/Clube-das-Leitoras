@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAuthError, requireAdminOrColaboradora, requireMember } from '@/lib/auth';
+import { isAuthError, requireMember } from '@/lib/auth';
 import { db, dbWrite, writeClient } from '@/lib/db';
 import { reflexoesRodaOnline, rodaonline } from '@/lib/db/schema';
 import { analyzeContentModeration } from '@/lib/content-moderation';
@@ -216,14 +216,25 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    await requireAdminOrColaboradora();
+    const member = await requireMember(request);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'ID necessário' }, { status: 400 });
 
+    const [existing] = await db.select().from(reflexoesRodaOnline).where(eq(reflexoesRodaOnline.id, id)).limit(1);
+    if (!existing) return NextResponse.json({ error: 'Reflexão não encontrada.' }, { status: 404 });
+
+    const authorEmail = existing.autoraEmail?.trim().toLowerCase();
+    const memberEmail = member.email.trim().toLowerCase();
+    const ownsReflection = Boolean(authorEmail && memberEmail && authorEmail === memberEmail);
+    if (!ownsReflection && member.role !== 'admin' && member.role !== 'colaboradora') {
+      return NextResponse.json({ error: 'Sem permissão para excluir esta reflexão.' }, { status: 403 });
+    }
+
     await dbWrite.delete(reflexoesRodaOnline).where(eq(reflexoesRodaOnline.id, id));
     return NextResponse.json({ success: true });
   } catch (err) {
+    if (isAuthError(err)) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error('Erro DELETE /api/rodaonline/reflexoes:', err);
     return NextResponse.json({ error: 'Erro ao excluir' }, { status: 500 });
   }

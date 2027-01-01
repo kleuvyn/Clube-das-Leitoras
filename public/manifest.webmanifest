@@ -36,10 +36,17 @@
   "categories": ["education", "books"],
   "shortcuts": [
     {
-      "name": "Livro do mês",
-      "short_name": "Livro",
-      "description": "Ir para o livro do mês",
-      "url": "/livro-do-mes",
+      "name": "Livros do mês",
+      "short_name": "Livros",
+      "description": "Ir para os livros do mês",
+      "url": "/livros-do-mes",
+      "icons": [{ "src": "/pwa-icon-192.png?v=2027", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "A gente falou na roda",
+      "short_name": "Na Roda",
+      "description": "Ver dicas e comentários",
+      "url": "/a-gente-falou-na-roda",
       "icons": [{ "src": "/pwa-icon-192.png?v=2027", "sizes": "192x192", "type": "image/png" }]
     },
     {
@@ -47,6 +54,13 @@
       "short_name": "Eventos",
       "description": "Ver cronograma de eventos",
       "url": "/eventos",
+      "icons": [{ "src": "/pwa-icon-192.png?v=2027", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Roda On-line",
+      "short_name": "On-line",
+      "description": "Participar da Roda On-line",
+      "url": "/roda-on-line",
       "icons": [{ "src": "/pwa-icon-192.png?v=2027", "sizes": "192x192", "type": "image/png" }]
     }
   ],
@@ -86,7 +100,7 @@
     { "platform": "webapp", "url": "https://clubedasleitoras.com.br" }
   ],
   "iarc_rating_id": "e1e6f123-4567-89ab-cdef-0123456789ab",
-  "display_override": ["standalone", "fullscreen"],
+  "display_override": ["standalone"],
   "widgets": [
     {
       "name": "ClubeWidget",

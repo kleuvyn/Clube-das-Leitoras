@@ -194,25 +194,45 @@ export default function RootClient({
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Voltar ao início da página"
           title="Voltar ao início"
-          className={`fixed right-5 z-50 rounded-full bg-[#2E6F73] p-3 text-white shadow-lg hover:bg-[#122D34] ${showInstallButton && !isLojinhaPage ? "bottom-20" : "bottom-5"}`}
+          className={`fixed right-4 z-40 rounded-full bg-[#2E6F73]/95 backdrop-blur-sm p-3 text-white shadow-lg active:scale-95 transition-transform hover:bg-[#122D34] ${
+            showInstallButton && !isLojinhaPage
+              ? "bottom-[calc(8.75rem+env(safe-area-inset-bottom))] lg:bottom-20"
+              : "bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-5"
+          }`}
         >
           <ArrowUp size={20} />
         </button>
       )}
 
       {showInstallButton && !isAuthPage && !isLojinhaPage && (
-        <div className="fixed bottom-5 right-5 z-50">
-          <button
-            onClick={onInstallClick}
-            style={{ backgroundColor: pageColor }}
-            className="rounded-full px-6 py-3 text-sm text-white shadow-lg transition hover:brightness-110 font-bold font-inter uppercase tracking-widest"
-          >
-            Instalar Clube das Leitoras
-          </button>
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-40">
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#122D34] text-white px-4 py-2.5 shadow-xl border border-white/10">
+            <div className="min-w-0">
+              <p className="text-xs font-bold leading-tight truncate">Instalar o app</p>
+              <p className="text-[11px] text-white/75 leading-tight truncate">Acesso rápido direto da tela inicial</p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onInstallClick}
+                className="rounded-xl bg-[#86C7C6] text-[#122D34] px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider active:scale-95 transition-transform"
+              >
+                Instalar
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowInstallButton(false)}
+                aria-label="Fechar aviso de instalação"
+                className="rounded-lg px-2 py-1 text-white/70 hover:text-white text-xs font-bold"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
-      <Toaster richColors position="top-right" />
+      <Toaster richColors position="top-center" />
       <Analytics />
       <SpeedInsights />
     </div>
