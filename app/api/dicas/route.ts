@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin, requireMember } from '@/lib/auth';
+import { isAuthError, requireMember } from '@/lib/auth';
 import { db, dbWrite, client } from '@/lib/db';
 import { dicas, dicasCurtidas } from '@/lib/db/schema';
 import { eq, desc, sql } from 'drizzle-orm';
@@ -8,6 +8,7 @@ import { analyzeContentModeration } from '@/lib/content-moderation';
 import { concederConchinhas } from '@/lib/conchinhas';
 import { publicarDicaComMissao } from '@/lib/missoes-blog';
 import { interpretarEncontro } from '@/lib/missoes-roda';
+import { ensureDicasAutorasSchema } from '@/lib/dicas-autoras';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,14 +53,27 @@ export async function GET(request: Request) {
     const idParam = searchParams.get('id');
 
     let likedIds = new Set<string>();
+    let authoredIds = new Set<string>();
+    let isAdmin = false;
     try {
       const member = await requireMember(request);
+      isAdmin = member.role === 'admin';
       if (member?.email) {
         const likes = await db
           .select({ dicaId: dicasCurtidas.dicaId })
           .from(dicasCurtidas)
           .where(eq(dicasCurtidas.usuarioEmail, member.email.toLowerCase()));
         likedIds = new Set(likes.map((l) => l.dicaId));
+      }
+      if (!isAdmin && member?.id) {
+        await ensureDicasAutorasSchema();
+        const authored = await client.execute({
+          sql: 'SELECT dica_id FROM dicas_autoras WHERE colaboradora_id = ?',
+          args: [member.id],
+        });
+        authoredIds = new Set(
+          (authored.rows ?? []).map((row: any) => String(row?.dica_id ?? ''))
+        );
       }
     } catch {
       // visitante não autenticado
@@ -69,7 +83,12 @@ export async function GET(request: Request) {
       const [row] = await db.select().from(dicas).where(eq(dicas.id, idParam)).limit(1);
       if (!row) return NextResponse.json(null, { headers: { 'Cache-Control': 'no-store' } });
       return NextResponse.json(
-        { ...row, curtidas: row.curtidas ?? 0, curtiu: likedIds.has(row.id) },
+        {
+          ...row,
+          curtidas: row.curtidas ?? 0,
+          curtiu: likedIds.has(row.id),
+          podeEditar: isAdmin || authoredIds.has(row.id),
+        },
         { headers: { 'Cache-Control': 'no-store' } }
       );
     }
@@ -96,6 +115,7 @@ export async function GET(request: Request) {
       ...r,
       curtidas: r.curtidas ?? 0,
       curtiu: likedIds.has(r.id),
+      podeEditar: isAdmin || authoredIds.has(r.id),
     }));
 
     const total = countResult[0]?.count || 0;
@@ -196,22 +216,54 @@ export async function POST(request: Request) {
   }
 }
 
+async function podeGerenciarDica(dicaId: string, member: { id: string; role: string | null }) {
+  if (member.role === 'admin') return true;
+  await ensureDicasAutorasSchema();
+  const result = await client.execute({
+    sql: 'SELECT 1 FROM dicas_autoras WHERE dica_id = ? AND colaboradora_id = ? LIMIT 1',
+    args: [dicaId, member.id],
+  });
+  return Boolean(result.rows?.length);
+}
+
 export async function PATCH(request: Request) {
   try {
-    await requireAdmin();
+    await ensureDicasSchema();
+    const member = await requireMember(request);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     const body = await request.json();
 
     if (!id) return NextResponse.json({ error: 'ID necessário' }, { status: 400 });
 
+    const [existing] = await db.select().from(dicas).where(eq(dicas.id, id)).limit(1);
+    if (!existing) return NextResponse.json({ error: 'Dica não encontrada' }, { status: 404 });
+
+    if (!await podeGerenciarDica(id, member)) {
+      return NextResponse.json({ error: 'Sem permissão para editar esta publicação.' }, { status: 403 });
+    }
+
     const updateData: Record<string, any> = {};
-    if (body.categoria !== undefined) updateData.categoria = body.categoria;
-    if (body.titulo !== undefined) updateData.titulo = body.titulo;
-    if (body.descricao !== undefined) updateData.descricao = body.descricao;
-    if (body.imagem !== undefined) updateData.imagem = body.imagem;
-    if (body.textoCompleto !== undefined) updateData.textoCompleto = body.textoCompleto;
+    if (body.categoria !== undefined) updateData.categoria = String(body.categoria).trim() || existing.categoria;
+    if (body.titulo !== undefined) updateData.titulo = String(body.titulo).trim();
+    if (body.descricao !== undefined) updateData.descricao = String(body.descricao).trim();
+    if (body.imagem !== undefined) updateData.imagem = body.imagem ? String(body.imagem).trim() : null;
+    if (body.textoCompleto !== undefined) updateData.textoCompleto = body.textoCompleto ? String(body.textoCompleto).trim() : null;
     if (body.iconName !== undefined) updateData.iconName = body.iconName;
+
+    if (updateData.titulo === '' || updateData.descricao === '') {
+      return NextResponse.json({ error: 'Título e resumo são obrigatórios.' }, { status: 400 });
+    }
+
+    const moderation = analyzeContentModeration(
+      `${updateData.titulo ?? existing.titulo} ${updateData.descricao ?? existing.descricao} ${updateData.textoCompleto ?? existing.textoCompleto ?? ''}`
+    );
+    if (moderation.blocked) {
+      return NextResponse.json(
+        { error: 'Publicação bloqueada: identificamos linguagem imprópria.' },
+        { status: 400 }
+      );
+    }
 
     const updated = await dbWrite.update(dicas)
       .set(updateData)
@@ -220,8 +272,9 @@ export async function PATCH(request: Request) {
 
     if (!updated.length) return NextResponse.json({ error: 'Dica não encontrada' }, { status: 404 });
 
-    return NextResponse.json({ success: true, data: updated[0] });
+    return NextResponse.json({ success: true, data: { ...updated[0], podeEditar: true } });
   } catch (err: any) {
+    if (isAuthError(err)) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error('Erro PATCH /api/dicas:', err);
     return NextResponse.json({ error: 'Erro ao atualizar dica' }, { status: 500 });
   }
@@ -229,11 +282,19 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    await requireAdmin();
+    await ensureDicasSchema();
+    const member = await requireMember(request);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
     if (!id) return NextResponse.json({ error: 'ID é obrigatório' }, { status: 400 });
+
+    const [existing] = await db.select({ id: dicas.id }).from(dicas).where(eq(dicas.id, id)).limit(1);
+    if (!existing) return NextResponse.json({ error: 'Dica não encontrada' }, { status: 404 });
+
+    if (!await podeGerenciarDica(id, member)) {
+      return NextResponse.json({ error: 'Sem permissão para excluir esta publicação.' }, { status: 403 });
+    }
 
     const result = await dbWrite.delete(dicas)
       .where(eq(dicas.id, id))
@@ -242,6 +303,7 @@ export async function DELETE(request: Request) {
     if (!result.length) return NextResponse.json({ error: 'Dica não encontrada' }, { status: 404 });
     return NextResponse.json({ success: true });
   } catch (err: any) {
+    if (isAuthError(err)) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error('Erro DELETE /api/dicas:', err);
     return NextResponse.json({ error: 'Erro ao remover dica' }, { status: 500 });
   }

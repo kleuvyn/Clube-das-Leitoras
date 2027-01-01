@@ -228,16 +228,27 @@ export default function DicaComments({ dicaId, livroDoMesId, apareceNaGaleria = 
   };
 
   const acoes = (c: Comentario) => isOwner(c) && (
-    <>
-      <button type="button" onClick={() => { setEditingId(c.id); setEditingText(c.texto); }}
-        className="p-1.5 text-[#122D34]/60 hover:text-[#2E6F73]" aria-label="Editar comentário" title="Editar comentário">
-        <Edit3 size={14} />
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => { setEditingId(c.id); setEditingText(c.texto); }}
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-white border border-[#2E6F73]/20 text-[#2E6F73] hover:bg-[#D5EFED] transition-colors"
+        aria-label="Editar comentário"
+        title="Editar comentário"
+      >
+        <Edit3 size={12} /> Editar
       </button>
-      <button type="button" onClick={() => remover(c.id)} disabled={deletingId === c.id}
-        className="p-1.5 text-[#122D34]/60 hover:text-rose-700 disabled:opacity-50" aria-label="Apagar comentário" title="Apagar comentário">
-        <Trash2 size={14} />
+      <button
+        type="button"
+        onClick={() => remover(c.id)}
+        disabled={deletingId === c.id}
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 transition-colors disabled:opacity-50"
+        aria-label="Excluir comentário"
+        title="Excluir comentário"
+      >
+        <Trash2 size={12} /> Excluir
       </button>
-    </>
+    </div>
   );
 
   const editor = (id: string) => (
@@ -348,14 +359,14 @@ export default function DicaComments({ dicaId, livroDoMesId, apareceNaGaleria = 
 
             return (
               <div key={c.id} className="p-5 rounded-2xl bg-[#F2FAF9]/75 border border-[#2E6F73]/12 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
                     <p className="text-sm font-bold text-[#122D34]">{c.autoraNome}</p>
                     <p className="text-[10px] uppercase tracking-[0.16em] text-[#122D34]/45 font-bold">
                       {formatData(c.createdAt)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {!c.deletedAt && <button
                       type="button"
                       onClick={() => curtir(c.id)}
@@ -427,11 +438,13 @@ export default function DicaComments({ dicaId, livroDoMesId, apareceNaGaleria = 
                   <div className="mt-3 pl-4 border-l-2 border-[#86C7C6]/70 space-y-2.5">
                     {respostas.map((r) => (
                       <div key={r.id} className="bg-white rounded-xl p-3.5 border border-[#2E6F73]/10 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#2E6F73]">{r.autoraNome}</span>
-                          <span className="text-[9px] uppercase tracking-[0.14em] text-[#122D34]/45 font-bold">
-                            {formatData(r.createdAt)}
-                          </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-[#2E6F73]">{r.autoraNome}</span>
+                            <span className="text-[9px] uppercase tracking-[0.14em] text-[#122D34]/45 font-bold">
+                              {formatData(r.createdAt)}
+                            </span>
+                          </div>
                           {acoes(r)}
                         </div>
                         {editingId === r.id ? editor(r.id) : <p className="text-xs md:text-sm text-[#122D34]/85">{r.texto}</p>}

@@ -237,14 +237,14 @@ export default function DicasPage() {
     return matchCat && matchBusca;
   });
 
-  const postDestaque =
-    page === 1 && categoriaAtiva === 'Todas' && !termoBusca && postsFiltrados.length > 0
-      ? postsFiltrados[0]
-      : null;
-  const postsLista = postDestaque ? postsFiltrados.slice(1) : postsFiltrados;
   const postsPopulares = [...dicas]
     .sort((a, b) => (b.curtidas ?? 0) - (a.curtidas ?? 0))
-    .slice(0, 4);
+    .slice(0, 3);
+  const mostrarDestaques =
+    page === 1 && categoriaAtiva === 'Todas' && !termoBusca && postsPopulares.length > 0;
+  const postDestaque = mostrarDestaques ? postsPopulares[0] : null;
+  const destaquesSecundarios = mostrarDestaques ? postsPopulares.slice(1, 3) : [];
+  const postsLista = postsFiltrados;
 
   const formatData = (val?: string | number | Date) => {
     if (!val) return '';
@@ -402,8 +402,8 @@ export default function DicasPage() {
                       </span>
                     </div>
                   )}
-                  <span className="absolute top-4 left-4 px-3.5 py-1.5 rounded-full bg-[#122D34] text-white text-[10px] font-bold uppercase tracking-[0.22em]">
-                    Destaque da Semana
+                  <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#122D34] text-white text-[10px] font-bold uppercase tracking-[0.22em]">
+                    <Flame size={12} className="text-[#86C7C6]" /> Destaque #1 · Mais Curtido
                   </span>
                 </Link>
 
@@ -478,6 +478,77 @@ export default function DicasPage() {
                   </div>
                 </div>
               </article>
+            )}
+
+            {/* 2º e 3º Mais Curtidos em Destaque */}
+            {destaquesSecundarios.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {destaquesSecundarios.map((destaque, idx) => {
+                  const Icon = iconMap[destaque.iconName || ''] || BookOpen;
+                  const posicao = idx + 2;
+                  return (
+                    <article
+                      key={destaque.id}
+                      className="group bg-white rounded-3xl border border-[#2E6F73]/15 overflow-hidden shadow-[0_14px_34px_rgba(46,111,115,0.07)] flex flex-col sm:flex-row"
+                    >
+                      <Link
+                        href={`/a-gente-falou-na-roda/${destaque.id}`}
+                        className="sm:w-44 bg-[#E2F3F1] min-h-[160px] relative overflow-hidden shrink-0 block"
+                      >
+                        {destaque.imagem ? (
+                          <img
+                            src={destaque.imagem}
+                            alt={destaque.titulo}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-[#D5EFED]">
+                            <Icon size={32} className="text-[#2E6F73]" />
+                          </div>
+                        )}
+                        <span className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#122D34] text-white text-[9px] font-bold uppercase tracking-[0.18em]">
+                          <Flame size={10} className="text-[#86C7C6]" /> #{posicao} Mais Curtido
+                        </span>
+                      </Link>
+                      <div className="p-5 flex flex-col justify-between gap-3 flex-1 min-w-0">
+                        <div className="space-y-2">
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#F2FAF9] text-[#2E6F73] text-[10px] font-bold uppercase tracking-[0.18em]">
+                            {destaque.categoria}
+                          </span>
+                          <h3 className="text-lg font-extrabold leading-snug text-[#122D34] group-hover:text-[#2E6F73] transition-colors line-clamp-2">
+                            <Link href={`/a-gente-falou-na-roda/${destaque.id}`}>
+                              {destaque.titulo}
+                            </Link>
+                          </h3>
+                          {destaque.autoraNome && (
+                            <p className="text-xs font-semibold text-[#2E6F73]">
+                              Por {destaque.autoraNome}
+                            </p>
+                          )}
+                        </div>
+                        <div className="pt-2.5 border-t border-[#122D34]/10 flex items-center justify-between gap-2">
+                          <Link
+                            href={`/a-gente-falou-na-roda/${destaque.id}`}
+                            className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#2E6F73] hover:gap-2.5 transition-all"
+                          >
+                            Ler artigo <ArrowRight size={12} />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => curtirPost(destaque.id)}
+                            className={`inline-flex items-center gap-1 text-xs font-bold transition-colors ${
+                              destaque.curtiu ? 'text-rose-500' : 'text-[#122D34]/60 hover:text-rose-500'
+                            }`}
+                          >
+                            <Heart size={13} className={destaque.curtiu ? 'fill-rose-500 text-rose-500' : ''} />
+                            {destaque.curtidas ?? 0}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             )}
 
             {/* Feed do Blog + Barra Lateral Editorial */}

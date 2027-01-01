@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Clock, Feather, BookOpen, Coffee, Heart, Sparkles, Lightbulb,
-  Sun, Moon, Music, Flower2, Leaf, Star, BookMarked, PenLine, Glasses, Bookmark
+  Sun, Moon, Music, Flower2, Leaf, Star, BookMarked, PenLine, Glasses, Bookmark,
+  Edit3, Trash2, Loader2, X
 } from "lucide-react";
 import DicaComments from "@/components/DicaComments";
 import { normalizeDateValue } from "@/lib/utils";
@@ -27,13 +29,89 @@ export interface DicaPost {
   autoraNome?: string | null;
   curtidas?: number;
   curtiu?: boolean;
+  podeEditar?: boolean;
   createdAt?: string | number | Date;
 }
 
 export default function DicaPostClient({ initialPost }: { initialPost: DicaPost }) {
+  const router = useRouter();
   const id = initialPost.id;
   const [post, setPost] = useState<DicaPost | null>(initialPost);
   const [curtindo, setCurtindo] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  const [formEdit, setFormEdit] = useState({
+    categoria: initialPost.categoria,
+    titulo: initialPost.titulo,
+    descricao: initialPost.descricao,
+    textoCompleto: initialPost.textoCompleto || "",
+  });
+
+  const iniciarEdicao = () => {
+    if (!post) return;
+    setFormEdit({
+      categoria: post.categoria,
+      titulo: post.titulo,
+      descricao: post.descricao,
+      textoCompleto: post.textoCompleto || "",
+    });
+    setEditando(true);
+  };
+
+  const salvarEdicao = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!post || !formEdit.titulo.trim() || !formEdit.descricao.trim()) {
+      return toast.error("Título e resumo são obrigatórios.");
+    }
+    setSalvando(true);
+    try {
+      const res = await fetch(`/api/dicas?id=${encodeURIComponent(post.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          categoria: formEdit.categoria.trim(),
+          titulo: formEdit.titulo.trim(),
+          descricao: formEdit.descricao.trim(),
+          textoCompleto: formEdit.textoCompleto.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data?.error || "Erro ao salvar publicação.");
+        return;
+      }
+      setPost((p) => (p ? { ...p, ...data.data, podeEditar: true } : p));
+      setEditando(false);
+      toast.success("Publicação atualizada!");
+    } catch {
+      toast.error("Erro de conexão ao salvar.");
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const excluirPost = async () => {
+    if (!post || !window.confirm("Tem certeza que deseja excluir esta publicação?")) return;
+    setExcluindo(true);
+    try {
+      const res = await fetch(`/api/dicas?id=${encodeURIComponent(post.id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data?.error || "Erro ao excluir publicação.");
+        return;
+      }
+      toast.success("Publicação excluída!");
+      router.push("/a-gente-falou-na-roda");
+      router.refresh();
+    } catch {
+      toast.error("Erro de conexão ao excluir.");
+    } finally {
+      setExcluindo(false);
+    }
+  };
 
   const toggleCurtida = async () => {
     if (!post || curtindo) return;
@@ -180,20 +258,96 @@ export default function DicaPostClient({ initialPost }: { initialPost: DicaPost 
               {post.descricao}
             </p>
 
-            <div className="flex items-center gap-3 pt-1">
-              <span className="w-9 h-9 rounded-full bg-[#2E6F73] text-white text-sm font-bold flex items-center justify-center">
-                {(post.autoraNome || "C").charAt(0).toUpperCase()}
-              </span>
-              <div>
-                <p className="text-xs font-bold text-[#122D34]">
-                  {post.autoraNome || "Clube das Leitoras"}
-                </p>
-                <p className="text-[11px] text-[#122D34]/55">
-                  A gente falou na roda · Blog Literário
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-full bg-[#2E6F73] text-white text-sm font-bold flex items-center justify-center">
+                  {(post.autoraNome || "C").charAt(0).toUpperCase()}
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-[#122D34]">
+                    {post.autoraNome || "Clube das Leitoras"}
+                  </p>
+                  <p className="text-[11px] text-[#122D34]/55">
+                    A gente falou na roda · Blog Literário
+                  </p>
+                </div>
               </div>
+              {post.podeEditar && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={iniciarEdicao}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#F2FAF9] border border-[#2E6F73]/25 text-[#2E6F73] hover:bg-[#D5EFED] transition-colors"
+                  >
+                    <Edit3 size={13} /> Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={excluirPost}
+                    disabled={excluindo}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                  >
+                    {excluindo ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />} Excluir
+                  </button>
+                </div>
+              )}
             </div>
           </div>
+
+          {editando && (
+            <form onSubmit={salvarEdicao} className="bg-[#F2FAF9] border border-[#2E6F73]/20 rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold uppercase tracking-[0.18em] text-[#2E6F73]">
+                  Editar publicação
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setEditando(false)}
+                  className="p-1.5 rounded-full bg-white text-[#122D34]/60 hover:text-[#122D34]"
+                  aria-label="Cancelar edição"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <input
+                value={formEdit.titulo}
+                onChange={(e) => setFormEdit((prev) => ({ ...prev, titulo: e.target.value }))}
+                placeholder="Título"
+                className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#2E6F73]/15 text-sm text-[#122D34] outline-none focus:border-[#2E6F73]"
+              />
+              <textarea
+                value={formEdit.descricao}
+                onChange={(e) => setFormEdit((prev) => ({ ...prev, descricao: e.target.value }))}
+                placeholder="Resumo"
+                rows={2}
+                className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#2E6F73]/15 text-sm text-[#122D34] outline-none focus:border-[#2E6F73] resize-none"
+              />
+              <textarea
+                value={formEdit.textoCompleto}
+                onChange={(e) => setFormEdit((prev) => ({ ...prev, textoCompleto: e.target.value }))}
+                placeholder="Texto completo"
+                rows={6}
+                className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#2E6F73]/15 text-sm text-[#122D34] outline-none focus:border-[#2E6F73]"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditando(false)}
+                  className="px-4 py-2 rounded-full border border-[#2E6F73]/20 text-xs font-bold text-[#122D34]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={salvando}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#2E6F73] text-white text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+                >
+                  {salvando && <Loader2 size={13} className="animate-spin" />}
+                  {salvando ? "Salvando..." : "Salvar alterações"}
+                </button>
+              </div>
+            </form>
+          )}
 
           {post.imagem && (
             <div className="rounded-3xl overflow-hidden bg-[#E2F3F1] border border-[#2E6F73]/10 max-h-[480px]">
