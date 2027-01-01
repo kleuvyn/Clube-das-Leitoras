@@ -122,8 +122,14 @@ async function persistDataImage(dataUrl: string) {
   if (!dataMatch) return '';
 
   const mime = dataMatch[1].toLowerCase();
+  const allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+  if (!allowedMimes.includes(mime)) return '';
+
   const base64Payload = dataMatch[2].replace(/\s+/g, '');
   if (!base64Payload) return '';
+
+  const buffer = Buffer.from(base64Payload, 'base64');
+  if (buffer.byteLength > 6 * 1024 * 1024) return '';
 
   const extByMime: Record<string, string> = {
     'image/jpeg': 'jpg',
@@ -135,22 +141,13 @@ async function persistDataImage(dataUrl: string) {
   const ext = extByMime[mime] || 'png';
   const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    const { put } = await import('@vercel/blob');
-    const buffer = Buffer.from(base64Payload, 'base64');
-    const blob = await put(fileName, buffer, {
-      access: 'public',
-      contentType: mime,
-      store: process.env.BLOB_STORE_ID,
-    });
-    return blob.url;
-  }
-
-  const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-  await mkdir(uploadsDir, { recursive: true });
-  const buffer = Buffer.from(base64Payload, 'base64');
-  await writeFile(path.join(uploadsDir, fileName), buffer);
-  return `/uploads/${fileName}`;
+  const { saveArquivo } = await import('@/lib/arquivos-db');
+  const { url } = await saveArquivo({
+    nome: fileName,
+    mimeType: mime === 'image/jpg' ? 'image/jpeg' : mime,
+    dados: buffer,
+  });
+  return url;
 }
 
 function extractMensagemValue(mensagem: string | null | undefined, labels: string[]) {

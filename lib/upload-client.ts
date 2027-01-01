@@ -1,38 +1,87 @@
 'use client';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/jpg'];
-const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
+const MAX_FILE_SIZE = 6 * 1024 * 1024; // 6 MB
+const COMPRESS_THRESHOLD = 1.5 * 1024 * 1024; // Comprime imagens maiores para caber com folga no limite da Vercel
+
+async function compressImageIfNeeded(file: File): Promise<File> {
+  if (
+    file.size <= COMPRESS_THRESHOLD ||
+    file.type === 'image/gif' ||
+    typeof document === 'undefined'
+  ) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDim = 1920;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob || blob.size >= file.size) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, '');
+          resolve(new File([blob], `${baseName}.webp`, { type: 'image/webp' }));
+        },
+        'image/webp',
+        0.82
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
 
 /**
- * Faz upload de arquivo para o servidor ou Vercel Blob.
+ * Faz upload de imagem para o servidor (armazenado no Turso).
  */
 export async function uploadFile(file: File): Promise<string> {
+  if (file.type.startsWith('audio/') || file.type.startsWith('video/')) {
+    throw new Error('Upload de áudio e vídeo não é permitido. Envie apenas imagens (JPG, PNG, WebP ou GIF).');
+  }
+
   const isImage = ALLOWED_IMAGE_TYPES.includes(file.type) || /\.(jpe?g|png|webp|gif)$/i.test(file.name);
 
   if (!isImage) {
     throw new Error('Tipo de arquivo não suportado. Use JPG, PNG, WebP ou GIF.');
   }
 
-  if (file.size > MAX_IMAGE_SIZE) {
-    throw new Error('Imagem muito grande. Use uma imagem com menos de 10 MB.');
+  if (file.size > MAX_FILE_SIZE) {
+    throw new Error('Arquivo muito grande. O limite máximo é de 6 MB.');
   }
 
-  if (process.env.NEXT_PUBLIC_USE_BLOB_CLIENT === 'true') {
-    try {
-      const { upload } = await import('@vercel/blob/client');
-      const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-      const blob = await upload(safeName, file, {
-        access: 'public',
-        handleUploadUrl: '/api/upload',
-      });
-      return blob.url;
-    } catch (blobErr) {
-      console.warn('Falha no upload direto para Blob, tentando fallback via servidor:', blobErr);
-    }
-  }
+  const preparedFile = await compressImageIfNeeded(file);
 
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', preparedFile);
 
   const res = await fetch('/api/upload', {
     method: 'POST',
@@ -49,23 +98,11 @@ export async function uploadFile(file: File): Promise<string> {
 }
 
 /**
- * Faz upload de áudio via Vercel Blob (client-side).
- * Requer NEXT_PUBLIC_USE_BLOB_CLIENT=true e BLOB_READ_WRITE_TOKEN configurados.
- * Caso contrário, orienta o usuário a usar a URL do Spotify/YouTube/Drive.
+ * Upload direto de áudio/vídeo desativado; orienta o uso de link externo.
  */
-export async function uploadAudio(file: File): Promise<string> {
-  if (process.env.NEXT_PUBLIC_USE_BLOB_CLIENT === 'true') {
-    const { upload } = await import('@vercel/blob/client');
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const blob = await upload(`audios/${safeName}`, file, {
-      access: 'public',
-      handleUploadUrl: '/api/upload',
-    });
-    return blob.url;
-  }
-
+export async function uploadAudio(_file: File): Promise<string> {
   throw new Error(
-    'Upload direto de áudio não disponível. Cole a URL do Spotify, YouTube ou Google Drive no campo de link abaixo.'
+    'Upload de áudio e vídeo está desativado. Cole a URL do Spotify, YouTube ou Google Drive no campo de link abaixo.'
   );
 }
 

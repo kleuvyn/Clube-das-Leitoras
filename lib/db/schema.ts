@@ -4,6 +4,7 @@ import {
   text,
   integer,
   real,
+  blob,
   primaryKey,
 } from 'drizzle-orm/sqlite-core';
 
@@ -496,6 +497,15 @@ export const reflexoesLobos = sqliteTable('reflexoes_lobos', {
   autoraNome: text('autora_nome').notNull(),
   autoraEmail: text('autora_email'),
   texto: text('texto').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
+});
+
+export const arquivos = sqliteTable('arquivos', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  nome: text('nome').notNull(),
+  mimeType: text('mime_type').notNull(),
+  tamanho: integer('tamanho').notNull(),
+  dados: blob('dados', { mode: 'buffer' }).notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
 });
 

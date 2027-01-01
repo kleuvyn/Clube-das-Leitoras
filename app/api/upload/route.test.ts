@@ -1,44 +1,21 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { once } from 'node:events';
 import { mkdtemp, rm, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createClient } from '@libsql/client';
 import { getTableColumns } from 'drizzle-orm';
-import { getPayloadFromClientToken } from '@vercel/blob/client';
 import { colaboradoras } from '@/lib/db/schema';
 
-test('image uploads report denied Blob access and allow successful uploads', async () => {
-  let denyAccess = true;
-  const server = createServer((request, response) => {
-    request.resume();
-    response.setHeader('content-type', 'application/json');
-    if (denyAccess) {
-      response.writeHead(403);
-      response.end(JSON.stringify({ error: { code: 'forbidden' } }));
-    } else {
-      response.writeHead(200);
-      response.end(JSON.stringify({ url: 'https://example.test/cover.png' }));
-    }
-  });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address();
-  assert.ok(address && typeof address !== 'string');
+test('uploads save to Turso, reject audio/video and >6MB, and serve via /api/arquivos/[id]', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'clube-upload-test-'));
   const databasePath = join(directory, 'test.db');
 
   const previous = {
-    blobToken: process.env.BLOB_READ_WRITE_TOKEN,
-    blobUrl: process.env.VERCEL_BLOB_API_URL,
     databaseUrl: process.env.TURSO_DATABASE_URL,
     writeUrl: process.env.TURSO_WRITE_URL,
     sessionSecret: process.env.SESSION_SECRET,
   };
-  process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_test_fake';
-  process.env.VERCEL_BLOB_API_URL = `http://127.0.0.1:${address.port}`;
   process.env.TURSO_DATABASE_URL = `file:${databasePath}`;
   process.env.TURSO_WRITE_URL = `file:${databasePath}`;
   process.env.SESSION_SECRET = 'test-session-secret-for-isolated-upload-only';
@@ -49,54 +26,69 @@ test('image uploads report denied Blob access and allow successful uploads', asy
       `"${column.name}" ${column.dataType === 'number' || column.dataType === 'boolean' || column.dataType === 'date' ? 'INTEGER' : 'TEXT'}`).join(', ');
     await setup.execute(`CREATE TABLE colaboradoras (${columns})`);
     await setup.execute("INSERT INTO colaboradoras (id, email, role, active) VALUES ('admin', 'admin@example.test', 'admin', 1), ('leitora', 'leitora@example.test', 'leitora', 1)");
+
     const { POST } = await import('./route');
+    const { GET } = await import('../arquivos/[id]/route');
     const { createSessionToken } = await import('@/lib/session-token');
-    const tokenRequest = (pathname: string, cookie: string) => POST(new Request('http://localhost/api/upload', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ type: 'blob.generate-client-token', payload: { pathname, multipart: false } }),
-    }));
-    const deniedAudio = await tokenRequest('audios/audio.mp3', 'clube-sessao=invalido');
-    assert.equal(deniedAudio.status, 401);
-    const memberToken = createSessionToken({ id: 'leitora', email: 'leitora@example.test', role: 'leitora' });
-    assert.equal((await tokenRequest('audios/audio.mp3', `clube-sessao=${memberToken}`)).status, 403);
-    const imageToken = await tokenRequest('imagem.png', '');
-    assert.equal(imageToken.status, 200);
-    const imagePolicy = getPayloadFromClientToken((await imageToken.json()).clientToken);
-    assert.equal(imagePolicy.maximumSizeInBytes, 10 * 1024 * 1024);
-    assert.ok(imagePolicy.allowedContentTypes?.includes('image/png'));
-    assert.ok(!imagePolicy.allowedContentTypes?.includes('audio/mpeg'));
-    const adminToken = createSessionToken({ id: 'admin', email: 'admin@example.test', role: 'admin' });
-    const audioToken = await tokenRequest('audios/audio.mp3', `clube-admin-token=${adminToken}`);
-    assert.equal(audioToken.status, 200);
-    const audioPolicy = getPayloadFromClientToken((await audioToken.json()).clientToken);
-    assert.equal(audioPolicy.maximumSizeInBytes, 150 * 1024 * 1024);
-    assert.ok(audioPolicy.allowedContentTypes?.includes('audio/mpeg'));
-    assert.ok(!audioPolicy.allowedContentTypes?.includes('image/png'));
-    const upload = () => {
+
+    const uploadForm = (file: File, cookie = '') => {
       const body = new FormData();
-      body.append('file', new Blob(['image'], { type: 'image/png' }), 'cover.png');
-      return POST(new Request('http://localhost/api/upload', { method: 'POST', body }));
+      body.append('file', file);
+      return POST(new Request('http://localhost/api/upload', {
+        method: 'POST',
+        headers: cookie ? { cookie } : undefined,
+        body,
+      }));
     };
 
-    const denied = await upload();
-    assert.equal(denied.status, 503);
-    assert.match((await denied.json()).error, /token e as permissões/);
+    // Rejeita áudio e vídeo
+    const audioRes = await uploadForm(new File(['audio'], 'som.mp3', { type: 'audio/mpeg' }));
+    assert.equal(audioRes.status, 400);
+    assert.match((await audioRes.json()).error, /Áudio e vídeo não são aceitos/);
 
-    denyAccess = false;
-    const uploaded = await upload();
+    const videoRes = await uploadForm(new File(['video'], 'clip.mp4', { type: 'video/mp4' }));
+    assert.equal(videoRes.status, 400);
+    assert.match((await videoRes.json()).error, /Áudio e vídeo não são aceitos/);
+
+    // Rejeita arquivo maior que 6 MB
+    const bigBuffer = new Uint8Array(6 * 1024 * 1024 + 1);
+    const bigRes = await uploadForm(new File([bigBuffer], 'grande.png', { type: 'image/png' }));
+    assert.equal(bigRes.status, 400);
+    assert.match((await bigRes.json()).error, /6 MB/);
+
+    // PDF exige admin/colaboradora
+    const pdfFile = new File(['%PDF-1.4'], 'doc.pdf', { type: 'application/pdf' });
+    const deniedPdf = await uploadForm(pdfFile);
+    assert.equal(deniedPdf.status, 401);
+
+    const memberToken = createSessionToken({ id: 'leitora', email: 'leitora@example.test', role: 'leitora' });
+    const forbiddenPdf = await uploadForm(pdfFile, `clube-sessao=${memberToken}`);
+    assert.equal(forbiddenPdf.status, 403);
+
+    const adminToken = createSessionToken({ id: 'admin', email: 'admin@example.test', role: 'admin' });
+    const adminPdf = await uploadForm(pdfFile, `clube-admin-token=${adminToken}`);
+    assert.equal(adminPdf.status, 201);
+
+    // Upload válido de imagem salva no Turso e serve em /api/arquivos/[id]
+    const payload = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const uploaded = await uploadForm(new File([payload], 'cover.png', { type: 'image/png' }));
     assert.equal(uploaded.status, 201);
-    assert.equal((await uploaded.json()).url, 'https://example.test/cover.png');
+    const { url } = await uploaded.json();
+    assert.match(url, /^\/api\/arquivos\/[0-9a-f-]+$/i);
+
+    const id = url.split('/').pop()!;
+    const served = await GET(new Request(`http://localhost${url}`), { params: Promise.resolve({ id }) });
+    assert.equal(served.status, 200);
+    assert.equal(served.headers.get('content-type'), 'image/png');
+    assert.match(served.headers.get('cache-control') || '', /immutable/);
+    const servedBytes = new Uint8Array(await served.arrayBuffer());
+    assert.deepEqual(servedBytes, payload);
 
     const database = await import('@/lib/db');
     database.client.close();
     database.writeClient.close();
   } finally {
-    server.close();
-    await once(server, 'close');
     for (const [key, value] of Object.entries({
-      BLOB_READ_WRITE_TOKEN: previous.blobToken,
-      VERCEL_BLOB_API_URL: previous.blobUrl,
       TURSO_DATABASE_URL: previous.databaseUrl,
       TURSO_WRITE_URL: previous.writeUrl,
       SESSION_SECRET: previous.sessionSecret,
