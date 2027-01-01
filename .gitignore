@@ -25,7 +25,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 
-# arquivos locais de ferramentas
-skills-lock.json
-.agents/
+# arquivos locais
 next-env.d.ts

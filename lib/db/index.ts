@@ -21,7 +21,7 @@ function isSupportedLibsqlUrl(urlString: string): boolean {
 }
 
 if (!rawDatabaseUrl) {
-  console.warn("⚠️ AVISO: Nenhuma variável TURSO_DATABASE_URL ou DATABASE_URL foi encontrada nas variáveis de ambiente! O build pode falhar se precisar consultar o banco de dados.");
+  console.warn("AVISO: Nenhuma variável TURSO_DATABASE_URL ou DATABASE_URL foi encontrada nas variáveis de ambiente! O build pode falhar se precisar consultar o banco de dados.");
 }
 
 function sanitizeUrl(rawUrl?: string): string | undefined {
@@ -40,7 +40,7 @@ function sanitizeUrl(rawUrl?: string): string | undefined {
 
 const selectedReadUrl = rawDatabaseUrl && isSupportedLibsqlUrl(rawDatabaseUrl) ? rawDatabaseUrl : undefined;
 if (rawDatabaseUrl && !selectedReadUrl) {
-  console.warn(`⚠️ Ignorando DATABASE_URL incompatível com libsql: ${rawDatabaseUrl}`);
+  console.warn(`Ignorando DATABASE_URL incompatível com libsql: ${rawDatabaseUrl}`);
 }
 const readUrl = sanitizeUrl(selectedReadUrl);
 const readAuthToken = process.env.TURSO_AUTH_TOKEN ?? process.env.DATABASE_AUTH_TOKEN ?? '';
@@ -48,7 +48,7 @@ const readAuthToken = process.env.TURSO_AUTH_TOKEN ?? process.env.DATABASE_AUTH_
 const rawWriteUrl = process.env.TURSO_WRITE_URL || process.env.TURSO_DATABASE_URL || process.env.DATABASE_WRITE_URL || process.env.DATABASE_URL;
 const selectedWriteUrl = rawWriteUrl && isSupportedLibsqlUrl(rawWriteUrl) ? rawWriteUrl : undefined;
 if (rawWriteUrl && !selectedWriteUrl) {
-  console.warn(`⚠️ Ignorando DATABASE_WRITE_URL / TURSO_WRITE_URL incompatível com libsql: ${rawWriteUrl}`);
+  console.warn(`Ignorando DATABASE_WRITE_URL / TURSO_WRITE_URL incompatível com libsql: ${rawWriteUrl}`);
 }
 const writeUrl = sanitizeUrl(selectedWriteUrl);
 

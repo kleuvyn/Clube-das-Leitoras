@@ -78,7 +78,6 @@ export default function AdminSorteiosPage() {
     return participantes.filter(p => p.nome.toLowerCase().includes(busca.toLowerCase()));
   }, [participantes, busca]);
 
-  // ================= 3. Gestão de Prêmios =================
   const handleAddPremio = async () => {
     const value = premioText.trim();
     if (!value) {
@@ -199,7 +198,6 @@ export default function AdminSorteiosPage() {
     }
   };
 
-  // ================= 2. Gestão de Participantes =================
   const handleRemoveParticipante = async (id: string | undefined, nome: string) => {
     if (!confirm(`Remover participante ${nome}?`)) return;
     try {
@@ -263,7 +261,6 @@ export default function AdminSorteiosPage() {
     }
   };
 
-  // ================= 4. Controle de Sorteio =================
   const sortearIndice = (total: number) => {
     const array = new Uint32Array(1);
     crypto.getRandomValues(array);

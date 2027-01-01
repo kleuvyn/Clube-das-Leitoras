@@ -24,11 +24,11 @@ async function run() {
   `;
 
   if (result.length === 0) {
-    console.error('❌ Nenhum usuário encontrado com esse email:', ADMIN_EMAIL);
+    console.error('Nenhum usuário encontrado com esse email:', ADMIN_EMAIL);
   } else {
-    console.log('✅ Senha e role atualizados com sucesso:');
+    console.log('Senha e role atualizados com sucesso:');
     console.table(result);
-    console.log(`\n📌 Nova senha: ${NOVA_SENHA}`);
+    console.log(`\nNova senha: ${NOVA_SENHA}`);
   }
 
   await sql.end();

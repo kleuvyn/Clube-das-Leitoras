@@ -739,14 +739,14 @@ export async function POST(request: Request) {
           }
         }
       } catch (err) {
-        console.error('❌ Falha no processo de e-mail:', err);
+        console.error('Falha no processo de e-mail:', err);
         emailStatus.errors.push(`process:${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
     return NextResponse.json({ success: true, emailStatus }, { status: 201 });
   } catch (error) {
-    console.error('❌ Erro geral no POST:', error);
+    console.error('Erro geral no POST:', error);
     return NextResponse.json({ error: 'Erro ao salvar solicitação' }, { status: 500 });
   }
 }
@@ -1079,11 +1079,11 @@ export async function PATCH(request: Request) {
               }),
             });
             emailStatus.user = true;
-            console.log('✅ E-mail de carteirinha reenviado para:', normalizedUserEmail);
+            console.log('E-mail de carteirinha reenviado para:', normalizedUserEmail);
           }
         } catch (err: any) {
           const errorMessage = err && err instanceof Error ? err.message : String(err);
-          console.error('❌ Erro ao reenviar e-mail da carteirinha:', err);
+          console.error('Erro ao reenviar e-mail da carteirinha:', err);
           if (err?.status === 403 || /403/.test(errorMessage)) {
             emailStatus.errors.push('user:403 - Brevo não autorizado. Verifique remetente/destinatário e token.');
           } else {
@@ -1168,13 +1168,13 @@ export async function PATCH(request: Request) {
                 }),
               });
               emailStatus.user = true;
-              console.log('✅ E-mail de aprovação para leitora enviado:', normalizedUserEmail);
+              console.log('E-mail de aprovação para leitora enviado:', normalizedUserEmail);
             } else {
               emailStatus.errors.push('E-mail inválido ou ausente; não foi possível enviar notificação à leitora.');
             }
           } catch (err: any) {
             const errorMessage = err && err instanceof Error ? err.message : String(err);
-            console.error('❌ Erro ao criar conta de leitora ou enviar e-mail:', err);
+            console.error('Erro ao criar conta de leitora ou enviar e-mail:', err);
             if (err?.status === 403 || /403/.test(errorMessage)) {
               emailStatus.errors.push('user:403 - Brevo não autorizado. Verifique remitente/destinatário e token.');
             } else {
@@ -1198,10 +1198,10 @@ export async function PATCH(request: Request) {
               }),
             });
             emailStatus.user = true;
-            console.log('✅ Carteirinha gerada automaticamente e e-mail enviado para:', solicitacao.email);
+            console.log('Carteirinha gerada automaticamente e e-mail enviado para:', solicitacao.email);
           } catch (err: any) {
             const errorMessage = err && err instanceof Error ? err.message : String(err);
-            console.error('❌ Erro ao gerar carteirinha automática:', err);
+            console.error('Erro ao gerar carteirinha automática:', err);
             emailStatus.errors.push(errorMessage);
           }
         } else {
@@ -1217,10 +1217,10 @@ export async function PATCH(request: Request) {
               }),
             });
             emailStatus.user = true;
-            console.log('✅ E-mail de aprovação enviado para:', solicitacao.email);
+            console.log('E-mail de aprovação enviado para:', solicitacao.email);
           } catch (err: any) {
             const errorMessage = err && err instanceof Error ? err.message : String(err);
-            console.error('❌ Erro ao enviar e-mail de aprovação para solicitante:', err);
+            console.error('Erro ao enviar e-mail de aprovação para solicitante:', err);
             if (err?.status === 403 || /403/.test(errorMessage)) {
               emailStatus.errors.push('user:403 - Brevo não autorizado. Verifique remitente/destinatário e token.');
             } else {
@@ -1267,10 +1267,10 @@ export async function PATCH(request: Request) {
             }),
           });
           emailStatus.user = true;
-          console.log('✅ E-mail com carteirinha enviado para:', normalizedUserEmail);
+          console.log('E-mail com carteirinha enviado para:', normalizedUserEmail);
         } catch (err: any) {
           const errorMessage = err && err instanceof Error ? err.message : String(err);
-          console.error('❌ Erro ao enviar e-mail da carteirinha:', err);
+          console.error('Erro ao enviar e-mail da carteirinha:', err);
           if (err?.status === 403 || /403/.test(errorMessage)) {
             emailStatus.errors.push('user:403 - Brevo não autorizado. Verifique remitente/destinatário e token.');
           } else {
