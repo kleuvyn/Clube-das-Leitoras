@@ -928,15 +928,21 @@ export default function PlanejadosPage() {
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence mode="popLayout">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <AnimatePresence>
             {!loading && !loadError && shelfBooks.map((book) => {
               const isFav = shelfData.favoriteBookIds.includes(Number(book.id))
               const statusCode = getShelfStatus(book.status, book.end_date)
               const statusLabel = shelfTabs.find((tab) => tab.value === statusCode)?.label
               return (
-                <motion.div key={book.id || book.book_name} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                  <Card className="papel-amassado-card p-3.5 sm:p-5 rounded-3xl h-full overflow-hidden flex flex-col justify-between gap-4 transition-all hover:shadow-md">
+                <motion.div
+                  key={book.id || book.book_name}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="min-w-0 w-full"
+                >
+                  <Card className="papel-amassado-card p-3.5 sm:p-5 rounded-3xl h-full w-full min-w-0 overflow-hidden flex flex-col justify-between gap-4 transition-all hover:shadow-md">
                     <div className="flex gap-3 sm:gap-4 min-w-0">
                       <img
                         src={book.cover_url || book.cover || 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?q=80&w=300&auto=format&fit=crop'}
@@ -944,9 +950,9 @@ export default function PlanejadosPage() {
                         alt={book.book_name}
                       />
                       <div className="min-w-0 flex-1 flex flex-col justify-between">
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <h3 className="font-extrabold text-base leading-snug line-clamp-2 text-[#122D34]">{book.book_name}</h3>
+                        <div className="min-w-0">
+                          <div className="flex items-start justify-between gap-2 min-w-0">
+                            <h3 className="min-w-0 flex-1 font-extrabold text-sm sm:text-base leading-snug break-words text-[#122D34]">{book.book_name}</h3>
                             <button
                               type="button"
                               disabled={shelfSaving || shelfLoading || !!shelfError}
@@ -958,7 +964,7 @@ export default function PlanejadosPage() {
                               <Heart size={16} fill={isFav ? 'currentColor' : 'none'} />
                             </button>
                           </div>
-                          <p className="text-xs text-[#122D34]/65 truncate mt-0.5">{book.author_name || 'Autor desconhecido'}</p>
+                          <p className="text-xs text-[#122D34]/65 break-words mt-0.5">{book.author_name || 'Autor desconhecido'}</p>
 
                           <div className="mt-2.5 flex flex-wrap gap-1.5">
                             <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
