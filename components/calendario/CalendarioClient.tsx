@@ -60,28 +60,37 @@ export function CalendarioClient({
   const [tbrOpen, setTbrOpen] = useState(false);
   const [progressBook, setProgressBook] = useState<any | null>(null);
   const [paginometroTotal, setPaginometroTotal] = useState(0);
+  const [totalBooksRead, setTotalBooksRead] = useState(0);
+  const [yearlyPagesLogged, setYearlyPagesLogged] = useState(0);
   const [appTheme, setAppTheme] = useState<"aqua" | "duna" | "papel">("papel");
   const [avatarFrame, setAvatarFrame] = useState<"none" | "duna">("none");
   const [showThemePicker, setShowThemePicker] = useState(false);
 
   useEffect(() => {
     if (userEmail === "demo@clubedasleitoras.local") {
-      const total = (initialReadings || [])
-        .filter((r: any) => String(r.status || "").toLowerCase().trim() === "lido" || Boolean(r.end_date))
+      const finished = (initialReadings || [])
+        .filter((r: any) => String(r.status || "").toLowerCase().trim() === "lido" || Boolean(r.end_date));
+      const total = finished.reduce((sum: number, r: any) => sum + (Number(r.total_pages) || 0), 0);
+      const yearly = finished
+        .filter((r: any) => Number(r.year) === currentYear || String(r.end_date || "").startsWith(String(currentYear)))
         .reduce((sum: number, r: any) => sum + (Number(r.total_pages) || 0), 0);
       setPaginometroTotal(total);
+      setTotalBooksRead(finished.length);
+      setYearlyPagesLogged(yearly);
       return;
     }
-    fetch("/api/calendario/progress", { cache: "no-store" })
+    fetch(`/api/calendario/progress?year=${currentYear}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!d) return;
         setPaginometroTotal(Number(d.totalPagesLogged || 0));
+        setTotalBooksRead(Number(d.totalBooksRead || 0));
+        setYearlyPagesLogged(Number(d.yearlyPagesLogged || 0));
         if (d.settings?.app_theme) setAppTheme(d.settings.app_theme === "aqua" ? "papel" : d.settings.app_theme);
         if (d.settings?.avatar_frame) setAvatarFrame(d.settings.avatar_frame);
       })
       .catch(() => {});
-  }, []);
+  }, [currentYear, userEmail, initialReadings]);
 
   const handleSaveAppearance = async (nextTheme: "aqua" | "duna" | "papel", nextFrame: "none" | "duna") => {
     setAppTheme(nextTheme);
@@ -264,7 +273,12 @@ export function CalendarioClient({
               <div className="min-w-36 rounded-2xl border border-white/90 bg-white/80 px-3.5 py-2.5 shadow-sm backdrop-blur-xs">
                 <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-[#2E6F73]">Bem-vinda a bordo</p>
                 <p className="mt-0.5 font-alice text-base font-bold italic text-[#C88196]">{firstName}</p>
-                <p className="text-[10px] text-[#122D34]/65">{totalReadThisYear} livros · {paginometroTotal} páginas</p>
+                <p className="text-[10px] text-[#122D34]/65">
+                  {currentYear}: {totalReadThisYear} livros · {yearlyPagesLogged} pág.
+                </p>
+                <p className="text-[10px] text-[#122D34]/55">
+                  Total geral: {totalBooksRead} livros · {paginometroTotal} pág.
+                </p>
               </div>
             </div>
           </div>
@@ -422,8 +436,11 @@ export function CalendarioClient({
                   transition={{ duration: 0.9, ease: "easeOut" }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] font-bold text-[#122D34]/65">
-                <span>Paginômetro: {paginometroTotal} pág.</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[#122D34]/65">
+                <div className="space-y-0.5">
+                  <p>Paginômetro {currentYear}: {yearlyPagesLogged} pág. ({totalReadThisYear} livros)</p>
+                  <p className="text-[10px] text-[#122D34]/55">Total de livros lidos: {totalBooksRead} livros · {paginometroTotal} pág.</p>
+                </div>
                 {!isGoalEditing ? (
                   <button
                     type="button"

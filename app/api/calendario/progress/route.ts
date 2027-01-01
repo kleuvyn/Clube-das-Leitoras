@@ -10,6 +10,8 @@ export async function GET(request: Request) {
     const email = member.email.toLowerCase();
     const { searchParams } = new URL(request.url);
     const bookName = searchParams.get("bookName")?.trim();
+    const yearParam = Number(searchParams.get("year"));
+    const targetYear = Number.isFinite(yearParam) && yearParam >= 1900 ? yearParam : new Date().getUTCFullYear();
 
     const logs = bookName
       ? await executeCalendarioQuery(
@@ -22,14 +24,18 @@ export async function GET(request: Request) {
         );
 
     const paginometroRows = await executeCalendarioQuery(
-      `SELECT COALESCE(SUM(COALESCE(total_pages, 0)), 0) AS total_pages_logged
+      `SELECT
+         COALESCE(SUM(COALESCE(total_pages, 0)), 0) AS total_pages_logged,
+         COUNT(*) AS total_books_read,
+         COALESCE(SUM(CASE WHEN year = $2 OR (end_date IS NOT NULL AND SUBSTR(end_date, 1, 4) = $3) THEN COALESCE(total_pages, 0) ELSE 0 END), 0) AS yearly_pages_logged,
+         COALESCE(SUM(CASE WHEN year = $2 OR (end_date IS NOT NULL AND SUBSTR(end_date, 1, 4) = $3) THEN 1 ELSE 0 END), 0) AS yearly_books_read
        FROM reading_data
        WHERE LOWER(email) = LOWER($1)
          AND (
            LOWER(COALESCE(status, '')) IN ('lido', 'lidos', 'read', 'finished', 'concluido', 'concluído', 'finalizado', 'completed')
            OR (end_date IS NOT NULL AND TRIM(end_date) != '')
          )`,
-      [email]
+      [email, targetYear, String(targetYear)]
     );
 
     const settingsRows = await executeCalendarioQuery(
@@ -40,6 +46,10 @@ export async function GET(request: Request) {
     return NextResponse.json({
       logs,
       totalPagesLogged: Number(paginometroRows?.[0]?.total_pages_logged || 0),
+      totalBooksRead: Number(paginometroRows?.[0]?.total_books_read || 0),
+      yearlyPagesLogged: Number(paginometroRows?.[0]?.yearly_pages_logged || 0),
+      yearlyBooksRead: Number(paginometroRows?.[0]?.yearly_books_read || 0),
+      year: targetYear,
       settings: settingsRows?.[0] || { literary_goal: 12, monthly_goal: 2, app_theme: "papel", avatar_frame: "none" },
     });
   } catch (error) {

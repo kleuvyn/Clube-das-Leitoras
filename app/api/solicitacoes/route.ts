@@ -660,10 +660,12 @@ export async function POST(request: Request) {
               <p><strong>A Essência (Frase de impacto):</strong> ${frase || 'Não informado'}</p>
             `;
 
+        const contatoTelefone = whatsapp || telefone || 'Não informado';
+
         const leitoraFields = `
               <p><strong>Seu Nome Completo:</strong> ${nome || 'Não informado'}</p>
               <p><strong>E-mail para Acesso:</strong> ${email || 'Não informado'}</p>
-              <p><strong>WhatsApp:</strong> ${telefone || 'Não informado'}</p>
+              <p><strong>WhatsApp:</strong> ${contatoTelefone}</p>
               <p><strong>Data de Nascimento:</strong> ${birthdate || 'Não informado'}</p>
               <p><strong>Há quanto tempo no clube:</strong> ${tempoClube || 'Não informado'}</p>
               <p><strong>Endereço para mimos:</strong> ${body.enderecoCompleto || 'Não informado'}</p>
@@ -724,7 +726,7 @@ export async function POST(request: Request) {
                 nome,
                 tipo,
                 data: requestDate,
-                resumoHtml: `<ul style="margin:0 0 0 18px"><li>Nome: ${nome}</li><li>Tipo: ${tipo}</li><li>E-mail: ${userEmail}</li><li>Telefone: ${telefone || 'Não informado'}</li></ul>`,
+                resumoHtml: `<ul style="margin:0 0 0 18px"><li>Nome: ${nome}</li><li>Tipo: ${tipo}</li><li>E-mail: ${userEmail}</li><li>Telefone: ${contatoTelefone}</li></ul>`,
                 siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br',
               }),
             });
@@ -1119,7 +1121,7 @@ export async function PATCH(request: Request) {
                   email: normalizedUserEmail,
                   password: hashedPassword,
                   name: solicitacao.nome,
-                  phone: solicitacao.telefone || null,
+                  phone: solicitacao.whatsapp || solicitacao.telefone || null,
                   role: 'convidada',
                   mustChangePassword: true,
                   active: true,

@@ -1310,7 +1310,7 @@ export default function RetrospectivaPage() {
             </div>
           )}
 
-          {/* Biblioteca - Apenas as páginas de livros — Tema Mar Clube das Leitoras */}
+          {/* Biblioteca - Arte Editorial Ex-Libris / Estante Literária */}
           {allBooks.length > 0 && selectedCardOption === 'biblioteca' && (
             <div className="flex flex-wrap gap-12 justify-center">
               {bookChunks.map((chunk, index) => (
@@ -1320,75 +1320,91 @@ export default function RetrospectivaPage() {
                   style={{
                     width: '400px',
                     minHeight: '820px',
-                    background: 'linear-gradient(175deg, #F6FCFB 0%, #D9F1F0 42%, #86C7C6 80%, #21575C 100%)',
+                    background: 'linear-gradient(168deg, #FCF9F4 0%, #F5EDE2 52%, #ECE0D0 100%)',
                   }}
-                  className="px-6 pt-7 pb-6 flex flex-col rounded-[2.75rem] shadow-[0_26px_60px_rgba(18,45,52,0.22)] relative border border-white/80 overflow-hidden shrink-0"
+                  className="p-4 flex flex-col rounded-[2.25rem] shadow-[0_26px_60px_rgba(34,26,20,0.22)] relative border border-[#D7C7B2] overflow-hidden shrink-0"
                 >
-                  <svg viewBox="0 0 400 110" preserveAspectRatio="none" className="pointer-events-none absolute top-0 left-0 w-full h-24 opacity-70" aria-hidden="true">
-                    <path d="M0,48 C100,88 220,10 400,50 L400,0 L0,0 Z" fill="#FFFFFF" />
-                  </svg>
-                  <svg viewBox="0 0 400 140" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 left-0 w-full h-28" aria-hidden="true">
-                    <path d="M0,66 C95,24 205,108 400,56 L400,140 L0,140 Z" fill="#18494D" fillOpacity="0.45" />
-                    <path d="M0,96 C120,60 250,126 400,82 L400,140 L0,140 Z" fill="#0F3539" fillOpacity="0.6" />
-                  </svg>
+                  {/* Moldura editorial interna */}
+                  <div className="flex-1 flex flex-col rounded-[1.65rem] border border-[#C9B398]/70 bg-[#FFFDF9]/75 px-5 pt-6 pb-5 relative overflow-hidden">
+                    {/* Detalhes sutis de canto Ex-Libris */}
+                    <div className="pointer-events-none absolute -top-12 -right-12 h-36 w-36 rounded-full bg-[#C88196]/12 blur-xl" />
+                    <div className="pointer-events-none absolute -bottom-14 -left-14 h-40 w-40 rounded-full bg-[#2E6F73]/12 blur-xl" />
 
-                  {/* Header */}
-                  <div className="text-center mb-4 relative z-10">
-                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 border border-[#2E6F73]/20 shadow-xs mb-2">
-                      <span className="h-2 w-2 rounded-full bg-[#C88196]" />
-                      <p className="text-[10px] font-extrabold uppercase tracking-[0.24em] text-[#2E6F73]">Minha Biblioteca</p>
-                    </div>
-                    <div className="flex items-center justify-center gap-2.5">
-                      <h1 className="text-4xl font-black tracking-tighter text-[#122D34]">{currentYear}</h1>
-                      {bookChunks.length > 1 && (
-                        <span className="px-3 py-1 rounded-full bg-white/90 text-xs font-extrabold text-[#2E6F73] shadow-xs">
-                          {index + 1}/{bookChunks.length}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs font-serif italic text-[#2E6F73]">Estante de histórias que mergulhei</p>
-                  </div>
-
-                  {/* Stats - apenas na primeira página */}
-                  {index === 0 && (
-                    <div className="grid grid-cols-2 gap-2.5 mb-3 relative z-10">
-                      <div className="rounded-2xl p-2.5 text-center bg-white/92 border border-white shadow-sm">
-                        <p className="text-xl font-black text-[#2E6F73]">{allBooks.length}</p>
-                        <p className="text-[9px] font-extrabold uppercase tracking-wider text-[#122D34]/60">Livros</p>
+                    {/* Cabeçalho Editorial */}
+                    <div className="text-center mb-4 relative z-10">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#122D34] text-[#FBF8F3] shadow-xs mb-2.5">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#C88196]" />
+                        <p className="text-[9px] font-extrabold uppercase tracking-[0.26em]">Ex-Libris · Minha Biblioteca</p>
                       </div>
-                      <div className="rounded-2xl p-2.5 text-center bg-white/92 border border-white shadow-sm">
-                        <p className="text-xl font-black text-[#122D34]">{stats?.totalPagesYear.toLocaleString()}</p>
-                        <p className="text-[9px] font-extrabold uppercase tracking-wider text-[#122D34]/60">Páginas</p>
+
+                      <div className="flex items-center justify-center gap-3">
+                        <span className="h-px w-8 bg-[#C9B398]" />
+                        <h1 className="font-serif text-4xl font-black tracking-tight text-[#122D34]">{currentYear}</h1>
+                        <span className="h-px w-8 bg-[#C9B398]" />
+                      </div>
+
+                      <div className="mt-1 flex items-center justify-center gap-2">
+                        <p className="text-xs font-serif italic text-[#7A5C43]">Estante de histórias que mergulhei</p>
+                        {bookChunks.length > 1 && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#EADFD0] text-[10px] font-extrabold text-[#5E4632]">
+                            {index + 1}/{bookChunks.length}
+                          </span>
+                        )}
                       </div>
                     </div>
-                  )}
 
-                  {/* Grid de Livros */}
-                  <div className="flex-1 rounded-3xl bg-white/80 border border-white p-3.5 shadow-sm relative z-10 flex items-center">
-                    <div className={`grid ${getGridCols(chunk.length)} w-full content-center items-center`} style={getBookSizeStyles(chunk.length)}>
-                      {chunk.map((book, bIdx) => (
-                        <Link
-                          key={bIdx}
-                          href={`/calendario/diario/${encodeURIComponent(book.book_name)}?year=${currentYear}`}
-                          className="aspect-3/4.5 w-full rounded-xl overflow-hidden bg-white border-2 border-white shadow-md relative transform transition-all duration-300 group hover:-translate-y-1 hover:shadow-xl"
-                        >
-                          <OptimizedBookCover
-                            src={getProxyUrl(book.cover_url)}
-                            alt={book.book_name}
-                            fill
-                            className="group-hover:scale-110 transition-transform duration-300"
-                          />
-                        </Link>
-                      ))}
+                    {/* Ficha de métricas - apenas na primeira página */}
+                    {index === 0 && (
+                      <div className="grid grid-cols-2 gap-2.5 mb-4 relative z-10">
+                        <div className="rounded-2xl px-3 py-2.5 text-center bg-white border border-[#DFD1BE] shadow-xs">
+                          <p className="text-2xl font-black text-[#2E6F73] leading-none">{finishedBooksData.length || allBooks.length}</p>
+                          <p className="mt-1 text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#7A5C43]">Livros lidos</p>
+                        </div>
+                        <div className="rounded-2xl px-3 py-2.5 text-center bg-white border border-[#DFD1BE] shadow-xs">
+                          <p className="text-2xl font-black text-[#C88196] leading-none">{(stats?.totalPagesYear || 0).toLocaleString()}</p>
+                          <p className="mt-1 text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#7A5C43]">Páginas</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Estante de Livros com acabamento de prateleira */}
+                    <div
+                      className="flex-1 rounded-2xl border border-[#C9B398]/80 p-3.5 shadow-inner relative z-10 flex items-center"
+                      style={{
+                        background: 'linear-gradient(180deg, #F7EFE4 0%, #EFE4D4 100%)',
+                      }}
+                    >
+                      <div className={`grid ${getGridCols(chunk.length)} w-full content-center items-end`} style={getBookSizeStyles(chunk.length)}>
+                        {chunk.map((book, bIdx) => (
+                          <Link
+                            key={bIdx}
+                            href={`/calendario/diario/${encodeURIComponent(book.book_name)}?year=${currentYear}`}
+                            className="aspect-3/4.5 w-full rounded-md overflow-hidden bg-white border border-[#D7C7B2] shadow-[0_6px_12px_rgba(34,26,20,0.18)] relative transform transition-all duration-300 group hover:-translate-y-1 hover:shadow-xl"
+                          >
+                            <OptimizedBookCover
+                              src={getProxyUrl(book.cover_url)}
+                              alt={book.book_name}
+                              fill
+                              className="group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <div className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-gradient-to-r from-black/20 to-transparent" />
+                          </Link>
+                        ))}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Footer */}
-                  <div className="mt-5 pt-2 flex items-center justify-center gap-2.5 text-white relative z-10">
-                    <img src="/logo-clube-leitoras.png" alt="Logo Clube das Leitoras" className="h-7 w-7 rounded-full object-contain bg-white/95 p-0.5 shadow-sm" />
-                    <div className="text-left leading-tight">
-                      <p className="text-[10px] font-extrabold uppercase tracking-[0.2em]">Clube das Leitoras</p>
-                      <p className="text-[9px] text-white/85 font-serif italic">Caderno de leituras</p>
+                    {/* Rodapé Editorial */}
+                    <div className="mt-4 pt-3 border-t border-[#C9B398]/50 flex items-center justify-between text-[#122D34] relative z-10">
+                      <div className="flex items-center gap-2">
+                        <img src="/logo-clube-leitoras.png" alt="Logo Clube das Leitoras" className="h-7 w-7 rounded-full object-contain bg-white p-0.5 border border-[#DFD1BE] shadow-xs" />
+                        <div className="text-left leading-tight">
+                          <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#122D34]">Clube das Leitoras</p>
+                          <p className="text-[9px] text-[#7A5C43] font-serif italic">Acervo literário · {currentYear}</p>
+                        </div>
+                      </div>
+                      <span className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#2E6F73]">
+                        Edição {currentYear}
+                      </span>
                     </div>
                   </div>
                 </div>
