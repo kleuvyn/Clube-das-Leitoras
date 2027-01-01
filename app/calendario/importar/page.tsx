@@ -283,12 +283,22 @@ export default function ImportarCalendarioPage() {
       <CadernoPageHeader
         eyebrow="CADERNO DE LEITURAS · BIBLIOTECA"
         title="Importar livros"
-        description="Traga sua estante do Skoob, destaques do Kindle ou seus arquivos EPUB, PDF e TXT."
+        description="Você pode exportar seus livros de outras plataformas (Skoob, Goodreads, Papel Amassado ou Kindle) e importar os arquivos aqui para adicionar ou atualizar sua estante."
       />
 
       <CalendarioAppBar />
 
       <div className="mx-auto max-w-5xl px-4 space-y-6">
+        <div className="rounded-3xl border border-[#86C7C6]/50 bg-[#F2FAF9] px-5 py-4 text-xs sm:text-sm text-[#122D34] shadow-sm flex items-start gap-3">
+          <Sparkles size={18} className="text-[#2E6F73] shrink-0 mt-0.5" />
+          <p>
+            <strong>Dica:</strong> você pode <strong>exportar</strong> sua biblioteca em CSV ou TXT (Skoob, Goodreads,
+            Papel Amassado, Kindle) e <strong>importar arquivos</strong> aqui — incluindo EPUB, PDF e TXT na aba de
+            biblioteca privada. Se o livro já estiver na sua estante, selecione{" "}
+            <strong>&ldquo;Atualizar dados existentes&rdquo;</strong> antes de confirmar.
+          </p>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/calendario"
@@ -334,7 +344,7 @@ export default function ImportarCalendarioPage() {
         <div className="rounded-3xl border border-[rgba(18,45,52,0.12)] bg-white p-6 sm:p-8 shadow-[0_14px_40px_rgba(46,111,115,0.06)] space-y-5">
           {activeTab === "csv" && (
             <div className="space-y-4">
-              <h2 className="text-2xl font-extrabold text-[#C88196]">Arquivo CSV do Skoob</h2>
+              <h2 className="text-2xl font-extrabold text-[#C88196]">Arquivo CSV (Skoob, Goodreads ou Papel Amassado)</h2>
               <label className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#86C7C6] bg-[#F2FAF9] p-8 cursor-pointer hover:bg-[#D5EFED]/50 transition">
                 <FileUp size={32} className="text-[#2E6F73]" />
                 <span className="text-sm font-bold text-[#2E6F73]">Selecionar CSV</span>

@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       const isbn = rawItem?.isbn ? String(rawItem.isbn).trim() : null;
       const coverUrl = rawItem?.coverUrl ? String(rawItem.coverUrl).trim() : null;
       const rawStatus = String(rawItem?.status || "lido").toLowerCase().trim();
-      const status = ["lendo", "reading"].includes(rawStatus)
+      const status = ["lendo", "reading", "currently-reading", "currently reading"].includes(rawStatus)
         ? "lendo"
         : ["abandonado", "abandoned", "desistido", "nao concluido", "não concluído", "dnf"].includes(rawStatus)
           ? "abandonado"
@@ -125,6 +125,30 @@ export async function POST(request: Request) {
              WHERE id = $15`,
             [author, totalPages, rating, review, synopsis, genre, coverUrl, status, startDate, endDate, isbn, source, format, owned, readingId]
           );
+
+          if (rating || review) {
+            await executeCalendarioQuery(
+              `INSERT INTO book_reviews (user_id, title, rating, cover_url, total_pages, genre, review, year, month)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+               ON CONFLICT (user_id, title) DO UPDATE SET
+                 rating = COALESCE(excluded.rating, book_reviews.rating),
+                 review = COALESCE(excluded.review, book_reviews.review)`,
+              [userId, bookName, rating || 0, coverUrl || "", totalPages, genre || "", review || "", year, month]
+            );
+          }
+
+          if (Array.isArray(rawItem?.highlights)) {
+            for (const hl of rawItem.highlights) {
+              const quote = String(hl?.quote || hl || "").trim();
+              if (!quote) continue;
+              await executeCalendarioQuery(
+                `INSERT INTO reading_highlights (user_email, book_name, reading_id, quote_text, note_text, page_number, color)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                [email, bookName, readingId, quote, hl?.note || null, hl?.page ? Number(hl.page) : null, "aqua"]
+              );
+            }
+          }
+
           updatedCount++;
           continue;
         }

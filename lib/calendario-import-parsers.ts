@@ -12,6 +12,7 @@ export interface ParsedImportItem {
   endDate?: string;
   isbn?: string;
   coverUrl?: string;
+  owned?: boolean;
   highlights?: Array<{ quote: string; page?: number; note?: string }>;
 }
 
@@ -50,11 +51,23 @@ function normalizeHeader(h: string) {
 
 function mapStatus(raw?: string): "lido" | "lendo" | "planejado" {
   const val = (raw || "").toLowerCase().trim();
-  if (["lendo", "reading", "em andamento", "atual"].includes(val)) return "lendo";
+  if (["lendo", "reading", "currently-reading", "currently reading", "em andamento", "atual"].includes(val)) {
+    return "lendo";
+  }
   if (["quero ler", "quero-ler", "planejado", "vou ler", "to-read", "wishlist", "desejado"].includes(val)) {
     return "planejado";
   }
   return "lido";
+}
+
+function cleanIsbn(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw
+    .trim()
+    .replace(/^="?/, "")
+    .replace(/"?$/, "")
+    .trim();
+  return cleaned || undefined;
 }
 
 export function parseSkoobOrGenericCsv(text: string): ParsedImportItem[] {
@@ -79,8 +92,10 @@ export function parseSkoobOrGenericCsv(text: string): ParsedImportItem[] {
     status: headers.findIndex((h) => ["status", "prateleira", "exclusiveshelf", "situacao"].includes(h)),
     startDate: headers.findIndex((h) => ["datainicio", "inicio", "startdate", "dateadded"].includes(h)),
     endDate: headers.findIndex((h) => ["datafim", "conclusao", "fim", "enddate", "dateread"].includes(h)),
-    isbn: headers.findIndex((h) => ["isbn", "isbn13", "isbn10"].includes(h)),
+    isbn: headers.findIndex((h) => ["isbn", "isbn10"].includes(h)),
+    isbn13: headers.findIndex((h) => ["isbn13"].includes(h)),
     coverUrl: headers.findIndex((h) => ["capa", "cover", "coverurl", "imagem"].includes(h)),
+    owned: headers.findIndex((h) => ["owned", "ownedcopies", "possui", "tenho"].includes(h)),
     quote: headers.findIndex((h) => ["citacao", "citacoes", "destaque", "quote", "quotes"].includes(h)),
   };
 
@@ -92,6 +107,10 @@ export function parseSkoobOrGenericCsv(text: string): ParsedImportItem[] {
 
     const rawRating = idx.rating >= 0 ? cols[idx.rating]?.replace(",", ".") : "";
     const ratingNum = rawRating ? Number(rawRating) : undefined;
+    const isbn =
+      (idx.isbn >= 0 ? cleanIsbn(cols[idx.isbn]) : undefined) ||
+      (idx.isbn13 >= 0 ? cleanIsbn(cols[idx.isbn13]) : undefined);
+    const ownedNum = idx.owned >= 0 ? Number(cols[idx.owned]) : 0;
 
     const quoteVal = idx.quote >= 0 ? cols[idx.quote] : "";
 
@@ -99,15 +118,16 @@ export function parseSkoobOrGenericCsv(text: string): ParsedImportItem[] {
       title,
       author: idx.author >= 0 ? cols[idx.author] || undefined : undefined,
       pages: idx.pages >= 0 ? Number(cols[idx.pages]) || 0 : undefined,
-      rating: ratingNum && !Number.isNaN(ratingNum) ? ratingNum : undefined,
+      rating: ratingNum && !Number.isNaN(ratingNum) && ratingNum > 0 ? ratingNum : undefined,
       review: idx.review >= 0 ? cols[idx.review] || undefined : undefined,
       synopsis: idx.synopsis >= 0 ? cols[idx.synopsis] || undefined : undefined,
       genre: idx.genre >= 0 ? cols[idx.genre] || undefined : undefined,
       status: idx.status >= 0 ? mapStatus(cols[idx.status]) : "lido",
       startDate: idx.startDate >= 0 && cols[idx.startDate] ? cols[idx.startDate] : undefined,
       endDate: idx.endDate >= 0 && cols[idx.endDate] ? cols[idx.endDate] : undefined,
-      isbn: idx.isbn >= 0 ? cols[idx.isbn] || undefined : undefined,
+      isbn,
       coverUrl: idx.coverUrl >= 0 ? cols[idx.coverUrl] || undefined : undefined,
+      owned: idx.owned >= 0 ? ownedNum > 0 : undefined,
       highlights: quoteVal ? [{ quote: quoteVal }] : undefined,
     });
   }
