@@ -5,7 +5,7 @@ import { saveArquivo } from '@/lib/arquivos-db';
 export const dynamic = 'force-dynamic';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/jpg'];
-const ALLOWED_DOCUMENT_TYPES = ['application/pdf'];
+const ALLOWED_DOCUMENT_TYPES = ['application/pdf', 'application/epub+zip'];
 const MAX_FILE_SIZE = 6 * 1024 * 1024; // 6 MB
 
 export async function POST(request: Request) {
@@ -25,13 +25,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Nenhum arquivo enviado' }, { status: 400 });
     }
 
-    const mimeType = (file.type || '').toLowerCase();
+    const rawMimeType = (file.type || '').toLowerCase();
+    const isEpubByExtension =
+      file.name?.toLowerCase().endsWith('.epub') &&
+      (!rawMimeType || rawMimeType === 'application/octet-stream' || rawMimeType === 'application/epub+zip');
+    const mimeType = isEpubByExtension ? 'application/epub+zip' : rawMimeType;
     const isImage = ALLOWED_IMAGE_TYPES.includes(mimeType);
     const isDocument = ALLOWED_DOCUMENT_TYPES.includes(mimeType);
 
     if (!isImage && !isDocument) {
       return NextResponse.json(
-        { error: 'Tipo não permitido. Áudio e vídeo não são aceitos; envie apenas imagens (JPG, PNG, WebP, GIF) ou PDF.' },
+        { error: 'Tipo não permitido. Áudio e vídeo não são aceitos; envie apenas imagens (JPG, PNG, WebP, GIF), PDF ou EPUB.' },
         { status: 400 }
       );
     }
@@ -59,6 +63,7 @@ export async function POST(request: Request) {
       'image/webp': 'webp',
       'image/gif': 'gif',
       'application/pdf': 'pdf',
+      'application/epub+zip': 'epub',
     };
     const ext = extensions[mimeType] || 'bin';
     const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;

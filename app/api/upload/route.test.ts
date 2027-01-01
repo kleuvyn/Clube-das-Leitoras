@@ -69,6 +69,13 @@ test('uploads save to Turso, reject audio/video and >6MB, and serve via /api/arq
     const adminPdf = await uploadForm(pdfFile, `clube-admin-token=${adminToken}`);
     assert.equal(adminPdf.status, 201);
 
+    const epubFile = new File(['PK\x03\x04'], 'livro.epub', { type: 'application/epub+zip' });
+    const deniedEpub = await uploadForm(epubFile);
+    assert.equal(deniedEpub.status, 401);
+
+    const adminEpub = await uploadForm(epubFile, `clube-admin-token=${adminToken}`);
+    assert.equal(adminEpub.status, 201);
+
     // Upload válido de imagem salva no Turso e serve em /api/arquivos/[id]
     const payload = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
     const uploaded = await uploadForm(new File([payload], 'cover.png', { type: 'image/png' }));
