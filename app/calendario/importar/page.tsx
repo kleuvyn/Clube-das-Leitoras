@@ -46,6 +46,7 @@ interface BatchItem {
 export default function ImportarCalendarioPage() {
   const [activeTab, setActiveTab] = useState<"csv" | "skoob-link" | "kindle" | "arquivos">("csv");
   const [duplicateMode, setDuplicateMode] = useState<"skip" | "update" | "duplicate">("skip");
+  const [missingDateMode, setMissingDateMode] = useState<"none" | "previous-year" | "current-month">("none");
   const [previewItems, setPreviewItems] = useState<ParsedImportItem[]>([]);
   const [previewSource, setPreviewSource] = useState<string>("csv");
   const [previewFileName, setPreviewFileName] = useState<string>("");
@@ -167,6 +168,7 @@ export default function ImportarCalendarioPage() {
           source: previewSource,
           fileName: previewFileName,
           duplicateMode,
+          missingDateMode,
           items: previewItems,
         }),
       });
@@ -505,6 +507,28 @@ export default function ImportarCalendarioPage() {
                   <option value="duplicate">Importar como nova cópia</option>
                 </select>
               </div>
+
+              {previewItems.some((item) => !item.endDate && !item.startDate) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/70 bg-amber-50/80 px-4 py-3 text-xs text-[#122D34]">
+                  <div>
+                    <p className="font-bold text-amber-900">
+                      Este arquivo tem livros sem data de leitura (ex.: Date Read vazio).
+                    </p>
+                    <p className="text-amber-900/80">
+                      Livros &ldquo;read&rdquo; entram como Lidos, &ldquo;currently-reading&rdquo; como Lendo e &ldquo;to-read&rdquo; como Planejados (Metas).
+                    </p>
+                  </div>
+                  <select
+                    value={missingDateMode}
+                    onChange={(e) => setMissingDateMode(e.target.value as any)}
+                    className="rounded-xl border border-amber-400/60 bg-white px-3 py-2 text-xs font-bold text-[#122D34]"
+                  >
+                    <option value="none">Salvar apenas na estante (não contar em {new Date().getFullYear()})</option>
+                    <option value="previous-year">Contar como ano anterior ({new Date().getFullYear() - 1})</option>
+                    <option value="current-month">Marcar no mês atual do calendário ({new Date().getFullYear()})</option>
+                  </select>
+                </div>
+              )}
 
               <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
                 {previewItems.slice(0, 30).map((item, i) => (

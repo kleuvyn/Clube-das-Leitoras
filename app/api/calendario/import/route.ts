@@ -42,6 +42,12 @@ export async function POST(request: Request) {
     const fileName = String(body.fileName || "importacao").slice(0, 160);
     const duplicateMode: "skip" | "update" | "duplicate" =
       body.duplicateMode === "update" || body.duplicateMode === "duplicate" ? body.duplicateMode : "skip";
+    const missingDateMode: "none" | "previous-year" | "current-month" =
+      body.missingDateMode === "current-month" || body.missingDateMode === "previous-year"
+        ? body.missingDateMode
+        : "none";
+    const now = new Date();
+    const todayIso = now.toISOString().slice(0, 10);
 
     const batchId = `imp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     let importedCount = 0;
@@ -71,14 +77,39 @@ export async function POST(request: Request) {
       const format = rawItem?.format ? String(rawItem.format).trim() : null;
       const owned = rawItem?.owned === true || rawItem?.owned === 1 ? 1 : 0;
 
-      const startDate = rawItem?.startDate ? String(rawItem.startDate) : null;
-      const endDate = rawItem?.endDate ? String(rawItem.endDate) : null;
+      let startDate = rawItem?.startDate ? String(rawItem.startDate) : null;
+      let endDate = rawItem?.endDate ? String(rawItem.endDate) : null;
+
+      if (!startDate && !endDate && missingDateMode === "current-month") {
+        if (status === "lido") {
+          endDate = todayIso;
+        } else if (status === "lendo") {
+          startDate = todayIso;
+        }
+      }
 
       const refDateStr = endDate || startDate;
-      const parsedDate = refDateStr ? new Date(refDateStr) : new Date();
-      const validDate = !isNaN(parsedDate.getTime()) ? parsedDate : new Date();
-      const year = Number(rawItem?.year) || validDate.getUTCFullYear();
-      const month = Number(rawItem?.month) || validDate.getUTCMonth() + 1;
+      let year = Number(rawItem?.year) || 0;
+      let month = Number(rawItem?.month) || 0;
+
+      if (!year) {
+        if (refDateStr) {
+          const parsedDate = new Date(refDateStr);
+          const validDate = !isNaN(parsedDate.getTime()) ? parsedDate : now;
+          year = validDate.getUTCFullYear();
+          month = month || validDate.getUTCMonth() + 1;
+        } else if (missingDateMode === "previous-year") {
+          year = now.getUTCFullYear() - 1;
+          month = month || 12;
+        } else if (missingDateMode === "current-month") {
+          year = now.getUTCFullYear();
+          month = month || now.getUTCMonth() + 1;
+        } else {
+          // Sem data de leitura: mantém na estante (year = 0) sem contar na meta do ano atual
+          year = 0;
+          month = 0;
+        }
+      }
 
       const existing = await executeCalendarioQuery(
         `SELECT id FROM reading_data WHERE LOWER(email) = LOWER($1) AND LOWER(book_name) = LOWER($2) LIMIT 1`,
@@ -118,12 +149,14 @@ export async function POST(request: Request) {
                  status = COALESCE($8, status),
                  start_date = COALESCE($9, start_date),
                  end_date = COALESCE($10, end_date),
-                 isbn = COALESCE($11, isbn),
-                 source = $12,
-                 format = COALESCE($13, format),
-                 owned = CASE WHEN $14 = 1 THEN 1 ELSE owned END
-             WHERE id = $15`,
-            [author, totalPages, rating, review, synopsis, genre, coverUrl, status, startDate, endDate, isbn, source, format, owned, readingId]
+                 year = $11,
+                 month = $12,
+                 isbn = COALESCE($13, isbn),
+                 source = $14,
+                 format = COALESCE($15, format),
+                 owned = CASE WHEN $16 = 1 THEN 1 ELSE owned END
+             WHERE id = $17`,
+            [author, totalPages, rating, review, synopsis, genre, coverUrl, status, startDate, endDate, year, month, isbn, source, format, owned, readingId]
           );
 
           if (rating || review) {

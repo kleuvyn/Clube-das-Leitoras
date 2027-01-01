@@ -90,7 +90,7 @@ export function parseSkoobOrGenericCsv(text: string): ParsedImportItem[] {
     synopsis: headers.findIndex((h) => ["sinopse", "synopsis", "descricao"].includes(h)),
     genre: headers.findIndex((h) => ["genero", "genre", "categoria", "categorias", "bookshelves"].includes(h)),
     status: headers.findIndex((h) => ["status", "prateleira", "exclusiveshelf", "situacao"].includes(h)),
-    startDate: headers.findIndex((h) => ["datainicio", "inicio", "startdate", "dateadded"].includes(h)),
+    startDate: headers.findIndex((h) => ["datainicio", "inicio", "startdate"].includes(h)),
     endDate: headers.findIndex((h) => ["datafim", "conclusao", "fim", "enddate", "dateread"].includes(h)),
     isbn: headers.findIndex((h) => ["isbn", "isbn10"].includes(h)),
     isbn13: headers.findIndex((h) => ["isbn13"].includes(h)),
