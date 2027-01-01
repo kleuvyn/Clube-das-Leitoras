@@ -528,7 +528,7 @@ export default function PlanejadosPage() {
   if (status === 'unauthenticated') return <div className="flex min-h-screen flex-col items-center justify-center gap-4 font-serif italic" style={{ backgroundColor: editorial.bg, color: editorial.text }}>Entre na sua conta para acessar a estante. <Link href="/calendario" className="underline">Ir para o início</Link></div>
 
   return (
-    <div className="caderno-route papel-amassado-bg min-h-screen pb-20 text-[#122D34]">
+    <div className="caderno-route papel-amassado-bg min-h-screen overflow-x-hidden pb-20 text-[#122D34]">
       <CadernoPageHeader eyebrow="CADERNO DE LEITURAS · SUA BIBLIOTECA" title="Minha estante" description="Organize o que está lendo, o que já leu e as histórias que quer começar." />
       <CalendarioAppBar />
       <main className="mx-auto max-w-5xl px-3 sm:px-4 md:px-8 relative z-10 space-y-6">
@@ -689,8 +689,8 @@ export default function PlanejadosPage() {
                             }
                             className="h-4 w-4 accent-[#2E6F73]"
                           />
-                          <span className="font-bold text-[#122D34] flex-1 truncate">{item.title}</span>
-                          {item.author && <span className="text-[#122D34]/60 truncate max-w-[180px]">{item.author}</span>}
+                          <span className="font-bold text-[#122D34] min-w-0 flex-1 truncate">{item.title}</span>
+                          {item.author && <span className="text-[#122D34]/60 truncate max-w-[110px] sm:max-w-[180px]">{item.author}</span>}
                           {item.year && <span className="text-[11px] font-bold text-[#2E6F73]">{item.year}</span>}
                         </label>
                       ))}
@@ -778,14 +778,14 @@ export default function PlanejadosPage() {
                       <input
                         value={newCover}
                         onChange={e => setNewCover(e.target.value)}
-                        className="w-full rounded-2xl border border-[#2E6F73]/15 bg-white p-2.5 px-3.5 outline-none text-sm focus:border-[#2E6F73]"
+                        className="min-w-0 flex-1 rounded-2xl border border-[#2E6F73]/15 bg-white p-2.5 px-3.5 outline-none text-sm focus:border-[#2E6F73]"
                         placeholder="https://..."
                       />
                       <input ref={coverFileInputRef} type="file" accept="image/*" onChange={handleCoverUpload} className="hidden" />
                       <Button
                         type="button"
                         variant="outline"
-                        className="rounded-2xl border-[#2E6F73]/20 bg-white px-4 text-xs font-bold text-[#2E6F73] hover:bg-[#D5EFED]/60"
+                        className="shrink-0 rounded-2xl border-[#2E6F73]/20 bg-white px-4 text-xs font-bold text-[#2E6F73] hover:bg-[#D5EFED]/60"
                         onClick={() => coverFileInputRef.current?.click()}
                       >
                         <Upload size={15} className="mr-1.5" /> Capa
@@ -882,7 +882,7 @@ export default function PlanejadosPage() {
             </div>
 
             <form
-              className="flex flex-1 min-w-[220px] max-w-sm gap-2"
+              className="flex w-full sm:w-auto sm:flex-1 sm:min-w-[220px] sm:max-w-sm gap-2"
               onSubmit={async (event) => {
                 event.preventDefault()
                 const name = newListName.trim()
@@ -936,11 +936,11 @@ export default function PlanejadosPage() {
               const statusLabel = shelfTabs.find((tab) => tab.value === statusCode)?.label
               return (
                 <motion.div key={book.id || book.book_name} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                  <Card className="papel-amassado-card p-4 sm:p-5 rounded-3xl h-full flex flex-col justify-between gap-4 transition-all hover:shadow-md">
-                    <div className="flex gap-4">
+                  <Card className="papel-amassado-card p-3.5 sm:p-5 rounded-3xl h-full overflow-hidden flex flex-col justify-between gap-4 transition-all hover:shadow-md">
+                    <div className="flex gap-3 sm:gap-4 min-w-0">
                       <img
                         src={book.cover_url || book.cover || 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?q=80&w=300&auto=format&fit=crop'}
-                        className="h-36 w-24 rounded-xl object-cover shadow-md border border-black/10 shrink-0"
+                        className="h-28 w-20 sm:h-36 sm:w-24 rounded-xl object-cover shadow-md border border-black/10 shrink-0"
                         alt={book.book_name}
                       />
                       <div className="min-w-0 flex-1 flex flex-col justify-between">
@@ -994,7 +994,7 @@ export default function PlanejadosPage() {
                                   Number(book.year) || currentYear
                                 )
                               }
-                              className="rounded-full border border-[#2E6F73]/20 bg-white px-2.5 py-1 text-[11px] font-bold text-[#122D34]"
+                              className="max-w-full min-w-0 rounded-full border border-[#2E6F73]/20 bg-white px-2.5 py-1 text-[11px] font-bold text-[#122D34]"
                             >
                               <option value="planejado">Não lido</option>
                               <option value="lendo">Lendo</option>
@@ -1007,7 +1007,7 @@ export default function PlanejadosPage() {
                                 aria-label={`Ano em que leu ${book.book_name}`}
                                 value={Number(book.year) || currentYear}
                                 onChange={(e) => handleQuickStatusChange(book, 'lido', Number(e.target.value))}
-                                className="rounded-full border border-[#C88196]/30 bg-[#C88196]/10 px-2.5 py-1 text-[11px] font-bold text-[#9B536A]"
+                                className="max-w-full min-w-0 rounded-full border border-[#C88196]/30 bg-[#C88196]/10 px-2.5 py-1 text-[11px] font-bold text-[#9B536A]"
                               >
                                 {availableYears.map((y) => (
                                   <option key={y} value={y}>

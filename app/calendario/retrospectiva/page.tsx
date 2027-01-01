@@ -539,13 +539,13 @@ export default function RetrospectivaPage() {
   if (loadingData) return <RetrospectivaLoadingSkeleton />
 
   return (
-    <div className="caderno-route papel-amassado-bg min-h-screen pb-20">
+    <div className="caderno-route papel-amassado-bg min-h-screen overflow-x-hidden pb-20">
       <CadernoPageHeader
         eyebrow="CADERNO DE LEITURAS · MEMÓRIAS"
         title="Suas memórias de leitura"
         description="Releia seu ano, acompanhe metas e compartilhe as histórias que marcaram você."
         rightContent={
-            <div className="flex items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <div className="relative flex items-center bg-white/85 border border-[#2E6F73]/20 rounded-full px-4 py-2 shadow-xs">
                 <Calendar size={14} className="mr-2 text-[#2E6F73]" />
                 <select 
