@@ -216,6 +216,7 @@ export default function DicasPage() {
     ...Object.keys(contagemPorCategoria),
     'Leituras do Mês',
     'Livros Favoritos',
+    'Livros que não gostei',
     'Resenha do Livro do Mês',
     'Minha escolha na votação',
     'Fui ao encontro',
@@ -799,6 +800,7 @@ export default function DicasPage() {
                     <option value="Minha escolha na votação">Minha escolha na votação</option>
                     <option value="Leituras do Mês">Leituras do Mês</option>
                     <option value="Livros Favoritos">Livros Favoritos</option>
+                    <option value="Livros que não gostei">Livros que não gostei</option>
                     <option value="Dica de Leitura">Dica de Leitura</option>
                     <option value="Indicação">Indicação</option>
                     <option value="Reflexão">Reflexão</option>
