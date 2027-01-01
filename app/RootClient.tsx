@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Toaster } from "sonner";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Navigation } from "@/components/navigation";
+import { TutorialSite } from "@/components/TutorialSite";
 import { Footer } from "@/components/footer";
 import { CartProvider } from "@/hooks/use-cart";
 import { registrarVisitaMissao } from "@/lib/missoes-client";
@@ -19,6 +20,7 @@ type BeforeInstallPromptEvent = Event & {
 };
 
 const laranjaFolha = "#B06543";
+const tutorialStorageKey = "clube-tutorial-nova-versao-2027";
 
 const routeColors: Record<string, string> = {
   "/admin/lojinha": "#5B7C99",
@@ -67,6 +69,29 @@ export default function RootClient({
   const [installPromptEvent, setInstallPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallButton, setShowInstallButton] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const tutorialChecked = useRef(false);
+
+  useEffect(() => {
+    if (isAuthPage || tutorialChecked.current) return;
+    tutorialChecked.current = true;
+    try {
+      if (localStorage.getItem(tutorialStorageKey) !== "visto") setShowTutorial(true);
+    } catch (error) {
+      console.warn("Não foi possível consultar a preferência do tutorial:", error);
+    }
+  }, [isAuthPage]);
+
+  const handleTutorialChange = (open: boolean) => {
+    setShowTutorial(open);
+    if (!open) {
+      try {
+        localStorage.setItem(tutorialStorageKey, "visto");
+      } catch (error) {
+        console.warn("Não foi possível salvar a preferência do tutorial:", error);
+      }
+    }
+  };
 
   useEffect(() => {
     setPageColor(getPageColor(pathname));
@@ -180,7 +205,8 @@ export default function RootClient({
         />
       </div>
 
-      {!isAuthPage && <Navigation />}
+      {!isAuthPage && <Navigation onOpenTutorial={() => setShowTutorial(true)} />}
+      {!isAuthPage && <TutorialSite open={showTutorial} onOpenChange={handleTutorialChange} />}
 
       <main className="min-h-screen relative w-full">
         {children}

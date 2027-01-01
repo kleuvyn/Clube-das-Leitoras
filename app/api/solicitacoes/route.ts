@@ -858,6 +858,41 @@ export async function PATCH(request: Request) {
         await dbWrite.update(solicitacoes).set(updateValues).where(eq(solicitacoes.id, id));
       }
 
+      if (status === 'aprovada' && solicitacao.tipo === 'carteirinha') {
+        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br';
+        const digitalCardUrl = `${siteUrl}/carteirinha`;
+        const normalizedUserEmail = normalizeEmail(solicitacao.email);
+        const [existingUser] = normalizedUserEmail
+          ? await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedUserEmail})`)
+          : [null];
+
+        await dbWrite.update(solicitacoes).set({ carteirinhaUrl: digitalCardUrl }).where(eq(solicitacoes.id, id));
+
+        const existingCards = await db
+          .select({ id: carteirinhas.id })
+          .from(carteirinhas)
+          .where(eq(carteirinhas.solicitacaoId, id))
+          .limit(1);
+
+        if (existingCards.length === 0) {
+          await dbWrite.insert(carteirinhas).values({
+            solicitacaoId: id,
+            colaboradoraId: existingUser?.id ?? null,
+            url: digitalCardUrl,
+          });
+        }
+
+        if (existingUser) {
+          await dbWrite
+            .update(colaboradoras)
+            .set({
+              carteirinhaUrl: digitalCardUrl,
+              avatarUrl: existingUser.avatarUrl || solicitacao.fotoUrl || null,
+            })
+            .where(eq(colaboradoras.id, existingUser.id));
+        }
+      }
+
       if (removeCarteirinha) {
         await dbWrite.update(solicitacoes).set({ carteirinhaUrl: null }).where(eq(solicitacoes.id, id));
         const cardRows = await db
@@ -1150,37 +1185,6 @@ export async function PATCH(request: Request) {
           try {
             const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br';
             const digitalCardUrl = `${siteUrl}/carteirinha`;
-            const normalizedUserEmail = normalizeEmail(solicitacao.email);
-            const [existingUser] = normalizedUserEmail
-              ? await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedUserEmail})`)
-              : [null];
-            const colaboradoraId = existingUser?.id ?? null;
-
-            await dbWrite.update(solicitacoes).set({ carteirinhaUrl: digitalCardUrl }).where(eq(solicitacoes.id, id));
-
-            const existingCards = await db
-              .select()
-              .from(carteirinhas)
-              .where(eq(carteirinhas.solicitacaoId, solicitacao.id))
-              .limit(1);
-
-            if (existingCards.length === 0) {
-              await dbWrite.insert(carteirinhas).values({
-                solicitacaoId: solicitacao.id,
-                colaboradoraId,
-                url: digitalCardUrl,
-              });
-            }
-
-            if (colaboradoraId) {
-              await dbWrite
-                .update(colaboradoras)
-                .set({
-                  carteirinhaUrl: digitalCardUrl,
-                  avatarUrl: existingUser?.avatarUrl || solicitacao.fotoUrl || null,
-                })
-                .where(eq(colaboradoras.id, colaboradoraId));
-            }
 
             const { cartaCarteirinhaDisponivel } = await import('@/lib/email-templates');
             await sendEmail({

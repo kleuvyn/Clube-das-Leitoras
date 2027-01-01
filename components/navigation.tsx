@@ -25,6 +25,7 @@ import {
   IdCard,
   ChevronRight,
   Mic,
+  CircleHelp,
 } from "lucide-react";
 import { useCart } from "@/hooks/use-cart";
 import { ConchinhasWidget } from "@/components/ConchinhasWidget";
@@ -60,7 +61,7 @@ const LOJA_LINKS: NavLinkItem[] = [
   { label: "O Clube", href: "/", icon: Home },
 ];
 
-export function Navigation() {
+export function Navigation({ onOpenTutorial }: { onOpenTutorial: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const { count, setIsCartOpen } = useCart();
@@ -138,6 +139,7 @@ export function Navigation() {
     active: boolean;
     icon: React.ComponentType<{ size?: number; className?: string }>;
     badge?: number;
+    external?: boolean;
   }> = isLojinhaPage
     ? [
         { key: "produtos", label: "Produtos", href: "/lojinha#produtos", active: pathname === "/lojinha", icon: Store },
@@ -147,7 +149,7 @@ export function Navigation() {
       ]
     : isLogged
       ? [
-          ...mobileLinks.map((item) => ({
+        ...mobileLinks.slice(0, 2).map((item) => ({
             key: item.href,
             label: item.shortLabel ?? item.label,
             href: item.href,
@@ -155,7 +157,16 @@ export function Navigation() {
             icon: item.icon,
           })),
           { key: "home", label: "Início", href: "/", active: pathname === "/", icon: Home },
-          { key: "mais", label: "Mais", onClick: () => setIsMenuOpen((prev) => !prev), active: isMenuOpen, icon: LayoutGrid },
+        ...mobileLinks.slice(2).map((item) => ({
+          key: item.href,
+          label: item.shortLabel ?? item.label,
+          href: item.href,
+          active: isLinkActive(item.href),
+          icon: item.icon,
+        })),
+        { key: "loja", label: "Loja", href: "https://umapenca.com/clubedasleitoras/", active: false, icon: ShoppingBag, external: true },
+        { key: "sair", label: "Sair", onClick: handleLogout, active: false, icon: LogOut },
+        { key: "mais", label: "Mais", onClick: () => setIsMenuOpen((prev) => !prev), active: isMenuOpen, icon: LayoutGrid },
         ]
       : [
           { key: "home", label: "Início", href: "/", active: pathname === "/", icon: Home },
@@ -167,6 +178,7 @@ export function Navigation() {
             icon: item.icon,
           })),
           { key: "entrar", label: "Entrar", href: "/login", active: isLinkActive("/login"), icon: User },
+          { key: "loja", label: "Loja", href: "https://umapenca.com/clubedasleitoras/", active: false, icon: ShoppingBag, external: true },
           { key: "mais", label: "Mais", onClick: () => setIsMenuOpen((prev) => !prev), active: isMenuOpen, icon: LayoutGrid },
         ];
 
@@ -211,6 +223,16 @@ export function Navigation() {
 
             <div className="flex items-center gap-1.5 sm:gap-2 ml-auto">
               <ConchinhasWidget />
+              <button
+                type="button"
+                onClick={onOpenTutorial}
+                aria-label="Abrir tutorial do site"
+                title="Como usar o site"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/85 p-2 text-[#122D34] border border-[#2E6F73]/15 hover:bg-white"
+              >
+                <CircleHelp size={18} aria-hidden="true" />
+                <span className="hidden lg:inline text-[10px] font-bold uppercase tracking-[0.16em] pr-1">Ajuda</span>
+              </button>
               {/* AÇÕES À DIREITA (DESKTOP) */}
               <div className="hidden lg:flex items-center gap-2 shrink-0">
                 {isLojinhaPage && (
@@ -455,6 +477,8 @@ export function Navigation() {
             const Icon = tab.icon;
             const itemClass = isLojinhaPage
               ? "flex items-center justify-center"
+              : tab.key === "mais"
+              ? "sticky right-0 z-10 flex items-center justify-center shrink-0 min-w-[4.5rem] px-1 bg-[#F2FAF9]"
               : "flex items-center justify-center shrink-0 min-w-[4.5rem] px-1 snap-start";
             const content = (
               <span className="flex flex-col items-center justify-center gap-1 w-full h-full active:scale-90 transition-transform">
@@ -485,6 +509,8 @@ export function Navigation() {
                 <Link
                   key={tab.key}
                   href={tab.href}
+                  target={tab.external ? "_blank" : undefined}
+                  rel={tab.external ? "noopener noreferrer" : undefined}
                   aria-current={tab.active ? "page" : undefined}
                   onClick={() => setIsMenuOpen(false)}
                   className={itemClass}
