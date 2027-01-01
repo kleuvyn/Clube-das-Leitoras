@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Maximize2, RotateCw, User } from "lucide-react";
 
 export interface CarteirinhaDados {
@@ -25,6 +25,11 @@ export function CarteirinhaDigital({
   fullScreen = false,
 }: Props) {
   const [lado, setLado] = useState<"frente" | "verso">("frente");
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [dados.fotoUrl]);
 
   const nomeFormatado = (dados.nome || "LEITORA DO CLUBE").trim().toUpperCase();
   const partesNome = nomeFormatado.split(/\s+/);
@@ -71,10 +76,11 @@ export function CarteirinhaDigital({
 
             {/* Foto com uma pequena margem para a borda do celular */}
             <div className="absolute left-[8.4%] top-[31.2%] w-[32.7%] h-[40.5%] rounded-[14%/7%] overflow-hidden bg-[#86C7C6] z-10">
-              {dados.fotoUrl ? (
+              {dados.fotoUrl && !imgError ? (
                 <img
                   src={dados.fotoUrl}
                   alt={dados.nome}
+                  onError={() => setImgError(true)}
                   className="w-full h-full object-cover object-center"
                 />
               ) : (

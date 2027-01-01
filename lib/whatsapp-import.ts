@@ -1,6 +1,3 @@
-import ExcelJS from 'exceljs';
-import * as mammoth from 'mammoth';
-import { PDFParse } from 'pdf-parse';
 import { normalizeWhatsAppPhone } from './whatsapp-phone';
 
 const MAX_IMPORT_SIZE = 8 * 1024 * 1024;
@@ -38,13 +35,15 @@ export async function extractWhatsAppPhones(file: File) {
 
   try {
     if (extension === 'xlsx') {
+      const excelMod = await import('exceljs');
+      const ExcelJS = (excelMod as any).default ?? excelMod;
       const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(arrayBuffer);
+      await workbook.xlsx.load(buffer as any);
       const cells: string[] = [];
 
-      workbook.eachSheet((worksheet) => {
-        worksheet.eachRow((row) => {
-          row.eachCell((cell) => {
+      workbook.eachSheet((worksheet: any) => {
+        worksheet.eachRow((row: any) => {
+          row.eachCell((cell: any) => {
             if (cell.text) cells.push(cell.text);
             if (typeof cell.value === 'number') cells.push(String(cell.value));
           });
@@ -52,10 +51,12 @@ export async function extractWhatsAppPhones(file: File) {
       });
       text = cells.join('\n');
     } else if (extension === 'docx') {
+      const mammoth = await import('mammoth');
       const result = await mammoth.extractRawText({ buffer });
       text = result.value;
     } else if (extension === 'pdf') {
-      let parser: PDFParse | null = null;
+      const { PDFParse } = await import('pdf-parse');
+      let parser: InstanceType<typeof PDFParse> | null = null;
       try {
         parser = new PDFParse({ data: buffer });
         const parsed = await parser.getText();

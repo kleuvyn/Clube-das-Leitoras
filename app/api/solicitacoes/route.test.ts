@@ -65,6 +65,64 @@ test('aprova e disponibiliza a carteirinha mesmo sem serviço de e-mail configur
     assert.equal((await setup.execute("SELECT carteirinha_url FROM colaboradoras WHERE id = 'member'")).rows[0].carteirinha_url, 'https://example.test/carteirinha');
     assert.equal((await setup.execute("SELECT COUNT(*) AS count FROM carteirinhas WHERE solicitacao_id = 'card-request'")).rows[0].count, 1);
 
+    const { POST } = await import('./route');
+    await setup.execute({
+      sql: 'INSERT INTO colaboradoras (id, email, name, role, active, status, phone) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: ['member-auto', 'auto@example.test', 'Leitora Auto', 'leitora', 1, 'ativa', '61988880000'],
+    });
+    const autoResponse = await POST(new Request('http://localhost/api/solicitacoes', {
+      method: 'POST',
+      headers: {
+        cookie: `clube-sessao=${createSessionToken({ id: 'member-auto', email: 'auto@example.test', role: 'leitora' })}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        tipo: 'carteirinha',
+        nome: 'Leitora Auto',
+        email: 'auto@example.test',
+        whatsapp: '61988880000',
+        fotoUrl: 'https://example.test/auto.jpg',
+      }),
+    }));
+    const autoBody = await autoResponse.json();
+    assert.equal(autoResponse.status, 201);
+    assert.equal(autoBody.autoApproved, true);
+    assert.equal(autoBody.status, 'aprovada');
+    assert.equal(autoBody.carteirinhaUrl, 'https://example.test/carteirinha');
+
+    const autoReq = (await setup.execute("SELECT id, status, carteirinha_url, approved_at FROM solicitacoes WHERE email = 'auto@example.test'")).rows[0];
+    assert.equal(autoReq.status, 'aprovada');
+    assert.equal(autoReq.carteirinha_url, 'https://example.test/carteirinha');
+    assert.ok(autoReq.approved_at);
+    assert.equal((await setup.execute({ sql: 'SELECT COUNT(*) AS count FROM carteirinhas WHERE solicitacao_id = ?', args: [autoReq.id] })).rows[0].count, 1);
+    assert.equal((await setup.execute("SELECT carteirinha_url FROM colaboradoras WHERE id = 'member-auto'")).rows[0].carteirinha_url, 'https://example.test/carteirinha');
+    assert.equal((await setup.execute("SELECT avatar_url FROM colaboradoras WHERE id = 'member-auto'")).rows[0].avatar_url, 'https://example.test/auto.jpg');
+
+    // Pedido sem sessão autenticada correspondente deve permanecer pendente
+    await setup.execute({
+      sql: 'INSERT INTO colaboradoras (id, email, name, role, active, status, phone) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: ['member-unauth', 'unauth@example.test', 'Leitora Sem Sessao', 'leitora', 1, 'ativa', '61977770000'],
+    });
+    const unauthResponse = await POST(new Request('http://localhost/api/solicitacoes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        tipo: 'carteirinha',
+        nome: 'Leitora Sem Sessao',
+        email: 'unauth@example.test',
+        whatsapp: '61977770000',
+        fotoUrl: 'https://example.test/unauth.jpg',
+      }),
+    }));
+    const unauthBody = await unauthResponse.json();
+    assert.equal(unauthResponse.status, 201);
+    assert.equal(unauthBody.autoApproved, undefined);
+    const unauthReq = (await setup.execute("SELECT id, status, carteirinha_url FROM solicitacoes WHERE email = 'unauth@example.test'")).rows[0];
+    assert.equal(unauthReq.status, 'pendente');
+    assert.equal(unauthReq.carteirinha_url, null);
+    assert.equal((await setup.execute({ sql: 'SELECT COUNT(*) AS count FROM carteirinhas WHERE solicitacao_id = ?', args: [unauthReq.id] })).rows[0].count, 0);
+    assert.equal((await setup.execute("SELECT carteirinha_url FROM colaboradoras WHERE id = 'member-unauth'")).rows[0].carteirinha_url, null);
+
     const database = await import('@/lib/db');
     database.client.close();
     database.writeClient.close();

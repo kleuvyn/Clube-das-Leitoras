@@ -47,6 +47,17 @@ export default function CarteirinhaPage() {
     openCard();
   };
 
+  const loadUser = async () => {
+    try {
+      const res = await fetch('/api/usuario', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      setUser(data.user ?? null);
+    } catch {
+      setUser(null);
+    }
+  };
+
   useEffect(() => {
     const getCookie = (name: string) => {
       const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
@@ -57,17 +68,6 @@ export default function CarteirinhaPage() {
     if (loggedEmail) {
       setEmail(loggedEmail);
     }
-
-    const loadUser = async () => {
-      try {
-        const res = await fetch('/api/usuario', { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json();
-        setUser(data.user ?? null);
-      } catch {
-        setUser(null);
-      }
-    };
 
     if (loggedEmail) {
       loadUser();
@@ -132,7 +132,12 @@ export default function CarteirinhaPage() {
       if (!res.ok) {
         throw new Error(data?.error || 'Erro ao enviar a solicitação.');
       }
-      setSuccess('Solicitação de carteirinha enviada com sucesso! Em breve a curadoria entrará em contato.');
+      if (data?.autoApproved) {
+        setSuccess('Sua carteirinha foi aprovada automaticamente e já está disponível!');
+        await loadUser();
+      } else {
+        setSuccess('Solicitação de carteirinha enviada com sucesso! Em breve a curadoria entrará em contato.');
+      }
       setNome('');
       setWhatsapp('');
       setFotoUrl('');
@@ -220,7 +225,7 @@ export default function CarteirinhaPage() {
                     <div>
                       <h2 className="text-xl md:text-2xl font-extrabold text-[#122D34]">O que precisamos receber</h2>
                       <p className="mt-1 text-sm text-[#122D34]/65">
-                        Assim que sua solicitação for aprovada, sua carteirinha será gerada automaticamente com a nova arte oficial.
+                        Se você já tem cadastro ativo no site, sua carteirinha é aprovada automaticamente ao enviar o pedido e gerada com a nova arte oficial.
                       </p>
                     </div>
                   </div>
@@ -369,7 +374,7 @@ export default function CarteirinhaPage() {
                 <h2 className="text-lg font-extrabold text-[#122D34]">Sobre a Carteirinha</h2>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-[#122D34]/75">
-                Assim que a curadoria aprovar sua solicitação, sua carteirinha é gerada automaticamente com a nova arte oficial e fica pronta aqui e no seu perfil.
+                Se você já tem cadastro ativo no site, sua carteirinha é aprovada automaticamente ao enviar o pedido e fica pronta aqui e no seu perfil.
               </p>
             </div>
             <ul className="space-y-2.5 text-sm text-[#122D34]/80 pt-3 border-t border-[#122D34]/10">

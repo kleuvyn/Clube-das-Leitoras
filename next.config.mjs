@@ -43,7 +43,7 @@ const withPWA = nextPWA({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  serverExternalPackages: ['pdf-parse'],
+  serverExternalPackages: ['pdf-parse', 'exceljs', 'mammoth'],
   async headers() {
     return [{
       source: '/:path*',

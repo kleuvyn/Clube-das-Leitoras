@@ -45,7 +45,7 @@ export async function GET() {
       ? {
           nome: solCarteirinha?.nome || user.name || 'Leitora do Clube',
           whatsapp: solCarteirinha?.whatsapp || solCarteirinha?.telefone || user.phone || '',
-          fotoUrl: solCarteirinha?.fotoUrl || user.avatarUrl || '',
+          fotoUrl: user.avatarUrl || solCarteirinha?.fotoUrl || '',
           email: user.email,
           approvedAt: solCarteirinha?.approvedAt || user.createdAt || null,
         }

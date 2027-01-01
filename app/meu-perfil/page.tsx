@@ -165,7 +165,7 @@ export default function UsuarioPage() {
         ...user,
         avatarUrl: url,
         carteirinhaData: user.carteirinhaData
-          ? { ...user.carteirinhaData, fotoUrl: user.carteirinhaData.fotoUrl || url }
+          ? { ...user.carteirinhaData, fotoUrl: url }
           : null,
       });
       setMessage('Foto de perfil atualizada!');

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { statusRestringeAcesso } from '@/lib/acesso-conta';
+import { statusRestringeAcesso, contaPodeAcessar } from '@/lib/acesso-conta';
 import { client, db, dbWrite, isWriteBlockedError, writeClient } from '@/lib/db';
 import { solicitacoes, colaboradoras, carteirinhas, empreendedoras, escritoras, parcerias } from '@/lib/db/schema';
 import { and, asc, eq, desc, inArray, or, sql } from 'drizzle-orm';
@@ -8,7 +8,7 @@ import { normalizeWhatsAppPhone } from '@/lib/whatsapp-phone';
 import { checkWhatsAppRoster, whatsAppRegistrationError } from '@/lib/whatsapp-roster';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
-import { requireAdmin, requireAdminOrColaboradora } from '@/lib/auth';
+import { requireAdmin, requireAdminOrColaboradora, requireMember } from '@/lib/auth';
 
 // Se possível use o remetente já configurado na conta Resend (mesmo que já esteja validado no DNS)
 function getFromAddress() {
@@ -319,6 +319,17 @@ export async function GET(request: Request) {
       (${colaboradoraCarteirinhaUrlField})
     )`;
 
+    const colaboradoraAvatarUrlField = sql<string | null>`(
+      SELECT NULLIF(trim(avatar_url), '') FROM colaboradoras
+      WHERE lower(email) = lower(${solicitacoes.email})
+      LIMIT 1
+    )`;
+
+    const fotoUrlField = sql<string | null>`CASE
+      WHEN lower(${solicitacoes.tipo}) = 'carteirinha' THEN COALESCE((${colaboradoraAvatarUrlField}), ${solicitacoes.fotoUrl})
+      ELSE ${solicitacoes.fotoUrl}
+    END`;
+
     const selectFields = includeApprovedAt
       ? {
           id: solicitacoes.id,
@@ -331,7 +342,7 @@ export async function GET(request: Request) {
           instagram: solicitacoes.instagram,
           mensagem: solicitacoes.mensagem,
           enderecoCompleto: solicitacoes.enderecoCompleto,
-          fotoUrl: solicitacoes.fotoUrl,
+          fotoUrl: fotoUrlField.as('fotoUrl'),
           carteirinhaUrl: carteirinhaUrlField.as('carteirinhaUrl'),
           status: statusEfetivoExpr.as('status'),
           createdAt: solicitacoes.createdAt,
@@ -348,7 +359,7 @@ export async function GET(request: Request) {
           instagram: solicitacoes.instagram,
           mensagem: solicitacoes.mensagem,
           enderecoCompleto: solicitacoes.enderecoCompleto,
-          fotoUrl: solicitacoes.fotoUrl,
+          fotoUrl: fotoUrlField.as('fotoUrl'),
           carteirinhaUrl: carteirinhaUrlField.as('carteirinhaUrl'),
           status: statusEfetivoExpr.as('status'),
           createdAt: solicitacoes.createdAt,
@@ -605,8 +616,27 @@ export async function POST(request: Request) {
       }
     }
 
-    // 1. Salva no Banco de Dados
+    // 1. Verifica aprovação automática de carteirinha para usuária cadastrada e ativa no site
+    let autoApprovedUser: typeof colaboradoras.$inferSelect | null = null;
+    if (tipo === 'carteirinha' && normalizedEmail) {
+      try {
+        const sessionUser = await requireMember(request);
+        if (normalizeEmail(sessionUser.email) === normalizedEmail && contaPodeAcessar(sessionUser)) {
+          autoApprovedUser = sessionUser;
+        }
+      } catch {
+        // Sem sessão válida: mantém o pedido como pendente para análise da curadoria.
+      }
+    }
+
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br';
+    const digitalCardUrl = `${siteUrl}/carteirinha`;
+    const solicitacaoId = crypto.randomUUID();
+    const includeApprovedAt = await hasApprovedAtColumn();
+
+    // 2. Salva no Banco de Dados
     await dbWrite.insert(solicitacoes).values({
+      id: solicitacaoId,
       tipo,
       nome,
       email: paraBancoEmail,
@@ -617,10 +647,28 @@ export async function POST(request: Request) {
       mensagem: mensagemExtra || null,
       enderecoCompleto: body.enderecoCompleto || null,
       fotoUrl: fotoUrl || null,
-      carteirinhaUrl: null,
+      carteirinhaUrl: autoApprovedUser ? digitalCardUrl : null,
+      status: autoApprovedUser ? 'aprovada' : 'pendente',
+      ...(autoApprovedUser && includeApprovedAt ? { approvedAt: new Date() } : {}),
     });
 
-    // 2. Envio de e-mail (Admin + Usuário)
+    if (autoApprovedUser) {
+      await dbWrite.insert(carteirinhas).values({
+        solicitacaoId,
+        colaboradoraId: autoApprovedUser.id,
+        url: digitalCardUrl,
+      });
+
+      await dbWrite
+        .update(colaboradoras)
+        .set({
+          carteirinhaUrl: digitalCardUrl,
+          avatarUrl: autoApprovedUser.avatarUrl || fotoUrl || null,
+        })
+        .where(eq(colaboradoras.id, autoApprovedUser.id));
+    }
+
+    // 2. Envio de e-mail (mantido apenas para cadastro de leitora)
     const emailStatus: { admin: boolean; user: boolean; hasKey: boolean; errors: string[] } = {
       admin: false,
       user: false,
@@ -629,95 +677,16 @@ export async function POST(request: Request) {
     };
 
     const apiKey = process.env.BREVO_API_KEY ?? process.env.RESEND_API_KEY;
-    if (!apiKey) {
-      console.warn('[solicitacoes] BREVO_API_KEY não configurada. E-mails não serão enviados.');
-      emailStatus.errors.push('BREVO_API_KEY não configurada');
-    } else {
-      try {
-        const { sendEmail } = await import('@/lib/email-client');
-
-        const instagramHtml = body.instagram ? `<p><strong>Instagram:</strong> ${body.instagram}</p>` : '';
-        const siteHtml = body.site ? `<p><strong>Site / Blog:</strong> ${body.site}</p>` : '';
-        const capaHtml = capaUrl ? `<p><strong>Capa:</strong> ${capaUrl}</p>` : '';
-        const logoHtml = logoUrl ? `<p><strong>Logo:</strong> ${logoUrl}</p>` : '';
-        const parceriaFields = `
-              <p><strong>Nome:</strong> ${nome || 'Não informado'}</p>
-              <p><strong>Telefone:</strong> ${telefone || 'Não informado'}</p>
-              <p><strong>E-mail:</strong> ${email || 'Não informado'}</p>
-              <p><strong>Site:</strong> ${site || 'Não informado'}</p>
-              <p><strong>Nome da Editora:</strong> ${editora || 'Não informado'}</p>
-              <p><strong>Descrição:</strong> ${descricao || 'Não informado'}</p>
-              <p><strong>Link / Instagram:</strong> ${linkInstagram || 'Não informado'}</p>
-            `;
-
-        const empreendedoraFields = `
-              <p><strong>Empreendedora:</strong> ${responsavel || 'Não informado'}</p>
-              <p><strong>Nome do Negócio:</strong> ${nome || 'Não informado'}</p>
-              <p><strong>E-mail:</strong> ${email || 'Não informado'}</p>
-              <p><strong>Telefone:</strong> ${telefone || 'Não informado'}</p>
-              <p><strong>Instagram (@):</strong> ${instagram || 'Não informado'}</p>
-              <p><strong>Categoria:</strong> ${categoria || 'Não informado'}</p>
-              <p><strong>A Essência (Frase de impacto):</strong> ${frase || 'Não informado'}</p>
-            `;
-
-        const contatoTelefone = whatsapp || telefone || 'Não informado';
-
-        const leitoraFields = `
-              <p><strong>Seu Nome Completo:</strong> ${nome || 'Não informado'}</p>
-              <p><strong>E-mail para Acesso:</strong> ${email || 'Não informado'}</p>
-              <p><strong>WhatsApp:</strong> ${contatoTelefone}</p>
-              <p><strong>Data de Nascimento:</strong> ${birthdate || 'Não informado'}</p>
-              <p><strong>Há quanto tempo no clube:</strong> ${tempoClube || 'Não informado'}</p>
-              <p><strong>Endereço para mimos:</strong> ${body.enderecoCompleto || 'Não informado'}</p>
-              <p><strong>Carta para mimo:</strong> ${cartaMimo}</p>
-            `;
-
-        const escritoraFields = `
-              <p><strong>Nome da Escritora:</strong> ${nome || 'Não informado'}</p>
-              <p><strong>Telefone:</strong> ${telefone || 'Não informado'}</p>
-              <p><strong>E-mail:</strong> ${email || 'Não informado'}</p>
-              <p><strong>Instagram (@):</strong> ${instagram || 'Não informado'}</p>
-              <p><strong>Título do Livro:</strong> ${livroTitulo || 'Não informado'}</p>
-              <p><strong>Gênero Literário:</strong> ${genero || 'Não informado'}</p>
-              <p><strong>Link de Compra:</strong> ${linkCompra || 'Não informado'}</p>
-              <p><strong>Site / Blog:</strong> ${site || 'Não informado'}</p>
-              <p><strong>Sinopse do Livro:</strong> ${sinopse || 'Não informado'}</p>
-              <p><strong>Bio da Escritora:</strong> ${bio || 'Não informado'}</p>
-            `;
-
-        const effectiveFrom = getFromAddress();
-        console.log('[solicitacoes] Brevo FROM:', effectiveFrom, 'admin:', ADMIN_EMAIL, 'user:', email);
-
-        const detalhesHtml = `
-              <p><strong>Data do pedido:</strong> ${requestDate}</p>
-              ${isLeitora ? leitoraFields : ''}
-              ${isParceria ? parceriaFields : ''}
-              ${isEmpreendedora ? empreendedoraFields : ''}
-              ${isEscritora ? escritoraFields : ''}
-              ${capaHtml}
-              ${logoHtml}
-              ${capaUrl ? `<div style="margin-top:12px"><p><strong>Visualização da capa:</strong></p><img src="${capaUrl}" alt="Capa do livro" style="max-width:360px;max-height:480px;display:block;border:1px solid #ddd;border-radius:8px;" /></div>` : ''}
-              ${logoUrl ? `<div style="margin-top:12px"><p><strong>Visualização do logo:</strong></p><img src="${logoUrl}" alt="Logo" style="max-width:360px;max-height:360px;display:block;border:1px solid #ddd;border-radius:8px;" /></div>` : ''}
-              <p><strong>Observações:</strong> ${mensagemExtra || 'Sem mensagem'}</p>
-            `;
-        await sendEmail({
-          from: effectiveFrom,
-          to: ADMIN_EMAIL,
-          subject: `✨ Nova Solicitação: ${nome} (${tipo})`,
-          html: (await import('@/lib/email-templates')).cartaNotificacaoAdmin({
-            tipo,
-            nome,
-            data: requestDate,
-            detalhesHtml,
-            siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br',
-          }),
-        });
-        emailStatus.admin = true;
-        console.log('[solicitacoes] email para admin enviado.');
-
-        const userEmail = rawEmail && rawEmail !== 'nao-informado@clube.com' ? rawEmail : null;
-        if (userEmail) {
-          try {
+    if (isLeitora) {
+      if (!apiKey) {
+        console.warn('[solicitacoes] BREVO_API_KEY não configurada. E-mails não serão enviados.');
+        emailStatus.errors.push('BREVO_API_KEY não configurada');
+      } else {
+        try {
+          const { sendEmail } = await import('@/lib/email-client');
+          const contatoTelefone = whatsapp || telefone || 'Não informado';
+          const userEmail = rawEmail && rawEmail !== 'nao-informado@clube.com' ? rawEmail : null;
+          if (userEmail) {
             await sendEmail({
               from: getFromAddress(),
               to: userEmail,
@@ -727,23 +696,25 @@ export async function POST(request: Request) {
                 tipo,
                 data: requestDate,
                 resumoHtml: `<ul style="margin:0 0 0 18px"><li>Nome: ${nome}</li><li>Tipo: ${tipo}</li><li>E-mail: ${userEmail}</li><li>Telefone: ${contatoTelefone}</li></ul>`,
-                siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br',
+                siteUrl,
               }),
             });
             emailStatus.user = true;
             console.log('[solicitacoes] e-mail de confirmação para leitora enviado.');
-          } catch (err) {
-            console.error('[solicitacoes] erro ao mandar e-mail de confirmação para leitora:', err);
-            emailStatus.errors.push(`user:${err instanceof Error ? err.message : String(err)}`);
           }
+        } catch (err) {
+          console.error('[solicitacoes] erro ao mandar e-mail de confirmação para leitora:', err);
+          emailStatus.errors.push(`user:${err instanceof Error ? err.message : String(err)}`);
         }
-      } catch (err) {
-        console.error('Falha no processo de e-mail:', err);
-        emailStatus.errors.push(`process:${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
-    return NextResponse.json({ success: true, emailStatus }, { status: 201 });
+    return NextResponse.json(
+      autoApprovedUser
+        ? { success: true, autoApproved: true, status: 'aprovada', carteirinhaUrl: digitalCardUrl, emailStatus }
+        : { success: true, emailStatus },
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Erro geral no POST:', error);
     return NextResponse.json({ error: 'Erro ao salvar solicitação' }, { status: 500 });
@@ -1048,228 +1019,89 @@ export async function PATCH(request: Request) {
     const apiKey = process.env.BREVO_API_KEY ?? process.env.RESEND_API_KEY;
 
     if (isResend) {
-      const currentDigitalCard = solicitacao.tipo === 'carteirinha' && solicitacao.status === 'aprovada';
-      const cardUrl = currentDigitalCard
-        ? `${process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br'}/carteirinha`
-        : solicitacao.carteirinhaUrl;
-      if (!cardUrl) {
-        return NextResponse.json({ error: 'Não há carteirinha cadastrada para reenviar.' }, { status: 400 });
-      }
-
-      if (!apiKey) {
-        console.warn('BREVO_API_KEY não configurada. E-mail de reenviar não será enviado.');
-        emailStatus.errors.push('BREVO_API_KEY não configurada');
-      } else {
-        try {
-          const { sendEmail } = await import('@/lib/email-client');
-          const { cartaCarteirinhaDisponivel } = await import('@/lib/email-templates');
-          const normalizedUserEmail = normalizeEmail(solicitacao.email);
-          if (!normalizedUserEmail) {
-            emailStatus.errors.push('E-mail inválido para reenvio.');
-          } else {
-            await sendEmail({
-              from: getFromAddress(),
-              to: normalizedUserEmail,
-              subject: 'Sua carteirinha já está disponível – Clube das Leitoras',
-              html: cartaCarteirinhaDisponivel({
-                nome: solicitacao.nome,
-                cartaUrl: cardUrl,
-                siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br',
-              }),
-            });
-            emailStatus.user = true;
-            console.log('E-mail de carteirinha reenviado para:', normalizedUserEmail);
-          }
-        } catch (err: any) {
-          const errorMessage = err && err instanceof Error ? err.message : String(err);
-          console.error('Erro ao reenviar e-mail da carteirinha:', err);
-          if (err?.status === 403 || /403/.test(errorMessage)) {
-            emailStatus.errors.push('user:403 - Brevo não autorizado. Verifique remetente/destinatário e token.');
-          } else {
-            emailStatus.errors.push(errorMessage);
-          }
-        }
-      }
-
-      (emailStatus as any).sent = !!emailStatus.user;
+      emailStatus.errors.push('Envio de e-mail da carteirinha desativado.');
+      (emailStatus as any).sent = false;
       return NextResponse.json({ success: true, emailStatus }, { status: 200 });
     }
 
-    if (status === 'aprovada') {
+    if (status === 'aprovada' && solicitacao.tipo === 'leitora') {
       if (!apiKey) {
         console.warn('BREVO_API_KEY não configurada. E-mail de aprovação não será enviado.');
         emailStatus.errors.push('BREVO_API_KEY não configurada');
       } else {
         const { sendEmail } = await import('@/lib/email-client');
 
-        if (solicitacao.tipo === 'leitora') {
-          try {
-            const normalizedUserEmail = normalizeEmail(solicitacao.email);
-            let [existingUser] = normalizedUserEmail
-              ? await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedUserEmail})`)
-              : [null];
+        try {
+          const normalizedUserEmail = normalizeEmail(solicitacao.email);
+          let [existingUser] = normalizedUserEmail
+            ? await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedUserEmail})`)
+            : [null];
 
-            let plainPassword = '';
-            if (!existingUser) {
-              if (!normalizedUserEmail) {
-                throw new Error('E-mail inválido para aprovação de leitora.');
-              }
-              plainPassword = `clube-${Math.random().toString(36).slice(2, 10)}`;
-              const hashedPassword = await bcrypt.hash(plainPassword, 10);
-              try {
-                await dbWrite.insert(colaboradoras).values({
-                  email: normalizedUserEmail,
-                  password: hashedPassword,
-                  name: solicitacao.nome,
-                  phone: solicitacao.whatsapp || solicitacao.telefone || null,
-                  role: 'convidada',
-                  mustChangePassword: true,
-                  active: true,
-                  tempoClube: solicitacao.mensagem?.match(/Há quanto tempo está no clube: (.*)/)?.[1] ?? null,
-                  enderecoCompleto: solicitacao.enderecoCompleto || null,
-                });
-              } catch (insertError: any) {
-                const insertMessage = insertError instanceof Error ? insertError.message : String(insertError);
-                if (/unique|constraint/i.test(insertMessage)) {
-                  const [foundUser] = await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedUserEmail})`);
-                  existingUser = foundUser;
-                } else {
-                  throw insertError;
-                }
-              }
+          let plainPassword = '';
+          if (!existingUser) {
+            if (!normalizedUserEmail) {
+              throw new Error('E-mail inválido para aprovação de leitora.');
             }
-            if (existingUser && statusRestringeAcesso(existingUser.status)) {
-              throw new Error('Conta bloqueada ou excluída; a administração deve revisar o acesso antes da aprovação.');
-            }
-            if (existingUser) {
-              const shouldReactivate = existingUser.active === false || existingUser.status?.toLowerCase() !== 'ativa';
-              if (shouldReactivate) {
-                const exitHistory = ['saiu_grupo', 'retornou_grupo'].includes(existingUser.status?.toLowerCase() ?? '');
-                const newStatus = exitHistory ? 'retornou_grupo' : 'ativa';
-                const updated = await dbWrite.update(colaboradoras).set({ active: true, status: newStatus })
-                  .where(and(eq(colaboradoras.id, existingUser.id), sql`${colaboradoras.status} IS ${existingUser.status}`))
-                  .returning({ id: colaboradoras.id });
-                if (!updated.length) throw new Error('O status da conta mudou durante a aprovação. Revise o acesso e tente novamente.');
-                existingUser = { ...existingUser, active: true, status: newStatus };
-              }
-            }
-
-            if (normalizedUserEmail) {
-              await sendEmail({
-                from: getFromAddress(),
-                to: normalizedUserEmail,
-                subject: 'Seja bem-vinda ao Clube das Leitoras',
-                html: (await import('@/lib/email-templates')).cartaAprovacaoComSenha({
-                  nome: solicitacao.nome,
-                  email: normalizedUserEmail,
-                  senha: plainPassword || 'Sua conta já existia, use sua senha atual',
-                  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br',
-                }),
+            plainPassword = `clube-${Math.random().toString(36).slice(2, 10)}`;
+            const hashedPassword = await bcrypt.hash(plainPassword, 10);
+            try {
+              await dbWrite.insert(colaboradoras).values({
+                email: normalizedUserEmail,
+                password: hashedPassword,
+                name: solicitacao.nome,
+                phone: solicitacao.whatsapp || solicitacao.telefone || null,
+                role: 'convidada',
+                mustChangePassword: true,
+                active: true,
+                tempoClube: solicitacao.mensagem?.match(/Há quanto tempo está no clube: (.*)/)?.[1] ?? null,
+                enderecoCompleto: solicitacao.enderecoCompleto || null,
               });
-              emailStatus.user = true;
-              console.log('E-mail de aprovação para leitora enviado:', normalizedUserEmail);
-            } else {
-              emailStatus.errors.push('E-mail inválido ou ausente; não foi possível enviar notificação à leitora.');
-            }
-          } catch (err: any) {
-            const errorMessage = err && err instanceof Error ? err.message : String(err);
-            console.error('Erro ao criar conta de leitora ou enviar e-mail:', err);
-            if (err?.status === 403 || /403/.test(errorMessage)) {
-              emailStatus.errors.push('user:403 - Brevo não autorizado. Verifique remitente/destinatário e token.');
-            } else {
-              emailStatus.errors.push(errorMessage);
+            } catch (insertError: any) {
+              const insertMessage = insertError instanceof Error ? insertError.message : String(insertError);
+              if (/unique|constraint/i.test(insertMessage)) {
+                const [foundUser] = await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedUserEmail})`);
+                existingUser = foundUser;
+              } else {
+                throw insertError;
+              }
             }
           }
-        } else if (solicitacao.tipo === 'carteirinha') {
-          try {
-            const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br';
-            const digitalCardUrl = `${siteUrl}/carteirinha`;
+          if (existingUser && statusRestringeAcesso(existingUser.status)) {
+            throw new Error('Conta bloqueada ou excluída; a administração deve revisar o acesso antes da aprovação.');
+          }
+          if (existingUser) {
+            const shouldReactivate = existingUser.active === false || existingUser.status?.toLowerCase() !== 'ativa';
+            if (shouldReactivate) {
+              const exitHistory = ['saiu_grupo', 'retornou_grupo'].includes(existingUser.status?.toLowerCase() ?? '');
+              const newStatus = exitHistory ? 'retornou_grupo' : 'ativa';
+              const updated = await dbWrite.update(colaboradoras).set({ active: true, status: newStatus })
+                .where(and(eq(colaboradoras.id, existingUser.id), sql`${colaboradoras.status} IS ${existingUser.status}`))
+                .returning({ id: colaboradoras.id });
+              if (!updated.length) throw new Error('O status da conta mudou durante a aprovação. Revise o acesso e tente novamente.');
+              existingUser = { ...existingUser, active: true, status: newStatus };
+            }
+          }
 
-            const { cartaCarteirinhaDisponivel } = await import('@/lib/email-templates');
+          if (normalizedUserEmail) {
             await sendEmail({
               from: getFromAddress(),
-              to: solicitacao.email,
-              subject: 'Sua carteirinha já está disponível – Clube das Leitoras',
-              html: cartaCarteirinhaDisponivel({
+              to: normalizedUserEmail,
+              subject: 'Seja bem-vinda ao Clube das Leitoras',
+              html: (await import('@/lib/email-templates')).cartaAprovacaoComSenha({
                 nome: solicitacao.nome,
-                cartaUrl: digitalCardUrl,
-                siteUrl,
-              }),
-            });
-            emailStatus.user = true;
-            console.log('Carteirinha gerada automaticamente e e-mail enviado para:', solicitacao.email);
-          } catch (err: any) {
-            const errorMessage = err && err instanceof Error ? err.message : String(err);
-            console.error('Erro ao gerar carteirinha automática:', err);
-            emailStatus.errors.push(errorMessage);
-          }
-        } else {
-          try {
-            await sendEmail({
-              from: getFromAddress(),
-              to: solicitacao.email,
-              subject: 'Sua solicitação foi aprovada – Clube das Leitoras',
-              html: (await import('@/lib/email-templates')).cartaAprovacaoSimples({
-                nome: solicitacao.nome,
-                tipo: solicitacao.tipo,
+                email: normalizedUserEmail,
+                senha: plainPassword || 'Sua conta já existia, use sua senha atual',
                 siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br',
               }),
             });
             emailStatus.user = true;
-            console.log('E-mail de aprovação enviado para:', solicitacao.email);
-          } catch (err: any) {
-            const errorMessage = err && err instanceof Error ? err.message : String(err);
-            console.error('Erro ao enviar e-mail de aprovação para solicitante:', err);
-            if (err?.status === 403 || /403/.test(errorMessage)) {
-              emailStatus.errors.push('user:403 - Brevo não autorizado. Verifique remitente/destinatário e token.');
-            } else {
-              emailStatus.errors.push(errorMessage);
-            }
+            console.log('E-mail de aprovação para leitora enviado:', normalizedUserEmail);
+          } else {
+            emailStatus.errors.push('E-mail inválido ou ausente; não foi possível enviar notificação à leitora.');
           }
-        }
-      }
-    }
-
-    if (typeof carteirinhaUrl === 'string' && carteirinhaUrl.trim().length > 0) {
-      const normalizedUserEmail = normalizeEmail(solicitacao.email);
-      if (!apiKey) {
-        console.warn('BREVO_API_KEY não configurada. E-mail da carteirinha não será enviado.');
-        emailStatus.errors.push('BREVO_API_KEY não configurada');
-      } else if (!normalizedUserEmail) {
-        emailStatus.errors.push('E-mail inválido para envio de carteirinha.');
-      } else {
-        try {
-          const { sendEmail } = await import('@/lib/email-client');
-          const { cartaCarteirinhaDisponivel } = await import('@/lib/email-templates');
-          const cardUrl = carteirinhaUrl.trim();
-          const [existingUser] = await db.select().from(colaboradoras).where(sql`LOWER(${colaboradoras.email}) = LOWER(${normalizedUserEmail})`);
-          const colaboradoraId = existingUser?.id ?? null;
-
-          await dbWrite.insert(carteirinhas).values({
-            solicitacaoId: solicitacao.id,
-            colaboradoraId,
-            url: cardUrl,
-          });
-
-          if (colaboradoraId) {
-            await dbWrite.update(colaboradoras).set({ carteirinhaUrl: cardUrl }).where(eq(colaboradoras.id, colaboradoraId));
-          }
-
-          await sendEmail({
-            from: getFromAddress(),
-            to: normalizedUserEmail,
-            subject: 'Sua carteirinha já está disponível – Clube das Leitoras',
-            html: cartaCarteirinhaDisponivel({
-              nome: solicitacao.nome,
-              cartaUrl: cardUrl,
-              siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://clubedasleitoras.com.br',
-            }),
-          });
-          emailStatus.user = true;
-          console.log('E-mail com carteirinha enviado para:', normalizedUserEmail);
         } catch (err: any) {
           const errorMessage = err && err instanceof Error ? err.message : String(err);
-          console.error('Erro ao enviar e-mail da carteirinha:', err);
+          console.error('Erro ao criar conta de leitora ou enviar e-mail:', err);
           if (err?.status === 403 || /403/.test(errorMessage)) {
             emailStatus.errors.push('user:403 - Brevo não autorizado. Verifique remitente/destinatário e token.');
           } else {
@@ -1277,6 +1109,11 @@ export async function PATCH(request: Request) {
           }
         }
       }
+    }
+
+    if (typeof carteirinhaUrl === 'string' && carteirinhaUrl.trim().length > 0) {
+      // E-mail de carteirinha desativado; apenas o registro no banco já foi atualizado acima.
+      emailStatus.errors.push('Envio de e-mail da carteirinha desativado.');
     }
 
     // Alinha o objeto para a UI do admin que verificava `emailStatus.sent`.

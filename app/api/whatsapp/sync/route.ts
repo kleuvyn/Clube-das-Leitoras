@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import ExcelJS from 'exceljs';
 import { db, dbWrite, writeClient } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -10,6 +9,7 @@ import { CREATE_WHATSAPP_ROSTER, saveWhatsAppRosterStatement } from '@/lib/whats
 import type { InStatement } from '@libsql/client';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 function phoneMatches(a?: string | null, b?: string | null) {
   const phoneA = normalizeWhatsAppPhone(a);
@@ -193,6 +193,8 @@ export async function GET(request: Request) {
         });
       }
 
+      const excelMod = await import('exceljs');
+      const ExcelJS = (excelMod as any).default ?? excelMod;
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet('Lista Grupo WhatsApp');
       sheet.columns = [
@@ -240,9 +242,11 @@ export async function GET(request: Request) {
       exIntegrantes,
     });
   } catch (err: any) {
+    console.error('[whatsapp/sync][GET] erro:', err);
+    const status = err?.status === 401 || err?.status === 403 ? err.status : 500;
     return NextResponse.json(
-      { error: err?.message || 'Não autorizado' },
-      { status: err?.status || 401 }
+      { error: err?.message || (status >= 500 ? 'Erro ao gerar planilha do WhatsApp' : 'Não autorizado') },
+      { status }
     );
   }
 }
