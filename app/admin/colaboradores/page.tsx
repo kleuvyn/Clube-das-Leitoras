@@ -461,12 +461,21 @@ export default function LeitorasAdmin() {
               <MessageCircle size={14} /> Sincronizar Grupo WhatsApp
             </h3>
             <p className="text-xs text-[#122D34]/70 leading-relaxed">
-              Envie uma lista completa do grupo em Excel (.xlsx) ou Word (.docx), ou cole os telefones com DDD. Após confirmar, ela será usada também para permitir novos cadastros e convites. Quem não estiver nela terá o acesso privado e a carteirinha suspensos; o cadastro fica salvo e as páginas públicas continuam acessíveis.
+              Envie uma lista completa do grupo em Excel (.xlsx), Word (.docx) ou PDF (.pdf), ou cole os telefones com DDD. Você também pode baixar a planilha atualizada do site, adicionar/remover linhas e reenviar aqui. Quem não estiver nela terá o acesso privado e a carteirinha suspensos; o cadastro fica salvo e as páginas públicas continuam acessíveis.
             </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <a
+                href="/api/whatsapp/sync?export=xlsx"
+                download
+                className="inline-flex items-center gap-2 rounded-2xl border border-[#2E6F73]/30 bg-[#F2FAF9] px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#2E6F73] hover:bg-[#D5EFED] transition-colors"
+              >
+                Baixar Planilha Atualizada (.xlsx)
+              </a>
+            </div>
             <input
               ref={whatsFileInputRef}
               type="file"
-              accept=".xlsx,.docx"
+              accept=".xlsx,.docx,.pdf"
               onChange={(event) => {
                 setWhatsFile(event.target.files?.[0] ?? null);
                 setWhatsPhones('');

@@ -16,7 +16,7 @@ export function Footer() {
   const anoRomano = ROMANOS[anoAtual - ANO_FUNDACAO] ?? `${anoAtual - ANO_FUNDACAO + 1}`;
 
   return (
-    <footer className="pt-16 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:py-20 relative overflow-hidden font-inter bg-[#E5F4F3] border-t border-[#2E6F73]/15">
+    <footer className="hidden md:block pt-16 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:py-20 relative overflow-hidden font-inter bg-[#E5F4F3] border-t border-[#2E6F73]/15">
       <svg
         className="pointer-events-none absolute top-0 left-0 w-full h-16 -translate-y-px opacity-80"
         viewBox="0 0 1440 80"

@@ -393,12 +393,13 @@ export default function ConchinhasPage() {
             ) : (
               <div id="ranking-leitoras-lista" className="space-y-2.5">
                 {(mostrarRankingCompleto ? ranking : ranking.slice(0, 7)).map((item) => (
-                  <div
+                  <Link
                     key={item.id}
-                    className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border ${
+                    href={`/leitoras/${item.id}`}
+                    className={`group flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition-colors ${
                       meuPerfil?.id === item.id
-                        ? "bg-[#86C7C6]/40 border-[#2E6F73]"
-                        : "bg-[#F2FAF9] border-[#2E6F73]/12"
+                        ? "bg-[#86C7C6]/40 border-[#2E6F73] hover:bg-[#86C7C6]/55"
+                        : "bg-[#F2FAF9] border-[#2E6F73]/12 hover:border-[#2E6F73]/40 hover:bg-[#E7F5F3]"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -425,16 +426,21 @@ export default function ConchinhasPage() {
                         )}
                       </div>
                       <div className="min-w-0 space-y-1">
-                        <p className="text-sm font-extrabold text-[#122D34] truncate">
+                        <p className="text-sm font-extrabold text-[#122D34] truncate group-hover:text-[#2E6F73] group-hover:underline">
                           {item.nome}
                         </p>
                         <SeloBadge codigo={item.selo.codigo} nome={item.selo.nome} size="sm" />
                       </div>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white text-xs font-extrabold text-[#122D34] border border-[#2E6F73]/15 shrink-0">
-                      {item.conchinhas} <ConchinhaIcon size={12} className="text-[#2E6F73]" />
-                    </span>
-                  </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider text-[#2E6F73] opacity-75 group-hover:opacity-100">
+                        Ver perfil →
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white text-xs font-extrabold text-[#122D34] border border-[#2E6F73]/15">
+                        {item.conchinhas} <ConchinhaIcon size={12} className="text-[#2E6F73]" />
+                      </span>
+                    </div>
+                  </Link>
                 ))}
               </div>
             )}

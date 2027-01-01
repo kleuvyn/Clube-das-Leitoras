@@ -1,0 +1,148 @@
+export interface ParsedImportItem {
+  title: string;
+  author?: string;
+  pages?: number;
+  rating?: number;
+  review?: string;
+  synopsis?: string;
+  genre?: string;
+  status?: "lido" | "lendo" | "planejado" | "abandonado";
+  year?: number;
+  startDate?: string;
+  endDate?: string;
+  isbn?: string;
+  coverUrl?: string;
+  highlights?: Array<{ quote: string; page?: number; note?: string }>;
+}
+
+function splitCsvLine(line: string, delimiter: string): string[] {
+  const cells: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      cells.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function normalizeHeader(h: string) {
+  return h
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function mapStatus(raw?: string): "lido" | "lendo" | "planejado" {
+  const val = (raw || "").toLowerCase().trim();
+  if (["lendo", "reading", "em andamento", "atual"].includes(val)) return "lendo";
+  if (["quero ler", "quero-ler", "planejado", "vou ler", "to-read", "wishlist", "desejado"].includes(val)) {
+    return "planejado";
+  }
+  return "lido";
+}
+
+export function parseSkoobOrGenericCsv(text: string): ParsedImportItem[] {
+  const lines = text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((l) => l.trim().length > 0);
+  if (lines.length < 2) return [];
+
+  const firstLine = lines[0];
+  const delimiter = (firstLine.match(/;/g)?.length || 0) >= (firstLine.match(/,/g)?.length || 0) ? ";" : ",";
+  const headers = splitCsvLine(firstLine, delimiter).map(normalizeHeader);
+
+  const idx = {
+    title: headers.findIndex((h) => ["titulo", "title", "livro", "book", "nome", "bookname"].includes(h)),
+    author: headers.findIndex((h) => ["autor", "autores", "author", "authors"].includes(h)),
+    pages: headers.findIndex((h) => ["paginas", "pages", "totalpages", "numpaginas", "numberofpages"].includes(h)),
+    rating: headers.findIndex((h) => ["nota", "rating", "avaliacao", "myrating", "estrelas"].includes(h)),
+    review: headers.findIndex((h) => ["resenha", "review", "myreview", "comentario", "notas"].includes(h)),
+    synopsis: headers.findIndex((h) => ["sinopse", "synopsis", "descricao"].includes(h)),
+    genre: headers.findIndex((h) => ["genero", "genre", "categoria", "categorias", "bookshelves"].includes(h)),
+    status: headers.findIndex((h) => ["status", "prateleira", "exclusiveshelf", "situacao"].includes(h)),
+    startDate: headers.findIndex((h) => ["datainicio", "inicio", "startdate", "dateadded"].includes(h)),
+    endDate: headers.findIndex((h) => ["datafim", "conclusao", "fim", "enddate", "dateread"].includes(h)),
+    isbn: headers.findIndex((h) => ["isbn", "isbn13", "isbn10"].includes(h)),
+    coverUrl: headers.findIndex((h) => ["capa", "cover", "coverurl", "imagem"].includes(h)),
+    quote: headers.findIndex((h) => ["citacao", "citacoes", "destaque", "quote", "quotes"].includes(h)),
+  };
+
+  const results: ParsedImportItem[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = splitCsvLine(lines[i], delimiter);
+    const title = idx.title >= 0 ? cols[idx.title] : cols[0];
+    if (!title) continue;
+
+    const rawRating = idx.rating >= 0 ? cols[idx.rating]?.replace(",", ".") : "";
+    const ratingNum = rawRating ? Number(rawRating) : undefined;
+
+    const quoteVal = idx.quote >= 0 ? cols[idx.quote] : "";
+
+    results.push({
+      title,
+      author: idx.author >= 0 ? cols[idx.author] || undefined : undefined,
+      pages: idx.pages >= 0 ? Number(cols[idx.pages]) || 0 : undefined,
+      rating: ratingNum && !Number.isNaN(ratingNum) ? ratingNum : undefined,
+      review: idx.review >= 0 ? cols[idx.review] || undefined : undefined,
+      synopsis: idx.synopsis >= 0 ? cols[idx.synopsis] || undefined : undefined,
+      genre: idx.genre >= 0 ? cols[idx.genre] || undefined : undefined,
+      status: idx.status >= 0 ? mapStatus(cols[idx.status]) : "lido",
+      startDate: idx.startDate >= 0 && cols[idx.startDate] ? cols[idx.startDate] : undefined,
+      endDate: idx.endDate >= 0 && cols[idx.endDate] ? cols[idx.endDate] : undefined,
+      isbn: idx.isbn >= 0 ? cols[idx.isbn] || undefined : undefined,
+      coverUrl: idx.coverUrl >= 0 ? cols[idx.coverUrl] || undefined : undefined,
+      highlights: quoteVal ? [{ quote: quoteVal }] : undefined,
+    });
+  }
+
+  return results;
+}
+
+export function parseKindleClippings(text: string): ParsedImportItem[] {
+  const blocks = text.split("==========").map((b) => b.trim()).filter(Boolean);
+  const byBook = new Map<string, ParsedImportItem>();
+
+  for (const block of blocks) {
+    const lines = block.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length < 3) continue;
+
+    const headerLine = lines[0].replace(/^\uFEFF/, "");
+    const authorMatch = /\(([^)]+)\)\s*$/.exec(headerLine);
+    const author = authorMatch ? authorMatch[1].trim() : undefined;
+    const title = authorMatch ? headerLine.replace(/\([^)]+\)\s*$/, "").trim() : headerLine;
+
+    const metaLine = lines[1] || "";
+    const pageMatch = /(?:página|page|pág\.?)\s+(\d+)/i.exec(metaLine);
+    const page = pageMatch ? Number(pageMatch[1]) : undefined;
+    const quote = lines.slice(2).join(" ").trim();
+    if (!title || !quote) continue;
+
+    const existing = byBook.get(title) || {
+      title,
+      author,
+      status: "lido",
+      highlights: [],
+    };
+    existing.highlights = [...(existing.highlights || []), { quote, page }];
+    byBook.set(title, existing);
+  }
+
+  return Array.from(byBook.values());
+}

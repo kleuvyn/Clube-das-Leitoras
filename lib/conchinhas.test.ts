@@ -62,6 +62,16 @@ test('saldo anual preserva o extrato e as regras de concessão', async (t) => {
     assert.equal((await concederConchinhas({ email: 'leitora@example.test', acao: 'roda_vozes' })).awarded, false);
     t.mock.timers.setTime(new Date('2027-05-01T12:00:00Z').getTime());
     assert.equal((await concederConchinhas({ email: 'leitora@example.test', acao: 'roda_vozes' })).awarded, true);
+    t.mock.timers.setTime(new Date('2027-05-02T12:00:00Z').getTime());
+    const primeiroPost = await concederConchinhas({ email: 'leitora@example.test', acao: 'post_blog' });
+    assert.equal(primeiroPost.awarded, true);
+    assert.equal(primeiroPost.pontos, 30);
+    const segundoPostMesmoDia = await concederConchinhas({ email: 'leitora@example.test', acao: 'post_blog' });
+    assert.equal(segundoPostMesmoDia.awarded, false);
+    t.mock.timers.setTime(new Date('2027-05-03T12:00:00Z').getTime());
+    const postDiaSeguinte = await concederConchinhas({ email: 'leitora@example.test', acao: 'post_blog' });
+    assert.equal(postDiaSeguinte.awarded, true);
+    assert.equal(postDiaSeguinte.pontos, 30);
     const database = await import('./db');
     database.client.close();
     database.writeClient.close();

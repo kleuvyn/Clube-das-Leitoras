@@ -3,6 +3,8 @@ import {
   sqliteTable,
   text,
   integer,
+  real,
+  primaryKey,
 } from 'drizzle-orm/sqlite-core';
 
 
@@ -207,7 +209,7 @@ export const resenhas = sqliteTable('resenhas', {
   book: text('book'),
   author: text('author'),
   content: text('content'),
-  rating: integer('rating'),
+  rating: real('rating'),
   imageUrl: text('image_url'),
   publishedAt: text('published_at'),
   createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
@@ -334,6 +336,159 @@ export const leituras = sqliteTable('leituras', {
   status: text('status').default('ativo'),
   createdAt: integer('created_at', { mode: 'timestamp' }).defaultNow(),
 });
+
+export const calendarioUserSettings = sqliteTable('calendario_user_settings', {
+  email: text('email').primaryKey(),
+  literaryGoal: integer('literary_goal').default(12),
+  monthlyGoal: integer('monthly_goal').default(2),
+  goalsByYear: text('goals_by_year').default('{}'),
+  appTheme: text('app_theme').default('papel'),
+  avatarFrame: text('avatar_frame').default('none'),
+  updatedAt: text('updated_at'),
+});
+
+export const calendarioReadingData = sqliteTable('reading_data', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id'),
+  email: text('email').notNull(),
+  bookName: text('book_name').notNull(),
+  author: text('author'),
+  authorName: text('author_name'),
+  rating: real('rating'),
+  coverUrl: text('cover_url'),
+  genre: text('genre'),
+  format: text('format'),
+  owned: integer('owned', { mode: 'boolean' }).default(false),
+  review: text('review'),
+  notes: text('notes'),
+  synopsis: text('synopsis'),
+  totalPages: integer('total_pages').default(0),
+  currentPage: integer('current_page').default(0),
+  currentChapter: integer('current_chapter').default(0),
+  totalChapters: integer('total_chapters').default(0),
+  progressPercent: real('progress_percent').default(0),
+  status: text('status'),
+  startDate: text('start_date'),
+  endDate: text('end_date'),
+  finishMonth: integer('finish_month'),
+  year: integer('year'),
+  month: integer('month'),
+  importBatchId: text('import_batch_id'),
+  source: text('source'),
+  isbn: text('isbn'),
+  fileName: text('file_name'),
+  fileType: text('file_type'),
+  sortOrder: integer('sort_order').default(0),
+  createdAt: text('created_at'),
+});
+
+export const calendarioBookReviews = sqliteTable('book_reviews', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull(),
+  title: text('title').notNull(),
+  rating: real('rating').default(0),
+  coverUrl: text('cover_url'),
+  totalPages: integer('total_pages').default(0),
+  genre: text('genre'),
+  review: text('review'),
+  year: integer('year'),
+  month: integer('month'),
+  createdAt: text('created_at'),
+});
+
+export const calendarioImportBatches = sqliteTable('calendario_import_batches', {
+  id: text('id').primaryKey(),
+  userEmail: text('user_email').notNull(),
+  source: text('source').notNull(),
+  fileName: text('file_name'),
+  importedCount: integer('imported_count').default(0),
+  createdAt: text('created_at'),
+});
+
+export const calendarioHighlights = sqliteTable('reading_highlights', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userEmail: text('user_email').notNull(),
+  bookName: text('book_name').notNull(),
+  readingId: integer('reading_id'),
+  quoteText: text('quote_text').notNull(),
+  noteText: text('note_text'),
+  pageNumber: integer('page_number'),
+  percent: real('percent'),
+  color: text('color').default('aqua'),
+  translatedText: text('translated_text'),
+  createdAt: text('created_at'),
+});
+
+export const calendarioProgressLogs = sqliteTable('reading_progress_logs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userEmail: text('user_email').notNull(),
+  bookName: text('book_name').notNull(),
+  pagesRead: integer('pages_read').default(0),
+  currentPage: integer('current_page').default(0),
+  percent: real('percent').default(0),
+  chapter: integer('chapter').default(0),
+  note: text('note'),
+  createdAt: text('created_at'),
+});
+
+export const calendarioFeedPosts = sqliteTable('reading_feed_posts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userEmail: text('user_email').notNull(),
+  userName: text('user_name').notNull(),
+  userAvatar: text('user_avatar'),
+  userFrame: text('user_frame').default('none'),
+  bookName: text('book_name').notNull(),
+  bookAuthor: text('book_author'),
+  bookCover: text('book_cover'),
+  postType: text('post_type').default('progresso'),
+  content: text('content').notNull(),
+  rating: real('rating'),
+  progressPercent: real('progress_percent'),
+  currentPage: integer('current_page'),
+  totalPages: integer('total_pages'),
+  groupTag: text('group_tag'),
+  createdAt: text('created_at'),
+});
+
+export const calendarioFeedComments = sqliteTable('reading_feed_comments', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  postId: integer('post_id').notNull(),
+  userEmail: text('user_email').notNull(),
+  userName: text('user_name').notNull(),
+  userAvatar: text('user_avatar'),
+  message: text('message').notNull(),
+  createdAt: text('created_at'),
+});
+
+export const calendarioFeedReactions = sqliteTable('reading_feed_reactions', {
+  postId: integer('post_id').notNull(),
+  userEmail: text('user_email').notNull(),
+  reaction: text('reaction').notNull(),
+  createdAt: text('created_at'),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.postId, table.userEmail, table.reaction] }),
+}));
+
+export const calendarioShelfLists = sqliteTable('shelf_lists', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userEmail: text('user_email').notNull(),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').default(0),
+});
+
+export const calendarioShelfFavorites = sqliteTable('shelf_favorites', {
+  userEmail: text('user_email').notNull(),
+  readingId: integer('reading_id').notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userEmail, table.readingId] }),
+}));
+
+export const calendarioShelfListBooks = sqliteTable('shelf_list_books', {
+  listId: integer('list_id').notNull(),
+  readingId: integer('reading_id').notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.listId, table.readingId] }),
+}));
 
 export const reflexoesLobos = sqliteTable('reflexoes_lobos', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),

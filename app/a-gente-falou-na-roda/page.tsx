@@ -186,6 +186,9 @@ export default function DicasPage() {
       }
       toast.success('Sua publicação entrou no blog!');
       window.dispatchEvent(new Event('missoes:atualizadas'));
+      if (data?.conchinhas?.awarded) {
+        toast.success(`+${data.conchinhas.pontos} Páginas Literárias pela publicação!`);
+      }
       if (data.bonusMissao) {
         toast.success(`+${data.bonusMissao} Páginas Literárias pela missão!`);
       }

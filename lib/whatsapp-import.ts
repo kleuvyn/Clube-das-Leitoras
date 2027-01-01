@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import * as mammoth from 'mammoth';
+import { PDFParse } from 'pdf-parse';
 import { normalizeWhatsAppPhone } from './whatsapp-phone';
 
 const MAX_IMPORT_SIZE = 8 * 1024 * 1024;
@@ -53,8 +54,19 @@ export async function extractWhatsAppPhones(file: File) {
     } else if (extension === 'docx') {
       const result = await mammoth.extractRawText({ buffer });
       text = result.value;
+    } else if (extension === 'pdf') {
+      let parser: PDFParse | null = null;
+      try {
+        parser = new PDFParse({ data: buffer });
+        const parsed = await parser.getText();
+        text = parsed.text || '';
+      } finally {
+        if (parser && typeof parser.destroy === 'function') {
+          await parser.destroy().catch(() => undefined);
+        }
+      }
     } else {
-      throw new WhatsAppImportError('Formato não aceito. Envie um arquivo .xlsx ou .docx.');
+      throw new WhatsAppImportError('Formato não aceito. Envie um arquivo .xlsx, .docx ou .pdf.');
     }
   } catch (error) {
     if (error instanceof WhatsAppImportError) throw error;

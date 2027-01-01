@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import ExcelJS from 'exceljs';
 import { db, dbWrite, writeClient } from '@/lib/db';
 import { colaboradoras } from '@/lib/db/schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -23,7 +24,7 @@ async function readSyncInput(request: Request, jsonBody?: any) {
     const formData = await request.formData();
     const file = formData.get('file');
     if (!(file instanceof File)) {
-      throw new WhatsAppImportError('Selecione um arquivo .xlsx ou .docx.');
+      throw new WhatsAppImportError('Selecione um arquivo .xlsx, .docx ou .pdf.');
     }
     return {
       action: String(formData.get('action') ?? ''),
@@ -136,6 +137,92 @@ async function authorizeWebhookOrAdmin(request: Request) {
 export async function GET(request: Request) {
   try {
     await requireAdmin(request);
+    const { searchParams } = new URL(request.url);
+
+    if (searchParams.get('export') === 'xlsx') {
+      const todasLeitoras = await db
+        .select({
+          name: colaboradoras.name,
+          email: colaboradoras.email,
+          phone: colaboradoras.phone,
+          role: colaboradoras.role,
+          active: colaboradoras.active,
+          status: colaboradoras.status,
+        })
+        .from(colaboradoras);
+
+      let rosterPhones: string[] = [];
+      try {
+        const rosterResult = await writeClient.execute(
+          'SELECT telefones FROM whatsapp_grupo_lista WHERE id = 1',
+        );
+        const raw = rosterResult.rows?.[0]?.telefones;
+        if (typeof raw === 'string') {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            rosterPhones = parsed.map((p) => normalizeWhatsAppPhone(String(p))).filter(Boolean);
+          }
+        }
+      } catch {
+        // Tabela ainda não criada
+      }
+
+      const linhasPorTelefone = new Map<
+        string,
+        { telefone: string; nome: string; email: string; origem: string }
+      >();
+
+      for (const phone of rosterPhones) {
+        linhasPorTelefone.set(phone, {
+          telefone: phone,
+          nome: '',
+          email: '',
+          origem: 'Lista sincronizada do grupo',
+        });
+      }
+
+      for (const leitora of todasLeitoras) {
+        if (leitora.role === 'admin' || !leitora.active) continue;
+        const phone = normalizeWhatsAppPhone(leitora.phone);
+        if (!phone) continue;
+        linhasPorTelefone.set(phone, {
+          telefone: phone,
+          nome: leitora.name || '',
+          email: leitora.email || '',
+          origem: 'Ativa no site',
+        });
+      }
+
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet('Lista Grupo WhatsApp');
+      sheet.columns = [
+        { header: 'Telefone (com DDD)', key: 'telefone', width: 22 },
+        { header: 'Nome', key: 'nome', width: 30 },
+        { header: 'E-mail', key: 'email', width: 32 },
+        { header: 'Situação no Site', key: 'origem', width: 26 },
+      ];
+      sheet.getRow(1).font = { bold: true };
+
+      const linhasOrdenadas = Array.from(linhasPorTelefone.values()).sort((a, b) =>
+        (a.nome || a.telefone).localeCompare(b.nome || b.telefone, 'pt-BR'),
+      );
+      for (const linha of linhasOrdenadas) {
+        sheet.addRow(linha);
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const hoje = new Date().toISOString().slice(0, 10);
+      return new NextResponse(Buffer.from(buffer), {
+        status: 200,
+        headers: {
+          'Content-Type':
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': `attachment; filename="clube-whatsapp-atualizado-${hoje}.xlsx"`,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
     const exIntegrantes = await db
       .select({
         id: colaboradoras.id,

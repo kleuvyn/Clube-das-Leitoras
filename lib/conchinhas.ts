@@ -99,8 +99,8 @@ export const CONCHINHAS_REGRAS: ConchinhaRegra[] = [
     titulo: 'Escrever Resenha ou Dica',
     descricao: 'Publicar uma resenha de livro ou dica literária em "A gente falou na roda".',
     pontos: 30,
-    limiteDiario: 2,
-    limiteTexto: 'Até 2x por dia',
+    limiteDiario: 1,
+    limiteTexto: '1x por dia',
   },
   {
     acao: 'votacao',

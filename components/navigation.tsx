@@ -13,6 +13,7 @@ import {
   BookOpen,
   MessageCircle,
   Calendar,
+  CalendarHeart,
   LayoutGrid,
   Sparkles,
   Handshake,
@@ -47,6 +48,7 @@ const PUBLIC_LINKS: NavLinkItem[] = [
 
 const MEMBER_LINKS: NavLinkItem[] = [
   ...PUBLIC_LINKS,
+  { label: "Caderno de leituras", shortLabel: "Caderno", href: "/calendario", icon: CalendarHeart },
   { label: "Eventos", href: "/eventos", icon: Calendar },
   { label: "Quero falar na roda", shortLabel: "Falar na Roda", href: "/quero-falar-na-roda", icon: Mic },
   { label: "Roda On-line", href: "/roda-on-line", icon: Video },

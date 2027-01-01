@@ -64,6 +64,7 @@ export default function RootClient({
 }) {
   const pathname = usePathname();
   const isAuthPage = pathname === "/login" || pathname === "/recuperar-senha" || pathname === "/nova-senha" || pathname?.startsWith("/admin");
+  const showSiteChrome = !isAuthPage;
   const isLojinhaPage = pathname === "/lojinha";
   const [pageColor, setPageColor] = useState(laranjaFolha);
   const [installPromptEvent, setInstallPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
@@ -205,16 +206,16 @@ export default function RootClient({
         />
       </div>
 
-      {!isAuthPage && <Navigation onOpenTutorial={() => setShowTutorial(true)} />}
-      {!isAuthPage && <TutorialSite open={showTutorial} onOpenChange={handleTutorialChange} />}
+      {showSiteChrome && <Navigation onOpenTutorial={() => setShowTutorial(true)} />}
+      {showSiteChrome && <TutorialSite open={showTutorial} onOpenChange={handleTutorialChange} />}
 
       <main className="min-h-screen relative w-full">
         {children}
       </main>
 
-      {!isAuthPage && <Footer />}
+      {showSiteChrome && <Footer />}
 
-      {showBackToTop && !isAuthPage && (
+      {showBackToTop && showSiteChrome && (
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -230,7 +231,7 @@ export default function RootClient({
         </button>
       )}
 
-      {showInstallButton && !isAuthPage && !isLojinhaPage && (
+      {showInstallButton && showSiteChrome && !isLojinhaPage && (
         <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-40">
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#122D34] text-white px-4 py-2.5 shadow-xl border border-white/10">
             <div className="min-w-0">
