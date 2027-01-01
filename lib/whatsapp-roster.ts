@@ -1,5 +1,5 @@
 import type { Client, InStatement } from '@libsql/client';
-import { normalizeWhatsAppPhone } from './whatsapp-phone';
+import { getWhatsAppPhoneVariants } from './whatsapp-phone';
 
 export const CREATE_WHATSAPP_ROSTER = `CREATE TABLE IF NOT EXISTS whatsapp_grupo_lista (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -15,18 +15,19 @@ export function saveWhatsAppRosterStatement(phones: string[]): InStatement {
 }
 
 export async function checkWhatsAppRoster(client: Client, phone: string) {
-  const normalized = normalizeWhatsAppPhone(phone);
-  if (!normalized) return 'invalid' as const;
+  const variants = getWhatsAppPhoneVariants(phone);
+  if (variants.length === 0) return 'invalid' as const;
 
   const tables = await client.execute(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'whatsapp_grupo_lista'",
   );
   if (tables.rows.length === 0) return 'unavailable' as const;
 
+  const placeholders = variants.map(() => '?').join(', ');
   const result = await client.execute({
-    sql: `SELECT EXISTS (SELECT 1 FROM json_each(telefones) WHERE value = ?) AS presente
+    sql: `SELECT EXISTS (SELECT 1 FROM json_each(telefones) WHERE value IN (${placeholders})) AS presente
           FROM whatsapp_grupo_lista WHERE id = 1`,
-    args: [normalized],
+    args: variants,
   });
   if (result.rows.length === 0) return 'unavailable' as const;
   return result.rows[0].presente === 1 ? 'present' as const : 'absent' as const;

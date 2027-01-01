@@ -4,18 +4,17 @@ import { colaboradoras } from '@/lib/db/schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { requireAdmin } from '@/lib/auth';
 import { extractWhatsAppPhones, WhatsAppImportError } from '@/lib/whatsapp-import';
-import { normalizeWhatsAppPhone } from '@/lib/whatsapp-phone';
+import {
+  getCanonicalWhatsAppPhone,
+  getWhatsAppPhoneVariants,
+  normalizeWhatsAppPhone,
+  whatsAppPhoneMatches,
+} from '@/lib/whatsapp-phone';
 import { CREATE_WHATSAPP_ROSTER, saveWhatsAppRosterStatement } from '@/lib/whatsapp-roster';
 import type { InStatement } from '@libsql/client';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-
-function phoneMatches(a?: string | null, b?: string | null) {
-  const phoneA = normalizeWhatsAppPhone(a);
-  const phoneB = normalizeWhatsAppPhone(b);
-  return Boolean(phoneA && phoneB && phoneA === phoneB);
-}
 
 async function readSyncInput(request: Request, jsonBody?: any) {
   const contentType = request.headers.get('content-type') ?? '';
@@ -58,6 +57,15 @@ async function readSyncInput(request: Request, jsonBody?: any) {
 
 async function compareParticipants(participants: string[], apply: boolean) {
   const listaGrupo = new Set(participants.map(normalizeWhatsAppPhone).filter(Boolean));
+  const listaGrupoVariants = new Set<string>();
+  for (const phone of listaGrupo) {
+    for (const variant of getWhatsAppPhoneVariants(phone)) {
+      listaGrupoVariants.add(variant);
+    }
+  }
+  const estaNaLista = (phone?: string | null) =>
+    getWhatsAppPhoneVariants(phone).some((variant) => listaGrupoVariants.has(variant));
+
   const leitorasAtivas = await db
     .select({
       id: colaboradoras.id,
@@ -75,9 +83,7 @@ async function compareParticipants(participants: string[], apply: boolean) {
   const semTelefone = leitorasAtivas.filter(
     (leitora) => leitora.role !== 'admin' && !normalizeWhatsAppPhone(leitora.phone),
   ).length;
-  const removidas = elegiveis.filter(
-    (leitora) => !listaGrupo.has(normalizeWhatsAppPhone(leitora.phone)),
-  );
+  const removidas = elegiveis.filter((leitora) => !estaNaLista(leitora.phone));
   const retornadas = await db
     .select({
       id: colaboradoras.id,
@@ -92,9 +98,7 @@ async function compareParticipants(participants: string[], apply: boolean) {
         eq(colaboradoras.status, 'saiu_grupo'),
       ),
     );
-  const encontradasNovamente = retornadas.filter((pessoa) =>
-    listaGrupo.has(normalizeWhatsAppPhone(pessoa.phone)),
-  );
+  const encontradasNovamente = retornadas.filter((pessoa) => estaNaLista(pessoa.phone));
 
   if (apply) {
     const statements: InStatement[] = [
@@ -167,29 +171,71 @@ export async function GET(request: Request) {
         // Tabela ainda não criada
       }
 
+      const rosterCanonical = new Set(rosterPhones.map(getCanonicalWhatsAppPhone).filter(Boolean));
+      const inativasStatusLabel = (status?: string | null) => {
+        const s = (status ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (s === 'saiu_grupo') return 'Saiu do grupo';
+        if (s === 'retornou_grupo') return 'Retornou ao grupo (aguardando reativação)';
+        if (['bloqueada', 'bloqueado', 'bloqueda'].includes(s)) return 'Bloqueada no site';
+        if (['excluida', 'excluido'].includes(s)) return 'Excluída no site';
+        return 'Inativa no site';
+      };
+      const isStatusRestrito = (status?: string | null) => {
+        const s = (status ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return ['bloqueada', 'bloqueado', 'bloqueda', 'excluida', 'excluido', 'saiu_grupo'].includes(s);
+      };
+
       const linhasPorTelefone = new Map<
         string,
-        { telefone: string; nome: string; email: string; origem: string }
+        { telefone: string; nome: string; email: string; origem: string; noGrupo: string }
       >();
+      const linhasExcluidas: Array<{
+        telefone: string;
+        nome: string;
+        email: string;
+        origem: string;
+        noGrupo: string;
+      }> = [];
 
       for (const phone of rosterPhones) {
-        linhasPorTelefone.set(phone, {
+        const key = getCanonicalWhatsAppPhone(phone);
+        if (!key) continue;
+        linhasPorTelefone.set(key, {
           telefone: phone,
           nome: '',
           email: '',
-          origem: 'Lista sincronizada do grupo',
+          origem: 'Sem cadastro no site',
+          noGrupo: 'Sim',
         });
       }
 
       for (const leitora of todasLeitoras) {
-        if (leitora.role === 'admin' || !leitora.active) continue;
+        if (leitora.role === 'admin') continue;
         const phone = normalizeWhatsAppPhone(leitora.phone);
-        if (!phone) continue;
-        linhasPorTelefone.set(phone, {
+        const key = getCanonicalWhatsAppPhone(leitora.phone);
+        const noGrupo = key && rosterCanonical.has(key) ? 'Sim' : 'Não';
+
+        if (!leitora.active || isStatusRestrito(leitora.status)) {
+          linhasExcluidas.push({
+            telefone: phone || leitora.phone || '',
+            nome: leitora.name || '',
+            email: leitora.email || '',
+            origem: inativasStatusLabel(leitora.status),
+            noGrupo,
+          });
+          if (key) {
+            linhasPorTelefone.delete(key);
+          }
+          continue;
+        }
+
+        if (!key || !phone) continue;
+        linhasPorTelefone.set(key, {
           telefone: phone,
           nome: leitora.name || '',
           email: leitora.email || '',
           origem: 'Ativa no site',
+          noGrupo,
         });
       }
 
@@ -202,6 +248,7 @@ export async function GET(request: Request) {
         { header: 'Nome', key: 'nome', width: 30 },
         { header: 'E-mail', key: 'email', width: 32 },
         { header: 'Situação no Site', key: 'origem', width: 26 },
+        { header: 'Na última lista do grupo', key: 'noGrupo', width: 24 },
       ];
       sheet.getRow(1).font = { bold: true };
 
@@ -210,6 +257,23 @@ export async function GET(request: Request) {
       );
       for (const linha of linhasOrdenadas) {
         sheet.addRow(linha);
+      }
+
+      const excluidasSheet = workbook.addWorksheet('Excluídas e Inativas');
+      excluidasSheet.columns = [
+        { header: 'Telefone (com DDD)', key: 'telefone', width: 22 },
+        { header: 'Nome', key: 'nome', width: 30 },
+        { header: 'E-mail', key: 'email', width: 32 },
+        { header: 'Situação no Site', key: 'origem', width: 36 },
+        { header: 'Na última lista do grupo', key: 'noGrupo', width: 24 },
+      ];
+      excluidasSheet.getRow(1).font = { bold: true };
+
+      const excluidasOrdenadas = linhasExcluidas.sort((a, b) =>
+        (a.nome || a.email || a.telefone).localeCompare(b.nome || b.email || b.telefone, 'pt-BR'),
+      );
+      for (const linha of excluidasOrdenadas) {
+        excluidasSheet.addRow(linha);
       }
 
       const buffer = await workbook.xlsx.writeBuffer();
@@ -277,13 +341,14 @@ export async function POST(request: Request) {
       if (participantesEvento.length > 0) {
         await writeClient.execute(CREATE_WHATSAPP_ROSTER);
         for (const numero of participantesEvento) {
-          const telefone = normalizeWhatsAppPhone(String(numero));
-          if (telefone) {
+          const variants = getWhatsAppPhoneVariants(String(numero));
+          if (variants.length > 0) {
+            const placeholders = variants.map(() => '?').join(', ');
             await writeClient.execute({
               sql: `UPDATE whatsapp_grupo_lista
-                    SET telefones = (SELECT json_group_array(value) FROM json_each(telefones) WHERE value != ?)
+                    SET telefones = (SELECT json_group_array(value) FROM json_each(telefones) WHERE value NOT IN (${placeholders}))
                     WHERE id = 1`,
-              args: [telefone],
+              args: variants,
             });
           }
         }
@@ -296,7 +361,7 @@ export async function POST(request: Request) {
           if (pessoa.role === 'admin') continue;
           const saiu = participantesEvento.some((jid) => {
             const numero = String(jid).split('@')[0];
-            return phoneMatches(pessoa.phone, numero);
+            return whatsAppPhoneMatches(pessoa.phone, numero);
           });
           if (saiu) {
             await dbWrite

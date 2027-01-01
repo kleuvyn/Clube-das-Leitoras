@@ -16,6 +16,7 @@ test('only the last confirmed WhatsApp roster permits registration', async () =>
     assert.equal(await checkWhatsAppRoster(client, '61999998888'), 'unavailable');
     await client.batch([saveWhatsAppRosterStatement(['61999998888'])], 'write');
     assert.equal(await checkWhatsAppRoster(client, '+55 (61) 99999-8888'), 'present');
+    assert.equal(await checkWhatsAppRoster(client, '556199998888'), 'present');
     assert.equal(await checkWhatsAppRoster(client, '62999998888'), 'absent');
     assert.equal(await checkWhatsAppRoster(client, '99998888'), 'invalid');
     await client.batch([saveWhatsAppRosterStatement(['62999998888'])], 'write');

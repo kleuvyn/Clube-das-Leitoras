@@ -507,7 +507,10 @@ export default function LeitorasAdmin() {
                     <summary className="cursor-pointer font-bold">Ver quem terá o acesso suspenso</summary>
                     <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto pl-4">
                       {whatsPreview.removidas.map((pessoa) => (
-                        <li key={pessoa.email}>{pessoa.name || pessoa.email}</li>
+                        <li key={pessoa.email}>
+                          {pessoa.name || pessoa.email}
+                          {pessoa.phone ? <span className="text-[#122D34]/60"> — {pessoa.phone}</span> : null}
+                        </li>
                       ))}
                     </ul>
                   </details>

@@ -2,7 +2,7 @@ import { normalizeWhatsAppPhone } from './whatsapp-phone';
 
 const MAX_IMPORT_SIZE = 8 * 1024 * 1024;
 const PHONE_PATTERN =
-  /(?<!\d)(?:\+?55[\s().-]*)?\(?\d{2}\)?[\s().-]*\d{4,5}[\s.-]?\d{4}(?!\d)/g;
+  /(?<!\d)(?:\+?55[\s().-]*)?(?:0[\s().-]*)?\(?\d{2}\)?[\s().-]*(?:9[\s.-]?\d{4}|\d{4,5})[\s.-]?\d{4}(?!\d)/g;
 
 export class WhatsAppImportError extends Error {
   constructor(message: string) {
@@ -42,6 +42,14 @@ export async function extractWhatsAppPhones(file: File) {
       const cells: string[] = [];
 
       workbook.eachSheet((worksheet: any) => {
+        const sheetName = String(worksheet.name || '')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+        if (sheetName === 'excluidas e inativas') {
+          return;
+        }
         worksheet.eachRow((row: any) => {
           row.eachCell((cell: any) => {
             if (cell.text) cells.push(cell.text);
