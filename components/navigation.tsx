@@ -115,6 +115,15 @@ export function Navigation() {
       ? MEMBER_LINKS
       : PUBLIC_LINKS;
 
+  const mobileLinks: NavLinkItem[] = isLojinhaPage || !isLogged
+    ? links
+    : [
+        { label: "Meu Perfil", shortLabel: "Perfil", href: "/meu-perfil", icon: User },
+        { label: "Carteirinha", href: "/carteirinha", icon: IdCard },
+        { label: "Páginas Literárias", shortLabel: "Páginas", href: "/paginas-literarias", icon: Award },
+        ...links.filter((item) => item.href !== "/carteirinha" && item.href !== "/paginas-literarias"),
+      ];
+
   const isLinkActive = (href: string) => {
     if (href === "/") return pathname === "/";
     if (href.includes("#")) return pathname === "/lojinha";
@@ -136,20 +145,30 @@ export function Navigation() {
         { key: "clube", label: "O Clube", href: "/", active: pathname === "/", icon: Home },
         { key: "mais", label: "Menu", onClick: () => setIsMenuOpen((prev) => !prev), active: isMenuOpen, icon: LayoutGrid },
       ]
-    : [
-        { key: "home", label: "Início", href: "/", active: pathname === "/", icon: Home },
-        ...links.map((item) => ({
-          key: item.href,
-          label: item.shortLabel ?? item.label,
-          href: item.href,
-          active: isLinkActive(item.href),
-          icon: item.icon,
-        })),
-        isLogged
-          ? { key: "perfil", label: "Perfil", href: "/meu-perfil", active: isLinkActive("/meu-perfil"), icon: User }
-          : { key: "entrar", label: "Entrar", href: "/login", active: isLinkActive("/login"), icon: User },
-        { key: "mais", label: "Mais", onClick: () => setIsMenuOpen((prev) => !prev), active: isMenuOpen, icon: LayoutGrid },
-      ];
+    : isLogged
+      ? [
+          ...mobileLinks.map((item) => ({
+            key: item.href,
+            label: item.shortLabel ?? item.label,
+            href: item.href,
+            active: isLinkActive(item.href),
+            icon: item.icon,
+          })),
+          { key: "home", label: "Início", href: "/", active: pathname === "/", icon: Home },
+          { key: "mais", label: "Mais", onClick: () => setIsMenuOpen((prev) => !prev), active: isMenuOpen, icon: LayoutGrid },
+        ]
+      : [
+          { key: "home", label: "Início", href: "/", active: pathname === "/", icon: Home },
+          ...links.map((item) => ({
+            key: item.href,
+            label: item.shortLabel ?? item.label,
+            href: item.href,
+            active: isLinkActive(item.href),
+            icon: item.icon,
+          })),
+          { key: "entrar", label: "Entrar", href: "/login", active: isLinkActive("/login"), icon: User },
+          { key: "mais", label: "Mais", onClick: () => setIsMenuOpen((prev) => !prev), active: isMenuOpen, icon: LayoutGrid },
+        ];
 
   return (
     <>
@@ -345,7 +364,7 @@ export function Navigation() {
 
               {/* Grade de atalhos com ícones */}
               <div className="grid grid-cols-2 gap-2.5">
-                {links.map((item) => {
+                {mobileLinks.map((item) => {
                   const active = isLinkActive(item.href);
                   const Icon = item.icon;
                   return (
