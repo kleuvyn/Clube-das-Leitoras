@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import { BookSearchDialog } from "@/components/calendario/book-search-dialog"
 import { EditBookDialog } from "@/components/calendario/edit-book-dialog"
 import { DeleteConfirmDialog } from "@/components/calendario/delete-confirm-dialog"
+import { ProgressModal } from "@/components/calendario/ProgressModal"
 import { OptimizedBookCover } from "@/components/calendario/optimized-book-cover"
 import type { BookSearchResult } from "@/lib/calendario-google-books"
 
@@ -35,6 +36,7 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
   }
 
   const [readings, setReadings] = useState<any[]>(initialReadings ?? [])
+  const [progressLogs, setProgressLogs] = useState<any[]>([])
   const [isLoadingData, setIsLoadingData] = useState<boolean>(!hasInitialReadings)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [isUpdating, setIsUpdating] = useState(false)
@@ -177,9 +179,41 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [progressBook, setProgressBook] = useState<any>(null)
   const [bookToEdit, setBookToEdit] = useState<any>(null)
   const [bookToDelete, setBookToDelete] = useState<string>("")
   const selectedDayReadings = selectedDay ? readingsByDay[selectedDay - 1] || [] : []
+
+  const progressLogsByDay = useMemo(() => {
+    const map: Record<number, any[]> = {}
+    const prefix = `${year}-${String(monthIndex + 1).padStart(2, '0')}-`
+    progressLogs.forEach((log) => {
+      const rawDate = String(log?.created_at || "")
+      const datePart = rawDate.slice(0, 10)
+      if (!datePart.startsWith(prefix)) return
+      const dayNum = Number(datePart.slice(8, 10))
+      if (!Number.isFinite(dayNum) || dayNum < 1 || dayNum > (days || 31)) return
+      if (!map[dayNum]) map[dayNum] = []
+      map[dayNum].push(log)
+    })
+    return map
+  }, [progressLogs, year, monthIndex, days])
+
+  const loadProgressLogs = async () => {
+    if (!userEmail) return
+    try {
+      const res = await fetch('/api/calendario/progress', { cache: 'no-store' })
+      if (!res.ok) return
+      const data = await res.json()
+      setProgressLogs(Array.isArray(data?.logs) ? data.logs : [])
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    loadProgressLogs()
+  }, [userEmail])
 
   const summaryFilter = activeSummary
 
@@ -448,12 +482,24 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
     }
   }
 
-  async function handleUpdateBook(book: any, data: { newName: string; author: string; pages: number; rating: number; notes: string; cover_url?: string; genre?: string; format?: string; owned?: boolean; startDate?: string; endDate?: string }) {
+  async function handleUpdateBook(book: any, data: { newName: string; author: string; pages: number; rating: number; notes: string; cover_url?: string; genre?: string; format?: string; owned?: boolean; status?: string; year?: number; startDate?: string; endDate?: string }) {
     setIsUpdating(true)
     try {
-      let targetYear = book.year || year
+      const nextStatus = data.status ?? book.status
+      const resolvedEndDate =
+        nextStatus && nextStatus !== "lido"
+          ? null
+          : data.endDate !== undefined
+            ? (data.endDate || null)
+            : (book.end_date ?? book.endDate ?? null)
+      const resolvedStartDate =
+        data.startDate !== undefined
+          ? (data.startDate || null)
+          : (book.start_date ?? book.startDate ?? null)
+
+      let targetYear = data.year || book.year || year
       let targetMonth = book.month || (monthIndex + 1)
-      const dateRef = data.endDate || data.startDate
+      const dateRef = resolvedEndDate || resolvedStartDate
       if (dateRef) {
         const parsed = new Date(dateRef)
         if (!isNaN(parsed.getTime())) {
@@ -479,10 +525,11 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
           genre: data.genre || book.genre || "",
           format: data.format || book.format || null,
           owned: data.owned !== undefined ? data.owned : book.owned || false,
+          status: nextStatus,
           year: targetYear,
           month: targetMonth,
-          startDate: data.startDate ?? book.start_date ?? book.startDate ?? null,
-          endDate: data.endDate ?? book.end_date ?? book.endDate ?? null,
+          startDate: resolvedStartDate,
+          endDate: resolvedEndDate,
         })
       })
 
@@ -633,6 +680,16 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
         </div>
 
         {/* Grade do Calendário - 7 Colunas em PC e Mobile */}
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-4 px-1 text-[11px] font-semibold text-[#122D34]/70">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-sm border border-[#2E6F73]/50 bg-[#D5EFED] inline-block" />
+            Dia lido
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-sm border border-[#B7A88E]/60 bg-[#FFFEFA] inline-block" />
+            Dia não lido
+          </span>
+        </div>
         <div className="grid grid-cols-7 gap-2 sm:gap-4">
         {Array.from({ length: monthStart.getUTCDay() }).map((_, i) => (
           <div key={`empty-${i}`} className="pointer-events-none" />
@@ -643,6 +700,8 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
           const isToday = currentDayStr === todayStr
           const isSelected = selectedDay === day
           const dayReadings = readingsByDay[day - 1] || []
+          const dayLogs = progressLogsByDay[day] || []
+          const hasReadOnDay = dayLogs.length > 0
 
           return (
             <motion.div 
@@ -657,18 +716,18 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
                   setSelectedDay(day)
                 }
               }}
-              aria-label={`${day} de ${month}${isToday ? ', hoje' : ''}${dayReadings.length ? `, ${dayReadings.length} livros` : ''}`}
+              aria-label={`${day} de ${month}${isToday ? ', hoje' : ''}${hasReadOnDay ? ', dia lido' : ', dia não lido'}${dayReadings.length ? `, ${dayReadings.length} livros` : ''}`}
               aria-pressed={isSelected}
               className={`relative flex aspect-square h-auto flex-col p-1.5 sm:p-3 rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C88196]
-                ${isSelected ? 'border-[#C88196] bg-[#FFF9F7] shadow-[0_4px_14px_rgba(200,129,150,0.18)] ring-1 ring-[#C88196]/25' : isToday ? 'border-[#86C7C6] bg-[#E9F6F3]' : 'border-[#B7A88E]/35 bg-[#FFFEFA]'}
+                ${isSelected ? 'border-[#C88196] bg-[#FFF9F7] shadow-[0_4px_14px_rgba(200,129,150,0.18)] ring-1 ring-[#C88196]/25' : hasReadOnDay ? 'border-[#2E6F73]/40 bg-[#D5EFED]/70' : isToday ? 'border-[#86C7C6] bg-[#FFFEFA]' : 'border-[#B7A88E]/35 bg-[#FFFEFA]'}
                 ${isFuture ? 'opacity-75' : 'hover:-translate-y-0.5 hover:border-[#86C7C6] hover:shadow-sm'}
               `}
             >
               {/* Número do Dia */}
               <div className="absolute inset-0 p-2 sm:p-3 pointer-events-none z-20">
-              <div className="flex justify-between items-start mb-1 sm:mb-2">
+              <div className="flex justify-between items-start gap-1 mb-1 sm:mb-2">
                 <span
-                    className={`text-xs sm:text-base font-extrabold px-2 py-0.5 rounded-full ${isSelected ? 'bg-[#C88196] text-white' : isToday ? 'bg-[#2E6F73] text-white' : 'text-[#122D34]/75'}`}
+                    className={`inline-flex h-6 min-w-6 sm:h-7 sm:min-w-7 items-center justify-center text-xs sm:text-sm font-extrabold px-1.5 rounded-full ${hasReadOnDay ? 'bg-[#2E6F73] text-white' : isSelected ? 'bg-[#C88196] text-white' : isToday ? 'border-2 border-[#2E6F73] text-[#2E6F73] bg-white' : 'text-[#122D34]/75'}`}
                 >
                   {day}
                 </span>
@@ -740,6 +799,9 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
                 const isReading = READING_STATUSES.includes(status)
                 const isPlanned = PLANNED_STATUSES.includes(status)
                 const isFinished = FINISHED_STATUSES.includes(status)
+                const dayLog = (progressLogsByDay[selectedDay] || []).find(
+                  (log: any) => String(log.book_name || "").toLowerCase() === String(book.book_name || "").toLowerCase()
+                )
                 return (
                   <div key={`${book.id || book.book_name}-${index}`} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <OptimizedBookCover
@@ -754,6 +816,7 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
                       <p className="text-[11px] text-[#2E6F73]">
                         {isReading ? "Lendo agora" : isPlanned ? "Quero ler" : isFinished ? "Concluído" : book.status}
                         {book.current_page ? ` · pág. ${book.current_page}` : ""}
+                        {dayLog ? ` · ✓ lido neste dia (${dayLog.percent ?? 0}%)` : ""}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -763,9 +826,27 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
                         </Button>
                       )}
                       {isReading && (
-                        <Button type="button" size="sm" className="rounded-full bg-[#2E6F73] text-white" onClick={(event) => handleFinishReading(selectedDay, book, event as any)}>
-                          Concluir
-                        </Button>
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-full border-[#2E6F73]/30 text-[#2E6F73] hover:bg-[#D5EFED]/60"
+                            onClick={() => setProgressBook(book)}
+                            title="Registrar páginas ou avanço de leitura neste dia sem finalizar o livro"
+                          >
+                            {`${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}` === todayStr ? "Li hoje" : "Li neste dia"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="rounded-full bg-[#2E6F73] text-white"
+                            onClick={(event) => handleFinishReading(selectedDay, book, event as any)}
+                            title="Encerrar a leitura deste livro na data selecionada"
+                          >
+                            Finalizar livro
+                          </Button>
+                        </>
                       )}
                       <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => handleEdit(book)}>
                         Editar
@@ -803,6 +884,24 @@ export function MonthCalendar({ month, days, year, userEmail, monthIndex, themeP
         onConfirm={handleConfirmDelete} 
         bookName={bookToDelete} 
         isLoading={isUpdating} 
+      />
+      <ProgressModal
+        open={Boolean(progressBook)}
+        onClose={() => setProgressBook(null)}
+        book={progressBook}
+        date={
+          selectedDay !== null
+            ? `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`
+            : undefined
+        }
+        dateLabel={selectedDay !== null ? `${selectedDay} de ${month}` : undefined}
+        onSaved={async () => {
+          if (userEmail) {
+            invalidateReadingDataCache(userEmail)
+            yearlyReadingsCache.delete(getYearlyCacheKey(userEmail, year))
+          }
+          await Promise.all([loadData(), loadProgressLogs()])
+        }}
       />
     </div>
   )

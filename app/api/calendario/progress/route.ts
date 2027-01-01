@@ -13,11 +13,11 @@ export async function GET(request: Request) {
 
     const logs = bookName
       ? await executeCalendarioQuery(
-          `SELECT * FROM reading_progress_logs WHERE LOWER(user_email) = LOWER($1) AND LOWER(book_name) = LOWER($2) ORDER BY created_at DESC LIMIT 50`,
+          `SELECT * FROM reading_progress_logs WHERE LOWER(user_email) = LOWER($1) AND LOWER(book_name) = LOWER($2) ORDER BY created_at DESC LIMIT 200`,
           [email, bookName]
         )
       : await executeCalendarioQuery(
-          `SELECT * FROM reading_progress_logs WHERE LOWER(user_email) = LOWER($1) ORDER BY created_at DESC LIMIT 60`,
+          `SELECT * FROM reading_progress_logs WHERE LOWER(user_email) = LOWER($1) ORDER BY created_at DESC LIMIT 200`,
           [email]
         );
 
@@ -103,11 +103,15 @@ export async function POST(request: Request) {
     }
 
     const pagesRead = Math.max(0, currentPage - prevPage);
+    const rawDate = typeof body?.date === "string" ? body.date.trim() : "";
+    const logCreatedAt = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+      ? `${rawDate}T12:00:00.000Z`
+      : new Date().toISOString();
 
     await executeCalendarioQuery(
-      `INSERT INTO reading_progress_logs (user_email, book_name, pages_read, current_page, percent, chapter, note)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [email, bookName, pagesRead, currentPage, percent, chapter, body?.note || null]
+      `INSERT INTO reading_progress_logs (user_email, book_name, pages_read, current_page, percent, chapter, note, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [email, bookName, pagesRead, currentPage, percent, chapter, body?.note || null, logCreatedAt]
     );
 
     if (existing.length > 0) {

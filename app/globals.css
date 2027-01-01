@@ -18,6 +18,24 @@
   --color-beach-sand: #F7F1E6;
   --color-rosa-literario: #C88196;
 
+  --color-background: #FFFFFF;
+  --color-foreground: #122D34;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #122D34;
+  --color-popover: #FFFFFF;
+  --color-popover-foreground: #122D34;
+  --color-primary: #2E6F73;
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: #D5EFED;
+  --color-secondary-foreground: #122D34;
+  --color-muted: #F2FAF9;
+  --color-muted-foreground: #546E75;
+  --color-accent: #E5F4F3;
+  --color-accent-foreground: #122D34;
+  --color-destructive: #DC2626;
+  --color-destructive-foreground: #FFFFFF;
+  --color-input: rgba(18, 45, 52, 0.18);
+  --color-ring: #2E6F73;
   --color-border: rgba(18, 45, 52, 0.12);
 }
 

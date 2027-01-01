@@ -480,8 +480,8 @@ export default function PlanejadosPage() {
         owned: data.owned !== undefined ? data.owned : (bookToEdit.owned || false),
         status: data.status || bookToEdit.status || undefined,
         year: data.year || bookToEdit.year || undefined,
-        startDate: data.startDate ?? bookToEdit.start_date ?? bookToEdit.startDate ?? undefined,
-        endDate: data.endDate ?? bookToEdit.end_date ?? bookToEdit.endDate ?? undefined,
+        startDate: data.startDate !== undefined ? (data.startDate || '') : (bookToEdit.start_date ?? bookToEdit.startDate ?? undefined),
+        endDate: data.endDate !== undefined ? (data.endDate || '') : (bookToEdit.end_date ?? bookToEdit.endDate ?? undefined),
       })
       toast.success('Dados do livro atualizados!')
       await loadData()

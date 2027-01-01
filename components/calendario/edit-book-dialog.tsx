@@ -174,8 +174,8 @@ export function EditBookDialog({ open, onClose, bookName, bookData, onSave }: Ed
       status: bookStatus,
       year: parseInt(readYear) || new Date().getFullYear(),
       cover_url: coverUrl || undefined,
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
+      startDate: startDate || "",
+      endDate: bookStatus === "lido" ? (endDate || "") : "",
     })
     onClose()
   }
@@ -432,7 +432,13 @@ export function EditBookDialog({ open, onClose, bookName, bookData, onSave }: Ed
               <select
                 id="bookStatus"
                 value={bookStatus}
-                onChange={(e) => setBookStatus(e.target.value)}
+                onChange={(e) => {
+                  const nextStatus = e.target.value
+                  setBookStatus(nextStatus)
+                  if (nextStatus !== "lido") {
+                    setEndDate("")
+                  }
+                }}
                 className="w-full border border-dashed p-3 rounded-full outline-none text-sm"
                 style={{ backgroundColor: '#ffffff' }}
               >
@@ -517,12 +523,29 @@ export function EditBookDialog({ open, onClose, bookName, bookData, onSave }: Ed
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="endDate">Data de Conclusão</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="endDate">Data de Conclusão</Label>
+                {endDate && (
+                  <button
+                    type="button"
+                    onClick={() => setEndDate("")}
+                    className="text-[11px] font-semibold text-[#2E6F73] hover:underline"
+                  >
+                    Limpar
+                  </button>
+                )}
+              </div>
               <Input
                 id="endDate"
                 type="date"
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={(e) => {
+                  const nextEnd = e.target.value
+                  setEndDate(nextEnd)
+                  if (nextEnd && bookStatus !== "lido") {
+                    setBookStatus("lido")
+                  }
+                }}
                 className="h-11"
               />
             </div>

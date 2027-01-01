@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,10 +10,12 @@ interface ProgressModalProps {
   open: boolean;
   onClose: () => void;
   book: any;
+  date?: string;
+  dateLabel?: string;
   onSaved: () => Promise<void> | void;
 }
 
-export function ProgressModal({ open, onClose, book, onSaved }: ProgressModalProps) {
+export function ProgressModal({ open, onClose, book, date, dateLabel, onSaved }: ProgressModalProps) {
   const [mode, setMode] = useState<"page" | "percent" | "chapter">("page");
   const [page, setPage] = useState<number>(Number(book?.current_page || 0));
   const [totalPages, setTotalPages] = useState<number>(Number(book?.total_pages || 0));
@@ -22,6 +24,16 @@ export function ProgressModal({ open, onClose, book, onSaved }: ProgressModalPro
   const [totalChapters, setTotalChapters] = useState<number>(Number(book?.total_chapters || 10));
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !book) return;
+    setPage(Number(book?.current_page || 0));
+    setTotalPages(Number(book?.total_pages || 0));
+    setPercent(Number(book?.progress_percent || 0));
+    setChapter(Number(book?.current_chapter || 0));
+    setTotalChapters(Number(book?.total_chapters || 10));
+    setNote("");
+  }, [open, book]);
 
   if (!open || !book) return null;
 
@@ -40,6 +52,7 @@ export function ProgressModal({ open, onClose, book, onSaved }: ProgressModalPro
           chapter,
           totalChapters,
           note,
+          date,
         }),
       });
       const data = await res.json();
@@ -66,7 +79,9 @@ export function ProgressModal({ open, onClose, book, onSaved }: ProgressModalPro
             <BookOpen size={18} />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#2E6F73]">Atualizar Progresso</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#2E6F73]">
+              {dateLabel ? `Registrar progresso · ${dateLabel}` : "Atualizar Progresso"}
+            </p>
             <h3 className="font-extrabold text-base text-[#C88196] truncate">{book.book_name}</h3>
           </div>
         </div>

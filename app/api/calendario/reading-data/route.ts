@@ -373,7 +373,13 @@ export async function POST(request: Request) {
 
     if (action === "UPDATE_REVIEW") {
       const targetName = oldBookName || bookName;
-      const dateRef = endDate || startDate;
+      const nextStatus = body.status ? String(body.status).trim() : null;
+      const normalizedNextStatus = nextStatus?.toLowerCase();
+      const effectiveEndDate =
+        normalizedNextStatus && normalizedNextStatus !== "lido" && normalizedNextStatus !== "read" && normalizedNextStatus !== "concluido" && normalizedNextStatus !== "concluído" && normalizedNextStatus !== "finalizado" && normalizedNextStatus !== "finished"
+          ? null
+          : endDate || null;
+      const dateRef = effectiveEndDate || startDate;
       let effectiveYear = year || null;
       let effectiveMonth = month || null;
 
@@ -399,9 +405,10 @@ export async function POST(request: Request) {
         format || null,
         owned === true ? 1 : 0,
         startDate || null,
-        endDate || null,
+        effectiveEndDate,
         effectiveYear,
         effectiveMonth,
+        nextStatus,
       ];
 
       let whereClause: string;
@@ -415,7 +422,7 @@ export async function POST(request: Request) {
 
       await executeCalendarioQuery(
         `UPDATE reading_data
-         SET book_name = $1, author_name = $2, total_pages = $3, cover_url = $4, genre = $5, review = $6, rating = $7, format = $8, owned = $9, start_date = $10, end_date = $11, year = $12, month = $13
+         SET book_name = $1, author_name = $2, total_pages = $3, cover_url = $4, genre = $5, review = $6, rating = $7, format = $8, owned = $9, start_date = $10, end_date = $11, year = $12, month = $13, status = COALESCE($14, status)
          WHERE ${whereClause}`,
         updateParams
       );

@@ -16,29 +16,67 @@ export interface ParsedImportItem {
   highlights?: Array<{ quote: string; page?: number; note?: string }>;
 }
 
-function splitCsvLine(line: string, delimiter: string): string[] {
-  const cells: string[] = [];
+function parseCsvRows(text: string, delimiter: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
   let current = "";
   let inQuotes = false;
 
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
     if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
+      if (inQuotes && text[i + 1] === '"') {
         current += '"';
         i++;
       } else {
         inQuotes = !inQuotes;
       }
     } else if (ch === delimiter && !inQuotes) {
-      cells.push(current.trim());
+      row.push(current.trim());
+      current = "";
+    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+      if (ch === "\r" && text[i + 1] === "\n") {
+        i++;
+      }
+      row.push(current.trim());
+      if (row.some((cell) => cell.length > 0)) {
+        rows.push(row);
+      }
+      row = [];
       current = "";
     } else {
       current += ch;
     }
   }
-  cells.push(current.trim());
-  return cells;
+
+  row.push(current.trim());
+  if (row.some((cell) => cell.length > 0)) {
+    rows.push(row);
+  }
+  return rows;
+}
+
+function detectCsvDelimiter(text: string): string {
+  let inQuotes = false;
+  let semicolons = 0;
+  let commas = 0;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') {
+      if (inQuotes && text[i + 1] === '"') {
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (!inQuotes) {
+      if (ch === ";") semicolons++;
+      else if (ch === ",") commas++;
+      else if (ch === "\n" || ch === "\r") break;
+    }
+  }
+
+  return semicolons >= commas ? ";" : ",";
 }
 
 function normalizeHeader(h: string) {
@@ -71,15 +109,14 @@ function cleanIsbn(raw?: string): string | undefined {
 }
 
 export function parseSkoobOrGenericCsv(text: string): ParsedImportItem[] {
-  const lines = text
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .filter((l) => l.trim().length > 0);
-  if (lines.length < 2) return [];
+  const cleanText = text.replace(/^\uFEFF/, "");
+  if (!cleanText.trim()) return [];
 
-  const firstLine = lines[0];
-  const delimiter = (firstLine.match(/;/g)?.length || 0) >= (firstLine.match(/,/g)?.length || 0) ? ";" : ",";
-  const headers = splitCsvLine(firstLine, delimiter).map(normalizeHeader);
+  const delimiter = detectCsvDelimiter(cleanText);
+  const rows = parseCsvRows(cleanText, delimiter);
+  if (rows.length < 2) return [];
+
+  const headers = rows[0].map(normalizeHeader);
 
   const idx = {
     title: headers.findIndex((h) => ["titulo", "title", "livro", "book", "nome", "bookname"].includes(h)),
@@ -100,8 +137,8 @@ export function parseSkoobOrGenericCsv(text: string): ParsedImportItem[] {
   };
 
   const results: ParsedImportItem[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cols = splitCsvLine(lines[i], delimiter);
+  for (let i = 1; i < rows.length; i++) {
+    const cols = rows[i];
     const title = idx.title >= 0 ? cols[idx.title] : cols[0];
     if (!title) continue;
 

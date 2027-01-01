@@ -7,7 +7,7 @@ import { createClient } from '@libsql/client';
 import { getTableColumns, type Table } from 'drizzle-orm';
 import { colaboradoras, dicas } from '@/lib/db/schema';
 
-test('POST /api/dicas notifica leitoras por e-mail apenas quando publicado pela admin principal (Gabi)', async (t) => {
+test('POST /api/dicas notifica leitoras por e-mail apenas quando publicado por admin', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'clube-dicas-notify-'));
   const path = join(dir, 'test.db');
   const url = `file:${path}`;
@@ -39,8 +39,8 @@ test('POST /api/dicas notifica leitoras por e-mail apenas quando publicado pela 
     await setup.execute(`
       INSERT INTO colaboradoras (id, name, email, role, active) VALUES
         ('leitora-1', 'Leitora Comum', 'leitora@example.test', 'leitora', 1),
-        ('admin-secundaria', 'Outra Admin', 'outra-admin@example.test', 'admin', 1),
-        ('admin-gabi', 'Gabi Admin', 'clubedasleitorasbsb@gmail.com', 'admin', 1)
+        ('admin-2', 'Outra Admin', 'outra-admin@example.test', 'admin', 1),
+        ('admin-1', 'Gabi Admin', 'clubedasleitorasbsb@gmail.com', 'admin', 1)
     `);
 
     const { createSessionToken } = await import('@/lib/session-token');
@@ -64,7 +64,7 @@ test('POST /api/dicas notifica leitoras por e-mail apenas quando publicado pela 
     assert.equal(dataLeitora.notificationSent, false);
     assert.equal(emailCalls.length, 0);
 
-    const outraAdminToken = createSessionToken({ id: 'admin-secundaria', email: 'outra-admin@example.test', role: 'admin' });
+    const outraAdminToken = createSessionToken({ id: 'admin-2', email: 'outra-admin@example.test', role: 'admin' });
     const resOutraAdmin = await POST(new Request('http://localhost/api/dicas', {
       method: 'POST',
       headers: {
@@ -82,11 +82,11 @@ test('POST /api/dicas notifica leitoras por e-mail apenas quando publicado pela 
     assert.equal(dataOutraAdmin.notificationSent, false);
     assert.equal(emailCalls.length, 0);
 
-    const gabiToken = createSessionToken({ id: 'admin-gabi', email: 'clubedasleitorasbsb@gmail.com', role: 'admin' });
-    const resGabi = await POST(new Request('http://localhost/api/dicas', {
+    const adminToken = createSessionToken({ id: 'admin-1', email: 'clubedasleitorasbsb@gmail.com', role: 'admin' });
+    const resAdmin = await POST(new Request('http://localhost/api/dicas', {
       method: 'POST',
       headers: {
-        cookie: `clube-admin-token=${gabiToken}`,
+        cookie: `clube-admin-token=${adminToken}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify({
@@ -95,9 +95,9 @@ test('POST /api/dicas notifica leitoras por e-mail apenas quando publicado pela 
         descricao: 'Resumo do post da admin',
       }),
     }));
-    assert.equal(resGabi.status, 201);
-    const dataGabi = await resGabi.json();
-    assert.equal(dataGabi.notificationSent, true);
+    assert.equal(resAdmin.status, 201);
+    const dataAdmin = await resAdmin.json();
+    assert.equal(dataAdmin.notificationSent, true);
     assert.ok(emailCalls.length > 0);
   } finally {
     fetchMock.mock.restore();
