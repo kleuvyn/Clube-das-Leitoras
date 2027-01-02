@@ -116,6 +116,7 @@ export async function sendEmail(msg: EmailMessage) {
   const providers: Array<{ name: 'brevo' | 'resend'; send: () => Promise<any> }> = [];
   if (preferred === 'resend') {
     if (resendKey) providers.push({ name: 'resend', send: () => sendViaResend(msg, resendKey) });
+  } else if (preferred === 'brevo') {
     if (brevoKey) providers.push({ name: 'brevo', send: () => sendViaBrevo(msg, brevoKey) });
   } else {
     if (brevoKey) providers.push({ name: 'brevo', send: () => sendViaBrevo(msg, brevoKey) });
@@ -123,6 +124,8 @@ export async function sendEmail(msg: EmailMessage) {
   }
 
   if (providers.length === 0) {
+    if (preferred === 'resend') throw new Error('RESEND_API_KEY não configurada');
+    if (preferred === 'brevo') throw new Error('BREVO_API_KEY não configurada');
     throw new Error('BREVO_API_KEY ou RESEND_API_KEY não configurada');
   }
 
