@@ -3,7 +3,6 @@ import { requireAdminOrColaboradora, requireAdmin, requireMember } from '@/lib/a
 import { db, dbWrite } from '@/lib/db';
 import { leituras } from '@/lib/db/schema'; 
 import { eq, desc, sql } from 'drizzle-orm';
-import { notificarLeitoras } from '@/lib/notificacao-email';
 
 export const dynamic = 'force-dynamic';
 
@@ -95,12 +94,6 @@ export async function POST(request: Request) {
       data: body.data ?? null,     
       status: 'ativo',
     }).returning();
-
-    notificarLeitoras({
-      secao: 'leitura',
-      tituloConteudo: body.tema,
-      descricaoConteudo: '',
-    }).catch(console.error);
 
     return NextResponse.json(inserted, { status: 201 });
   } catch (err) {

@@ -29,7 +29,9 @@ export function pertenceAoMesAtual(livro: { ano: number | null; num: number | nu
 export async function enviarLivroDoMesSeDevido(now = new Date(), enviar = sendEmail) {
   const { ano, mes, periodo, devido } = periodoLivroAtual(now);
   if (!devido || isSiteLockedForPublic(now.getTime())) return { enviados: 0, falhas: 0 };
-  if (!process.env.BREVO_API_KEY) throw new Error('BREVO_API_KEY não configurada para o envio do livro do mês.');
+  if (!process.env.BREVO_API_KEY && !process.env.RESEND_API_KEY) {
+    throw new Error('BREVO_API_KEY ou RESEND_API_KEY não configurada para o envio do livro do mês.');
+  }
 
   await writeClient.execute(`CREATE TABLE IF NOT EXISTS livro_mes_notificacoes (
     periodo TEXT NOT NULL, email TEXT NOT NULL, status TEXT NOT NULL,

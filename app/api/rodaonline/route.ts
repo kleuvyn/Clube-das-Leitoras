@@ -3,7 +3,6 @@ import { requireAdminOrColaboradora, requireAdmin, requireMember } from '@/lib/a
 import { db, dbWrite } from '@/lib/db';
 import { rodaonline } from '@/lib/db/schema';
 import { eq, desc, sql } from 'drizzle-orm';
-import { notificarLeitoras } from '@/lib/notificacao-email';
 
 export async function GET(request: Request) {
   try {
@@ -63,12 +62,6 @@ export async function POST(request: Request) {
       linkDrive: body.linkDrive ?? null,
       status: body.status ?? 'ativo',
     }).returning();
-
-    notificarLeitoras({
-      secao: 'rodaonline',
-      tituloConteudo: body.title,
-      descricaoConteudo: body.description ?? '',
-    }).catch(console.error);
 
     return NextResponse.json(inserted, { status: 201 });
   } catch (err) {

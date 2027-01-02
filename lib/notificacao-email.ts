@@ -226,9 +226,11 @@ export function criarEmailNotificacao(params: {
   };
 }
 
+const SECOES_COM_EMAIL_PERMITIDO = new Set<SecaoNotificacao>(['dicas', 'livro-do-mes']);
+
 /**
  * Envia email de notificação para todas as leitoras ativas
- * quando um novo conteúdo é publicado em uma seção.
+ * quando um novo conteúdo é publicado em uma seção permitida (`dicas` ou `livro-do-mes`).
  * Fire-and-forget: não bloqueia a resposta da API.
  */
 export async function notificarLeitoras(params: {
@@ -237,11 +239,15 @@ export async function notificarLeitoras(params: {
   descricaoConteudo?: string;
 }) {
   const { secao, tituloConteudo, descricaoConteudo = '' } = params;
-  // Envia notificações em massa usando o cliente central (`lib/email-client`) — prefere BREVO
-  const apiKey = process.env.BREVO_API_KEY;
+  if (!SECOES_COM_EMAIL_PERMITIDO.has(secao)) {
+    return false;
+  }
+
+  // Envia notificações em massa usando o cliente central (`lib/email-client`) — Brevo com fallback para Resend
+  const apiKey = process.env.BREVO_API_KEY?.trim() || process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
-    console.warn('[notificacao] BREVO_API_KEY não configurada. Notificações em massa não serão enviadas.');
-    return;
+    console.warn('[notificacao] BREVO_API_KEY e RESEND_API_KEY não configuradas. Notificações em massa não serão enviadas.');
+    return false;
   }
   try {
     const leitoras = await db

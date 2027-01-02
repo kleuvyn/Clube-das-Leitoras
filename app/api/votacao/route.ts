@@ -3,7 +3,6 @@ import { requireAdmin, requireMember } from '@/lib/auth';
 import { db, dbWrite, writeClient } from '@/lib/db';
 import { livros, votacoes, votacaoConfig, votacoesHistorico } from '@/lib/db/schema';
 import { eq, desc, sql, inArray } from 'drizzle-orm';
-import { notificarLeitoras } from '@/lib/notificacao-email';
 import { concederConchinhas } from '@/lib/conchinhas';
 
 export const dynamic = 'force-dynamic';

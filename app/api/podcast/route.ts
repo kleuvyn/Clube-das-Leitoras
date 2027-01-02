@@ -3,7 +3,6 @@ import { requireAdminOrColaboradora, requireAdmin, requireMember } from '@/lib/a
 import { db, dbWrite } from '@/lib/db';
 import { podcasts } from '@/lib/db/schema';
 import { desc, eq, sql } from 'drizzle-orm';
-import { notificarLeitoras } from '@/lib/notificacao-email';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,12 +82,6 @@ export async function POST(request: Request) {
       youtubeUrl: body.youtubeUrl ?? null,
       imageUrl: body.imageUrl ?? null,
     }).returning();
-
-    notificarLeitoras({
-      secao: 'podcast',
-      tituloConteudo: body.titulo,
-      descricaoConteudo: body.resumo ?? '',
-    }).catch(console.error);
 
     return NextResponse.json({ success: true, data: inserted }, { status: 201 });
   } catch (err) {

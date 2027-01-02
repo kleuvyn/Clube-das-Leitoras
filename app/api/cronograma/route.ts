@@ -3,7 +3,6 @@ import { requireAdminOrColaboradora, requireAdmin, requireMember } from '@/lib/a
 import { db, dbWrite } from '@/lib/db';
 import { cronograma } from '@/lib/db/schema';
 import { eq, desc, sql } from 'drizzle-orm';
-import { notificarLeitoras } from '@/lib/notificacao-email';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,12 +73,6 @@ export async function POST(request: Request) {
       ano: body.ano ? Number(body.ano) : new Date().getFullYear(),
       status: body.status || 'ativo',
     }).returning();
-
-    notificarLeitoras({
-      secao: 'cronograma',
-      tituloConteudo: body.title ?? 'Cronograma',
-      descricaoConteudo: body.notes ?? '',
-    }).catch(console.error);
 
     return NextResponse.json(inserted, { status: 201 });
   } catch (err: any) {

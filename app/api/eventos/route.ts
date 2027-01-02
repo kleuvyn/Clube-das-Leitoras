@@ -3,7 +3,6 @@ import { isAuthError, requireAdminOrColaboradora, requireAdmin, requireMember } 
 import { db, dbWrite } from '@/lib/db';
 import { encontros, eventoConfirmacoes, livroDoMes } from '@/lib/db/schema';
 import { desc, eq, sql, inArray } from 'drizzle-orm';
-import { notificarLeitoras } from '@/lib/notificacao-email';
 import { garantirEncontrosMensais } from '@/lib/eventos-recorrentes';
 import { pertenceAoMesAtual } from '@/lib/livro-mes-email';
 import { diaBrasilia } from '@/lib/paginas-periodo';
@@ -150,12 +149,6 @@ export async function POST(req: NextRequest) {
       telefone: body.telefone ?? null,
       linkInscricao: body.linkInscricao ?? null,
     }).returning();
-
-    notificarLeitoras({
-      secao: 'eventos',
-      tituloConteudo: body.title,
-      descricaoConteudo: body.description ?? '',
-    }).catch(console.error);
 
     return NextResponse.json(mapToUiEvent(inserted), { status: 201 });
   } catch (err) {

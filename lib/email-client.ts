@@ -26,9 +26,7 @@ function htmlToText(html: string) {
     .trim();
 }
 
-export async function sendEmail(msg: EmailMessage) {
-  const apiKey = process.env.BREVO_API_KEY ?? process.env.RESEND_API_KEY;
-  if (!apiKey) throw new Error('BREVO_API_KEY não configurada');
+async function sendViaBrevo(msg: EmailMessage, apiKey: string) {
   const url = 'https://api.brevo.com/v3/smtp/email';
   const sender = parseFrom(msg.from || process.env.BREVO_FROM || process.env.RESEND_FROM || 'Clube das Leitoras <onboarding@resend.dev>');
 
@@ -59,6 +57,7 @@ export async function sendEmail(msg: EmailMessage) {
 
   if (!res.ok) {
     const err: any = new Error('Brevo send error: ' + res.status + ' ' + res.statusText);
+    err.status = res.status;
     err.details = parsed;
     console.error('[email-client] Brevo error response:', parsed);
     throw err;
@@ -66,6 +65,81 @@ export async function sendEmail(msg: EmailMessage) {
 
   console.info('[email-client] Brevo success response:', parsed);
   return parsed;
+}
+
+async function sendViaResend(msg: EmailMessage, apiKey: string) {
+  const url = 'https://api.resend.com/emails';
+  const from = (process.env.RESEND_FROM?.trim() || msg.from || process.env.BREVO_FROM?.trim() || 'Clube das Leitoras <onboarding@resend.dev>');
+
+  const body = {
+    from,
+    to: [msg.to],
+    subject: msg.subject,
+    html: msg.html,
+    text: msg.text ?? htmlToText(msg.html),
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+  const text = await res.text();
+  let parsed: any = text;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    // keep raw text if not JSON
+  }
+
+  if (!res.ok) {
+    const err: any = new Error('Resend send error: ' + res.status + ' ' + res.statusText);
+    err.status = res.status;
+    err.details = parsed;
+    console.error('[email-client] Resend error response:', parsed);
+    throw err;
+  }
+
+  console.info('[email-client] Resend success response:', parsed);
+  return parsed;
+}
+
+export async function sendEmail(msg: EmailMessage) {
+  const brevoKey = process.env.BREVO_API_KEY?.trim();
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const preferred = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
+
+  const providers: Array<{ name: 'brevo' | 'resend'; send: () => Promise<any> }> = [];
+  if (preferred === 'resend') {
+    if (resendKey) providers.push({ name: 'resend', send: () => sendViaResend(msg, resendKey) });
+    if (brevoKey) providers.push({ name: 'brevo', send: () => sendViaBrevo(msg, brevoKey) });
+  } else {
+    if (brevoKey) providers.push({ name: 'brevo', send: () => sendViaBrevo(msg, brevoKey) });
+    if (resendKey) providers.push({ name: 'resend', send: () => sendViaResend(msg, resendKey) });
+  }
+
+  if (providers.length === 0) {
+    throw new Error('BREVO_API_KEY ou RESEND_API_KEY não configurada');
+  }
+
+  let lastError: unknown;
+  for (let i = 0; i < providers.length; i++) {
+    const provider = providers[i];
+    try {
+      return await provider.send();
+    } catch (err) {
+      lastError = err;
+      if (i < providers.length - 1) {
+        console.warn(`[email-client] Falha ao enviar via ${provider.name}, tentando fallback para ${providers[i + 1].name}...`);
+      }
+    }
+  }
+
+  throw lastError;
 }
 
 export async function sendBatch(messages: EmailMessage[]) {
